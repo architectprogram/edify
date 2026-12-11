@@ -79,7 +79,7 @@ export async function buildReport(a) {
   const R = await doc.embedFont(await loadFont("Inter-Regular.ttf"), { subset: true });
   const S = await doc.embedFont(await loadFont("Inter-SemiBold.ttf"), { subset: true });
   const B = await doc.embedFont(await loadFont("InterDisplay-Bold.ttf"), { subset: true });
-  const bookUrl = a.bookUrl || "https://edifyconstructionservices.com/#reserve";
+  const bookUrl = a.bookUrl || "https://calendly.com/edifyconstructionservices/30min";
 
   // y is measured from the TOP in this helper set, then flipped
   let pg;
@@ -227,14 +227,14 @@ export async function buildReport(a) {
   header("Margin, and your next step", "The EDIFY standard");
   y = block(130, METRICS[2]);
   box(M, y, W - 2 * M, 210, GR, 12);
-  text("Your next step: a 15-minute call", M + 22, y + 40, B, 20, WH);
+  text("Your next step: a 30-minute call", M + 22, y + 40, B, 20, WH);
   let ny = para("We'll walk through your grade together, show you which of the three metrics to fix first, and tell you honestly whether the EDIFY 3-Part Estimator System fits your shop.", M + 22, y + 52, W - 2 * M - 44, 10.5, R, SOFT) + 10;
   for (const it of ["Pre-30-Day Audit of your Time, Quality and Profit", "Up to 25 custom macros built from your last 25 jobs",
     "3-day in-person bootcamp, 1 hour a day: Quality, then Profit, then Speed", "27 days of rebuild with end-of-week check-ins, plus a free Leica Disto D2"]) {
     dot(M + 26, ny + 6, 3, RED); text(it, M + 36, ny + 9.5, R, 10, WH); ny += 17;
   }
   box(M + 22, y + 162, 210, 34, RED, 8);
-  text("Book your 15-minute call", M + 127, y + 183, S, 11, WH, "c");
+  text("Book your 30-minute call", M + 127, y + 183, S, 11, WH, "c");
   link(M + 22, y + 162, 210, 34, bookUrl);
   text(bookUrl.replace(/^https?:\/\//, ""), M + 246, y + 183, R, 9, DIM);
   footer(3);
