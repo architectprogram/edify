@@ -5,8 +5,15 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FONT_DIRS = [path.join(HERE, "..", "fonts"), path.join(process.cwd(), "netlify", "functions", "fonts")];
+// esbuild bundles to CommonJS on Netlify, where import.meta.url is undefined.
+let HERE = null;
+try { if (import.meta && import.meta.url) HERE = path.dirname(fileURLToPath(import.meta.url)); } catch {}
+const FONT_DIRS = [
+  HERE && path.join(HERE, "..", "fonts"),
+  HERE && path.join(HERE, "fonts"),
+  path.join(process.cwd(), "netlify", "functions", "fonts"),
+  "/var/task/netlify/functions/fonts",
+].filter(Boolean);
 
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const RED = hex("#E3262F"), GR = hex("#1E2024"), LT = hex("#F4F5F7"), MU = hex("#5D6169"), LN = hex("#DFE1E5"),
