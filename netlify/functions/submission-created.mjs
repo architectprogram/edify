@@ -84,6 +84,15 @@ export const handler = async (event) => {
   for (const k of Object.keys(attrs)) if (attrs[k] === undefined || attrs[k] === "") delete attrs[k];
   const listIds = process.env.BREVO_LIST_ID ? [parseInt(process.env.BREVO_LIST_ID, 10)] : undefined;
   let contact = await brevo("/contacts", { email: L.email, attributes: attrs, listIds, updateEnabled: true });
+  if (!contact.ok && /attribute/i.test(contact.text)) {
+    // first run: create any missing EDIFY attributes, then retry once
+    const NUM = new Set(["ESTIMATORS", "ESTIMATES_PER_MONTH", "REVENUE_5K_100K", "HOURS_TO_SUBMIT", "CLOSE_RATE", "GROSS_MARGIN", "SCORE"]);
+    for (const k of Object.keys(attrs)) {
+      if (k === "FIRSTNAME") continue;
+      await brevo(`/contacts/attributes/normal/${k}`, { type: NUM.has(k) ? "float" : "text" });
+    }
+    contact = await brevo("/contacts", { email: L.email, attributes: attrs, listIds, updateEnabled: true });
+  }
   if (!contact.ok) {
     console.error("Brevo contact (full) failed, retrying basic", contact.status, contact.text);
     contact = await brevo("/contacts", { email: L.email, attributes: { FIRSTNAME: L.name }, listIds, updateEnabled: true });
