@@ -33,7 +33,8 @@ ${btn(link, "Start my audit")}
 <ul>
 <li>Within 1 business day of your form: we confirm your 3 bootcamp dates.</li>
 <li>Before bootcamp: we build up to 25 custom macros from your jobs.</li>
-<li>Bootcamp Day 1: your Leica Disto D2 is handed over, and the $1,500 balance invoice is due (Stripe emails it to you).</li>
+<li>Today: Stripe emails you a separate invoice for the $1,500 balance, due in 14 days (and before bootcamp Day 1).</li>
+<li>Bootcamp Day 1: your Leica Disto D2 is handed over.</li>
 <li>Days 4 to 30: weekly end-of-week check-ins on your Time, Quality and Profit numbers.</li>
 </ul>
 <p>Your agreement is here: <a href="${SITE}/legal/agreement/">Client Services Agreement</a>. You can cancel for a full refund within 3 business days of purchase.</p>

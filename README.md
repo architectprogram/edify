@@ -6,7 +6,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 - `site/calculator/`: free estimating health calculator (form `calculator`)
 - `site/welcome/`: post-payment page (Stripe success URL). Holds the `onboarding` form: Pre-30-Day Audit intake + agreement signature.
 - `site/legal/`: Terms of Service, Privacy Policy, Client Services Agreement (attorney review pending).
-- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, saves them as a Brevo client contact, and alerts EDIFY.
+- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, sends the $1,500 balance invoice through Stripe (due in 14 days), saves them as a Brevo client contact, and alerts EDIFY.
 - `netlify/functions/submission-created.mjs`: runs on every form submission. For `onboarding` it emails the client their signed copy, updates the contact, and emails EDIFY every answer plus the signature record. For the calculator it builds the custom PDF report (`lib/report.mjs`), emails it to the lead with Brevo, saves the lead as a Brevo contact, and emails EDIFY a copy.
 
 ## Netlify environment variables (Site configuration > Environment variables)
@@ -20,6 +20,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 | `NOTIFY_EMAIL` | no | Where you get a copy of every lead and report |
 | `BOOK_URL` | no | Booking link (Calendly) used in the emails and PDF; defaults to the 30-min Calendly link |
 | `STRIPE_WEBHOOK_SECRET` | for payments | Stripe > Developers > Webhooks > your endpoint > Signing secret |
+| `STRIPE_SECRET_KEY` | for balance invoice | Restricted key used by `lib/stripe-balance.mjs` to send the $1,500 balance invoice after a deposit |
 | `BREVO_CLIENT_LIST_ID` | no | Number of the Brevo list for paying clients |
 
 ## Stripe setup (post-payment trigger)

@@ -128,7 +128,7 @@ async function onboarding(payload) {
       sender, to: [{ email: process.env.NOTIFY_EMAIL }], replyTo: { email: d.email, name: d.name || undefined },
       subject: `Onboarding in: ${d.company || d.email}. Confirm bootcamp dates within 1 business day`,
       htmlContent: `<p>Client copy: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact updated: ${contact.ok ? "yes" : "NO"}.</p>
-<p><b>To do:</b> confirm bootcamp dates, open the jobs folder, send the $1,500 balance invoice in Stripe (due bootcamp Day 1), order the Disto.</p>
+<p><b>To do:</b> confirm bootcamp dates, open the jobs folder, check the $1,500 balance invoice was paid (Stripe sent it at checkout), order the Disto.</p>
 ${rowsTable({
   "Signed": `Client Services Agreement v${AGREEMENT_VERSION}, agreed checkbox: ${d.agree || "NO"}`,
   "Signature": `${d.signature_name}, ${d.signature_title}`, "Signed at (UTC)": signedAt, "Signer IP": d.ip || "(not recorded)", "Browser": d.user_agent || "", "Stripe session": d.stripe_session || "(none)",

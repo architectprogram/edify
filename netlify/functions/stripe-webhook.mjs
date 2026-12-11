@@ -1,6 +1,7 @@
 // Stripe webhook: the post-payment trigger.
 // On checkout.session.completed it emails the buyer the welcome packet
-// (link to /welcome with their details prefilled), saves them as a Brevo
+// (link to /welcome with their details prefilled), sends the $1,500 balance
+// invoice through Stripe, saves them as a Brevo
 // client contact, and emails EDIFY a "new client" alert.
 //
 // Stripe setup: Developers > Webhooks > Add endpoint
@@ -9,10 +10,12 @@
 // Then copy the endpoint's signing secret into Netlify as STRIPE_WEBHOOK_SECRET.
 //
 // Netlify environment variables used: STRIPE_WEBHOOK_SECRET (required),
-// BREVO_API_KEY, SENDER_EMAIL, SENDER_NAME, NOTIFY_EMAIL, BOOK_URL, BREVO_CLIENT_LIST_ID.
+// STRIPE_SECRET_KEY (balance invoice, see lib/stripe-balance.mjs), BREVO_API_KEY,
+// SENDER_EMAIL, SENDER_NAME, NOTIFY_EMAIL, BOOK_URL, BREVO_CLIENT_LIST_ID.
 import crypto from "node:crypto";
 import { brevo, upsertContact, sender as getSender, listIds as getListIds, rowsTable } from "./lib/brevo.mjs";
 import { welcomeEmail } from "./lib/onboarding.mjs";
+import { sendBalanceInvoice } from "./lib/stripe-balance.mjs";
 
 const TOLERANCE_S = 300;
 
@@ -53,6 +56,10 @@ export const handler = async (event) => {
   const mail = await brevo("/smtp/email", { sender, replyTo: sender, to: [{ email, name: name || undefined }], subject: w.subject, htmlContent: w.html, tags: ["client-welcome"] });
   if (!mail.ok) console.error("Brevo welcome failed", mail.status, mail.text);
 
+  // 1b) balance invoice (Stripe emails it; idempotent per session)
+  const bal = await sendBalanceInvoice(s);
+  const balLine = bal.ok ? `sent <a href="${bal.url}">${bal.url}</a>` : bal.skipped ? `not sent (${bal.skipped})` : `FAILED, send from Dashboard (${bal.error})`;
+
   // 2) client contact
   const paidDate = new Date((s.created || Date.now() / 1000) * 1000).toISOString().slice(0, 10);
   const contact = await upsertContact(email, {
@@ -65,11 +72,11 @@ export const handler = async (event) => {
     const note = await brevo("/smtp/email", {
       sender, to: [{ email: process.env.NOTIFY_EMAIL }], replyTo: { email, name: name || undefined },
       subject: `NEW CLIENT: ${company || name || email} paid $${(amount / 100).toLocaleString("en-US")}`,
-      htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}.</p>
+      htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}.<br>Balance invoice: ${balLine}</p>
 <p>Next: watch for their onboarding form. If it isn't in within 24 hours, call them.</p>
 ${rowsTable({ Name: name, Email: email, Company: company, Phone: s.customer_details?.phone || "", Amount: `$${(amount / 100).toLocaleString("en-US")}`, "Stripe session": s.id, "Paid date": paidDate })}`,
     });
     if (!note.ok) console.error("Brevo client notify failed", note.status, note.text);
   }
-  return { statusCode: 200, body: JSON.stringify({ email: mail.ok, contact: contact.ok }) };
+  return { statusCode: 200, body: JSON.stringify({ email: mail.ok, contact: contact.ok, balance: bal.ok }) };
 };
