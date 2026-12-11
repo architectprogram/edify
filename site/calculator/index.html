@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estimating health calculator</title>
+<meta name="claude:search" content="A free calculator for restoration contractors that grades the health of their estimating process from A to F. Visitors enter site-to-submittal time, estimate close rate and gross margin with sliders or number boxes, add company details, and get a letter grade with a score for time, close rate and margin plus the dollars at stake. Clean white, red and graphite tech look with an animated grade ring, like a diagnostic dashboard or report card.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--r:#E3262F;--g:#1E2024;--bg:light-dark(#fff,#0e0f11);--ink:light-dark(#1E2024,#f3f4f6);--pan:light-dark(#F4F5F7,#17191c);--mute:light-dark(#5d6169,#a3a8b0);--ln:light-dark(#dfe1e5,#2c2f35);--trk:light-dark(#e3e5e9,#2c2f35);--ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1100px;margin:0 auto}
+h1,h2,h3,.grade,.num{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0 0 .35em}
+h1{font-size:clamp(34px,5vw,52px);max-width:20ch}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
+p{margin:0 0 .8em;max-width:66ch}
+header{position:relative;background:var(--g);color:#fff;overflow:hidden}
+header:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,transparent,var(--r) 30%,var(--r) 70%,transparent);transform:translateX(-100%);animation:sweep 3.2s var(--ease) .4s infinite}
+header .grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(180deg,#000,transparent);pointer-events:none}
+header .w{position:relative}
+header p{color:#c9ccd2;font-size:18px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--r);margin-right:8px;animation:pulse 2s ease-in-out infinite}
+.kick{font-size:14px;font-weight:600;color:#c9ccd2;margin-bottom:14px}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
+.tg div{border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 16px;background:rgba(255,255,255,.03);transition:border-color .3s,transform .3s var(--ease)}
+.tg div:hover{border-color:var(--r);transform:translateY(-2px)}
+.tg b{display:block;font:700 34px/1 "Inter Tight",sans-serif;color:#fff;letter-spacing:-.02em}
+.tg b em{font-style:normal;color:var(--r)}
+.tg span{font-size:14px;color:#c9ccd2}
+@media(max-width:560px){.tg{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pan{background:var(--pan);border-radius:16px;padding:clamp(18px,3vw,28px);border:1px solid var(--ln)}
+.step{font-weight:600;color:var(--r);font-size:14px;margin-bottom:4px}
+.q{padding:18px 0;border-top:1px solid var(--ln)}
+.q:first-of-type{border-top:0}
+.q label{display:block;font-weight:600;font-size:17px}
+.q small{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:14px;align-items:center}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--r) var(--p),var(--trk) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--r) var(--p),var(--trk) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--bg);border:3px solid var(--r);box-shadow:0 2px 8px rgba(227,38,47,.35);transition:transform .2s var(--ease)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--r)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
+.box{display:flex;align-items:center;gap:6px}
+input[type=number],input[type=text],input[type=email],input[type=tel],select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--ink);transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--r);box-shadow:0 0 0 4px rgba(227,38,47,.15)}
+textarea{min-height:88px;resize:vertical}
+button:focus-visible,a:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--r);outline-offset:3px}
+.unit{font-weight:600;color:var(--mute);white-space:nowrap}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.fields .full{grid-column:1/-1}
+.fields label{font-weight:600;font-size:15px;display:block;margin-bottom:4px}
+.fields label i{font-style:normal;color:var(--r)}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
+button,.btn{font:600 17px/1 Inter,sans-serif;min-height:52px;padding:14px 24px;border-radius:12px;border:0;background:var(--r);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .2s var(--ease),box-shadow .2s}
+button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(227,38,47,.3)}
+button:active{transform:translateY(0)}
+.btn.o{background:none;border:1px solid var(--ln);color:inherit}
+.btn.o:hover{border-color:var(--ink);box-shadow:none}
+.rep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 16px}
+.rep div{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:12px;transition:transform .3s var(--ease)}
+.rep div:hover{transform:translateY(-2px)}
+.rep b{display:block;font-size:15px;margin-bottom:4px}
+.rep b:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--r);margin-right:8px;vertical-align:middle}
+.rep span{font-size:14px;color:var(--mute);line-height:1.45;display:block}
+@media(max-width:620px){.rep{grid-template-columns:minmax(0,1fr)}}
+.err{color:var(--r);font-weight:600;min-height:1.5em;margin-top:8px}
+.note{font-size:14px;color:var(--mute)}
+/* live gauge */
+.live{position:sticky;top:16px;background:var(--g);color:#fff;border-radius:16px;padding:22px}
+.ring{position:relative;width:180px;height:180px;margin:10px auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.rb{stroke:#33363c}.rf{stroke:var(--r);stroke-linecap:round;stroke-dasharray:326.7;transition:stroke-dashoffset .6s var(--ease)}
+.ring .grade{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;margin:0}
+.ring small{position:absolute;left:0;right:0;bottom:38px;text-align:center;font-size:13px;color:#a3a8b0}
+.pop{animation:pop .45s var(--ease)}
+.bars{display:grid;gap:12px;margin-top:6px}
+.bar{display:grid;gap:5px;font-size:14px}
+.bar .t{display:flex;justify-content:space-between;gap:8px;color:#c9ccd2}
+.bar .t b{color:#fff}
+.bar .tr{height:6px;border-radius:3px;background:#33363c;overflow:hidden}
+.bar .tr i{display:block;height:100%;width:0;background:var(--r);transition:width .6s var(--ease)}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:18px;font-size:13px;text-align:center}
+.scale div{padding:6px 2px;border-radius:8px;background:#2a2d32;color:#a3a8b0;transition:background .3s,color .3s}
+.scale div.on{background:#fff;color:var(--g);font-weight:600}
+/* result */
+#res{display:none}
+#res.show{display:block}
+.rhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;background:var(--g);color:#fff;border-radius:16px;padding:28px;position:relative;overflow:hidden}
+.rhead .grade{font-size:clamp(110px,16vw,168px);line-height:.8;color:var(--r);margin:0}
+.rhead p{color:#c9ccd2}
+@media(max-width:520px){.rhead{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+@media(max-width:760px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:20px}
+.card .num{font-size:44px}
+.card .num.bad{color:var(--r)}
+.cmp{display:grid;gap:6px;margin:10px 0;font-size:14px}
+.cmp div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:center}
+.cmp i{display:block;height:6px;border-radius:3px;transform-origin:left;animation:grow .9s var(--ease) both;animation-delay:inherit}
+.money{margin-top:16px;background:var(--r);color:#fff;border-radius:14px;padding:22px}
+.mtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 20px}
+.mtag{font:700 clamp(20px,2.6vw,26px)/1.1 "Inter Tight",sans-serif;max-width:14ch;text-align:right}
+.math{font-size:14px;opacity:.9;margin-top:8px}
+.money .num{font-size:clamp(40px,6vw,60px);margin:0}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.rise{animation:rise .7s var(--ease) both}
+.out{animation:out .35s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes out{to{opacity:0;transform:translateY(-12px)}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pop{0%{transform:scale(.7);opacity:.2}100%{transform:scale(1);opacity:1}}
+@keyframes sweep{to{transform:translateX(100%)}}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<header class="band"><div class="grid-bg"></div><div class="w">
+<div class="kick rise"><span class="dot"></span>EDIFY estimating health check</div>
+<h1 class="rise" style="animation-delay:.08s">What grade does your estimating process get?</h1>
+<p class="rise" style="animation-delay:.16s">Answer three questions about your last few months of jobs. You get a grade against the EDIFY standard and a free PDF report on how to raise it. Most restoration shops land around a C.</p>
+<div class="tg rise" style="animation-delay:.24s">
+<div><b>2 <em>hrs</em></b><span>from walking onto the site to submitting the estimate</span></div>
+<div><b>100<em>%</em></b><span>of estimates turn into signed jobs</span></div>
+<div><b>43<em>%</em></b><span>gross margin on $5K–$100K jobs</span></div>
+</div>
+</div></header>
+
+<main class="band"><div class="w">
+<form id="f" name="calculator" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+<input type="hidden" name="form-name" value="calculator">
+<p hidden><label>Leave blank <input name="bot-field"></label></p>
+<input type="hidden" name="score_overall" id="h_all"><input type="hidden" name="grade" id="h_grade">
+<input type="hidden" name="score_time" id="h_t"><input type="hidden" name="score_close" id="h_c"><input type="hidden" name="score_margin" id="h_m">
+
+<div class="grid rise" id="calc" style="animation-delay:.32s">
+<div>
+<section class="pan">
+<div class="step">Step 1 of 2 · Your numbers</div>
+<h2>Score your process</h2>
+
+<div class="q">
+<label for="hrs">Time: site visit to submitted estimate</label>
+<small>On a typical job, how many hours pass from walking onto the site to sending the estimate? 1 day = 24 hours.</small>
+<div class="ctl"><input type="range" id="hrs_r" min="0" max="100" value="62" aria-label="Hours, slider"><div class="box"><input type="number" id="hrs" name="hours_to_submit" min="1" max="720" step="1" value="48"><span class="unit">hrs</span></div></div>
+</div>
+
+<div class="q">
+<label for="close">Close rate: estimates that become signed jobs</label>
+<small>Out of every 10 estimates you send, how many turn into work you actually do?</small>
+<div class="ctl"><input type="range" id="close_r" min="0" max="100" value="60" aria-label="Close rate, slider"><div class="box"><input type="number" id="close" name="close_rate" min="0" max="100" value="60"><span class="unit">%</span></div></div>
+</div>
+
+<div class="q">
+<label for="margin">Margin: average gross margin on $5K–$100K jobs</label>
+<small>Revenue minus job costs (labor, materials, subs), as a percent of revenue. Your best estimate is fine.</small>
+<div class="ctl"><input type="range" id="margin_r" min="0" max="60" value="30" aria-label="Margin, slider"><div class="box"><input type="number" id="margin" name="gross_margin" min="0" max="80" value="30"><span class="unit">%</span></div></div>
+</div>
+</section>
+
+<section class="pan" style="margin-top:20px">
+<div class="step">Step 2 of 2 · About your company</div>
+<h2>Get your free PDF report</h2>
+<p class="note">The questions below don't change your grade. They help us tailor the report to a shop your size.</p>
+<div class="fields">
+<div><label for="fn">First name <i>*</i></label><input type="text" id="fn" name="first_name" autocomplete="given-name"></div>
+<div><label for="em">Email <i>*</i></label><input type="email" id="em" name="email" autocomplete="email"></div>
+<div><label for="co">Company <i>*</i></label><input type="text" id="co" name="company" autocomplete="organization"></div>
+<div><label for="ph">Phone</label><input type="tel" id="ph" name="phone" autocomplete="tel"></div>
+<div><label for="loc">City and state</label><input type="text" id="loc" name="city_state"></div>
+<div><label for="role">Your role</label><select id="role" name="role"><option value="">Choose one</option><option>Owner</option><option>Estimator</option><option>Project manager</option><option>Operations / GM</option><option>Other</option></select></div>
+<div><label for="est">Estimators on your team</label><input type="number" id="est" name="estimators" min="0" inputmode="numeric"></div>
+<div><label for="vol">Estimates sent per month</label><input type="number" id="vol" name="estimates_per_month" min="0" inputmode="numeric"></div>
+<div><label for="rev">Yearly revenue from $5K–$100K jobs</label><div class="box"><span class="unit">$</span><input type="number" id="rev" name="annual_revenue_5k_100k" min="0" step="10000" inputmode="numeric"></div></div>
+<div><label for="sw">Estimating software</label><select id="sw" name="software"><option value="">Choose one</option><option>Xactimate</option><option>Symbility / CoreLogic</option><option>Both</option><option>Spreadsheet or other</option></select></div>
+<div class="full"><label for="mix">Share of work that is insurance claims</label><select id="mix" name="insurance_share"><option value="">Choose one</option><option>Under 25%</option><option>25–50%</option><option>50–75%</option><option>Over 75%</option></select></div>
+<div class="full"><label for="pain">What slows your estimates down the most?</label><textarea id="pain" name="biggest_bottleneck"></textarea></div>
+</div>
+<div style="margin-top:18px"><button type="submit">Show my grade and email my report</button></div>
+<div class="err" id="err" role="alert"></div>
+<p class="note">By submitting, you agree EDIFY can email you your report and follow up about it. No spam, unsubscribe anytime.</p>
+</section>
+</div>
+
+<aside class="live" aria-live="polite">
+<div>Your grade so far</div>
+<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb" cx="60" cy="60" r="52"/><circle class="rf" id="rf" cx="60" cy="60" r="52" style="stroke-dashoffset:326.7"/></svg><div class="grade" id="lg">?</div><small id="lsc"></small></div>
+<div id="lmsg" style="color:#c9ccd2;text-align:center">Move the sliders. Add your email to unlock the full report.</div>
+<div class="bars" id="lb"></div>
+<div class="scale" id="sc"></div>
+</aside>
+</div>
+</form>
+
+<section id="res" aria-live="polite"></section>
+</div></main>
+
+<script>{
+const $=id=>document.getElementById(id);
+const T=h=>h<=2?100:Math.max(0,100*(1-Math.log(h/2)/Math.log(84)));
+const C=c=>Math.max(0,Math.min(100,c));
+const M=m=>Math.max(0,Math.min(100,(m-15)/28*100));
+const G=s=>s>=90?'A':s>=72?'B':s>=45?'C':s>=30?'D':'F';
+const BANDS=[['F','0–29'],['D','30–44'],['C','45–71'],['B','72–89'],['A','90+']];
+const MEAN={A:'Elite. You are running close to the EDIFY standard. Very few shops get here.',B:'Strong. Your process works, and one pillar is holding the rest back.',C:'Average. This is where most restoration shops land: jobs get done, but time and margin leak on every estimate.',D:'At risk. Slow estimates and thin margins are costing you jobs every month.',F:'Broken. The estimating process is the bottleneck for the whole company.'};
+// log slider for hours: 0..100 -> 1..720
+const s2h=v=>Math.round(Math.exp(Math.log(1)+v/100*Math.log(720)));
+const h2s=h=>Math.round(Math.log(Math.max(1,h))/Math.log(720)*100);
+const pairs=[['hrs_r','hrs',s2h,h2s],['close_r','close',v=>+v,v=>v],['margin_r','margin',v=>+v,v=>v]];
+for(const [r,n,f,b] of pairs){$(r).addEventListener('input',()=>{$(n).value=f(+$(r).value);upd()});$(n).addEventListener('input',()=>{$(r).value=b(+$(n).value||0);upd()})}
+$('hrs_r').value=h2s(48);
+function calc(){const h=Math.max(1,+$('hrs').value||1),c=+$('close').value||0,m=+$('margin').value||0;const t=T(h),cl=C(c),mg=M(m),s=(t+cl+mg)/3;return{h,c,m,t,cl,mg,s,g:G(s)}}
+let lastG='';
+function fill(r){const mn=+r.min,mx=+r.max;r.style.setProperty('--p',((+r.value-mn)/(mx-mn)*100)+'%')}
+function upd(){const x=calc();
+for(const [r] of pairs)fill($(r));
+const lg=$('lg');if(x.g!==lastG){lg.textContent=x.g;lg.classList.remove('pop');void lg.offsetWidth;lg.classList.add('pop');lastG=x.g}
+$('rf').style.strokeDashoffset=326.7*(1-x.s/100);$('lsc').textContent=Math.round(x.s)+' / 100';
+const rows=[['Time',x.t,x.h+' hrs vs 2'],['Close rate',x.cl,x.c+'% vs 100%'],['Margin',x.mg,x.m+'% vs 43%']];
+if(!$('lb').children.length)$('lb').innerHTML=rows.map((r,i)=>`<div class="bar"><div class="t"><span id="bl${i}"></span><b id="bv${i}"></b></div><div class="tr"><i id="bi${i}"></i></div></div>`).join('');
+rows.forEach(([n,v,d],i)=>{$('bl'+i).textContent=n+' · '+d;$('bv'+i).textContent=Math.round(v);$('bi'+i).style.width=v+'%'});
+$('sc').innerHTML=BANDS.map(([g,r])=>`<div class="${g===x.g?'on':''}">${g}<br>${r}</div>`).join('');
+$('lmsg').textContent='Add your email below to unlock the full report.';}
+upd();
+const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
+$('f').addEventListener('submit',e=>{e.preventDefault();
+const em=$('em').value.trim();
+if(!$('fn').value.trim()||!$('co').value.trim()||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$('err').textContent='Add your first name, company and a valid email to see your report.';return}
+$('err').textContent='';const x=calc();
+$('h_all').value=Math.round(x.s);$('h_grade').value=x.g;$('h_t').value=Math.round(x.t);$('h_c').value=Math.round(x.cl);$('h_m').value=Math.round(x.mg);
+const body=new URLSearchParams(new FormData($('f'))).toString();
+try{fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}).catch(()=>{})}catch(_){}
+show(x);});
+function show(x){
+const rev=+$('rev').value||0,vol=+$('vol').value||0,nm=$('fn').value.trim();
+const gap=rev>0&&x.m<43?rev*(43-x.m)/100:0;
+const lost=vol>0?Math.round(vol*12*(100-x.c)/100):0;
+const card=(t,big,bad,lines,sc)=>`<div class="card"><h3>${t}</h3><div class="num ${bad?'bad':''}">${big}</div><div class="cmp">${lines}</div><div class="note">Pillar score ${Math.round(sc)} of 100</div></div>`;
+const row=(l,w,col)=>`<div><span>${l}</span><i style="width:${Math.max(3,w)}%;background:${col}"></i></div>`;
+const hw=Math.min(100,x.h/168*100);
+const el=$('res');
+el.innerHTML=`<div class="rhead"><div class="grade">${x.g}</div><div><h2></h2><p>${MEAN[x.g]}</p><p>Overall score <b data-to="${Math.round(x.s)}">0</b> of 100.</p></div></div>
+<div class="cards">
+${card('Time',x.h+' hrs',x.t<70,row('You',hw,'var(--r)')+row('EDIFY',2/168*100,'var(--ink)'),x.t)}
+${card('Close rate',x.c+'%',x.cl<70,row('You',x.c,'var(--r)')+row('EDIFY',100,'var(--ink)'),x.cl)}
+${card('Margin',x.m+'%',x.mg<70,row('You',x.m/60*100,'var(--r)')+row('EDIFY',43/60*100,'var(--ink)'),x.mg)}
+</div>
+${gap||lost?`<div class="money">${gap?`<div class="mtop"><div class="num" data-to="${Math.round(gap)}" data-pre="$" data-suf="+">$0+</div><div class="mtag">You're leaving money on the table.</div></div><p class="math">${fmt(rev)} a year in $5K–$100K jobs × (43% EDIFY margin − your ${x.m}%) = ${fmt(gap)} a year in gross profit. An estimate from your own answers.</p>`:''}${lost?`<p><b>${lost} estimates a year</b> never turn into signed jobs (${vol} a month × ${100-x.c}% that don't close × 12).</p>`:''}</div>`:''}
+<div class="cta"><a class="btn" href="/#audit">Book a 15-min call to walk through it</a><a class="btn o" href="/#offer">See how EDIFY fixes it</a></div>
+<p class="note" style="margin-top:12px">Your PDF report is on its way to your inbox: your score synopsis, why each metric matters, and how to reach the EDIFY standard.</p>`;
+el.querySelector('h2').textContent=(nm?nm+', your':'Your')+' estimating grade';
+const calcEl=$('calc');calcEl.classList.add('out');setTimeout(()=>{calcEl.style.display='none';el.className='show';[...el.children].forEach((c,i)=>{c.classList.add('rise');c.style.animationDelay=(i*.1)+'s'});el.querySelectorAll('.card').forEach((c,i)=>{c.classList.add('rise');c.style.animationDelay=(.15+i*.1)+'s'});el.querySelectorAll('[data-to]').forEach(count);el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},reduce()?0:340);}
+function reduce(){return matchMedia('(prefers-reduced-motion:reduce)').matches}
+function count(n){const to=+n.dataset.to,pre=n.dataset.pre||'',suf=n.dataset.suf||'';if(reduce()){n.textContent=pre+Math.round(to).toLocaleString('en-US')+suf;return}const t0=performance.now(),d=1100;const step=t=>{const k=Math.min(1,(t-t0)/d),e=1-(1-k)**3;n.textContent=pre+Math.round(to*e).toLocaleString('en-US')+suf;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+}</script>
+</body></html>

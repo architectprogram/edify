@@ -1,5 +1,10 @@
 [build]
-  publish = "."
+  publish = "site"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["netlify/functions/fonts/*"]
 
 [[redirects]]
   from = "https://www.edifyconstructionservices.com/*"
