@@ -54,7 +54,7 @@ export const handler = async (event) => {
   if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Missing BREVO_API_KEY or SENDER_EMAIL"); return { statusCode: 500, body: "not configured" }; }
 
   const sc = score(L);
-  const bookUrl = process.env.BOOK_URL || "https://edifyconstructionservices.com/#audit";
+  const bookUrl = process.env.BOOK_URL || "https://edifyconstructionservices.com/#reserve";
   const pdf = await buildReport({ ...L, bookUrl });
   const fileName = `EDIFY_Estimating_Report_${(L.company || "Your_Shop").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
   const sender = { email: process.env.SENDER_EMAIL, name: process.env.SENDER_NAME || "EDIFY" };

@@ -72,7 +72,7 @@ export async function buildReport(a) {
   const R = await doc.embedFont(await loadFont("Inter-Regular.ttf"), { subset: true });
   const S = await doc.embedFont(await loadFont("Inter-SemiBold.ttf"), { subset: true });
   const B = await doc.embedFont(await loadFont("InterDisplay-Bold.ttf"), { subset: true });
-  const bookUrl = a.bookUrl || "https://edifyconstructionservices.com/#audit";
+  const bookUrl = a.bookUrl || "https://edifyconstructionservices.com/#reserve";
 
   // y is measured from the TOP in this helper set, then flipped
   let pg;

@@ -1,344 +1,296 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDIFY same-day estimates</title>
-<meta name="claude:search" content="One-page website for a restoration estimating service that helps contractors send complete Xactimate estimates the same day as the inspection, with fewer missed items. Job-site sign styling in safety yellow and black, a before-and-after turnaround timeline, a published rep log, the founding offer, FAQ and a short free check request form. A service business landing page or sales page.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iOCIgZmlsbD0iI0ZGRDIxRiIvPjxnIGZpbGw9IiMxNDE0MTQiPjxyZWN0IHg9IjE2IiB5PSIxNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjM2Ii8+PHJlY3QgeD0iMTYiIHk9IjE0IiB3aWR0aD0iMzIiIGhlaWdodD0iOSIvPjxyZWN0IHg9IjE2IiB5PSIyNy41IiB3aWR0aD0iMjQiIGhlaWdodD0iOSIvPjxyZWN0IHg9IjE2IiB5PSI0MSIgd2lkdGg9IjMyIiBoZWlnaHQ9IjkiLz48Y2lyY2xlIGN4PSI5IiBjeT0iOSIgcj0iMi40Ii8+PGNpcmNsZSBjeD0iNTUiIGN5PSI5IiByPSIyLjQiLz48Y2lyY2xlIGN4PSI5IiBjeT0iNTUiIHI9IjIuNCIvPjxjaXJjbGUgY3g9IjU1IiBjeT0iNTUiIHI9IjIuNCIvPjwvZz48L3N2Zz4=">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDIFY · The 30-Day Estimating Transformation</title>
+<meta name="description" content="Restoration contractors: get estimates complete within two hours of the site visit, at a 95% close rate and 43% margin. The 30-Day Estimating Transformation from EDIFY.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23E3262F'/%3E%3Cg fill='%23fff'%3E%3Crect x='18' y='15' width='9' height='34'/%3E%3Crect x='18' y='15' width='28' height='8'/%3E%3Crect x='18' y='28' width='21' height='8'/%3E%3Crect x='18' y='41' width='28' height='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a landing page for old-school restoration contractors, plain-spoken, proof-first
-   IDEA a job-site sign plus the contractor's own estimate sheet: safety yellow, black stencil type, ruled line items
-   PICTURE a turnaround ruler, inspection to estimate sent: today's 2-7 day bar against a same-day sliver
-   COLOUR safety yellow #ffd21f field, black ink #141414, white, red #d7301f for the competitor window
-   TYPE Barlow Condensed 800 (highway-sign lettering) + Barlow
-   LAYOUT laptop: title across the top of the yellow field, ruler full width beneath, CTA row; phone: title, ruler, buttons */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2ee);--soft:light-dark(#5b5b57,#b4b4ad);--line:light-dark(#dcdcd6,#34342f);--panel:light-dark(#f4f4f1,#1b1b19);--y:#ffd21f;--k:#141414;--red:#d7301f;--ok:light-dark(#1f7a3a,#5fd07f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--r:#E3262F;--g:#1E2024;--bg:#fff;--ink:#1E2024;--pan:#F4F5F7;--mute:#5d6169;--ln:#dfe1e5;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px;scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
-h1{font-size:clamp(40px,6.4vw,76px)}
-h2{font-size:clamp(32px,4vw,48px);margin-bottom:14px}
-h3{font-size:24px;font-weight:700}
-p{margin:0 0 12px;max-width:66ch}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:6px;font:700 18px/1 Barlow,sans-serif;text-decoration:none;border:2px solid var(--k);cursor:pointer;white-space:nowrap}
-.btn.k{background:var(--k);color:var(--y)}
-.btn.o{background:transparent;color:var(--k)}
-.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.btn:hover{transform:translateY(-1px)}
-/* top bar */
-.top{position:sticky;top:0;z-index:5;background:var(--k);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(5vw,16px)}
-.mark{display:inline-flex;align-items:center;gap:10px;font:800 26px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;color:var(--y);text-decoration:none;margin-right:auto}
-.top .ph{color:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
-.top .btn{min-height:40px;font-size:16px;background:var(--y);color:var(--k);border-color:var(--y)}
+.band{padding-block:clamp(48px,7vw,96px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1140px;margin:0 auto}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.025em;line-height:1.04;margin:0 0 .4em}
+h1{font-size:clamp(38px,6vw,68px);max-width:15ch}
+h2{font-size:clamp(30px,4.4vw,48px);max-width:20ch}
+h3{font-size:21px;letter-spacing:-.01em}
+p{margin:0 0 1em;max-width:62ch}
+.lead{font-size:clamp(18px,2vw,21px);color:#c9ccd2;max-width:40ch}
+.kick{font-size:14px;font-weight:600;color:var(--r);margin-bottom:14px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--r);margin-right:8px;vertical-align:middle;animation:pulse 2s ease-in-out infinite}
+/* buttons */
+.btn{font:600 17px/1 Inter,sans-serif;min-height:54px;padding:16px 26px;border-radius:12px;border:0;background:var(--r);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:transform .25s var(--ease),box-shadow .25s,background .25s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(227,38,47,.35)}
+.btn.w{background:#fff;color:var(--g)}
+.btn.w:hover{box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.btn.o{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
+.btn.o:hover{border-color:#fff;box-shadow:none}
+.btn svg{transition:transform .25s var(--ease)}
+.btn:hover svg{transform:translateY(3px)}
+.btn.go:hover svg{transform:translateX(4px)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--r);outline-offset:3px}
+/* nav */
+nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);background:rgba(30,32,36,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
+.mark{display:flex;align-items:center;gap:10px;font:700 22px/1 "Inter Tight",sans-serif;letter-spacing:.02em;text-decoration:none;margin-right:auto}
+nav .l{font-size:15px;font-weight:600;color:#c9ccd2;text-decoration:none;transition:color .2s}
+nav .l:hover{color:#fff}
+nav .btn{min-height:42px;padding:10px 18px;font-size:15px}
+@media(max-width:640px){nav .l{display:none}}
 /* hero */
-.hero{background:var(--y);color:var(--k)}
-.hero .lede{font-size:clamp(18px,1.6vw,21px);max-width:60ch;margin-top:16px}
-.for{display:inline-block;font-weight:700;border:2px solid var(--k);padding:4px 10px;border-radius:4px;margin-bottom:18px;font-size:15px}
-.ruler{margin:34px 0 26px;background:#fff;color:var(--k);border:2px solid var(--k);border-radius:8px;padding:20px clamp(14px,2.4vw,28px) 16px;box-shadow:8px 8px 0 var(--k)}
-.rh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;align-items:baseline;margin-bottom:14px}
-.rh strong{font:800 24px/1.1 "Barlow Condensed",sans-serif}
-.rh span{font-size:15px;color:#4a4a46}
-.lane{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:12px;align-items:center;margin:10px 0}
-.lane b{font-size:16px;line-height:1.2}
-.lane small{display:block;font-weight:500;color:#4a4a46;font-size:14px}
-.track{position:relative;height:46px;background:repeating-linear-gradient(90deg,#eee 0 1px,transparent 1px calc(100%/7));border-radius:4px}
-.seg{position:absolute;top:6px;bottom:6px;border-radius:3px;display:flex;align-items:center;padding:0 10px;font-weight:700;font-size:15px;white-space:nowrap}
-.seg.write{left:0;width:calc(200%/7);background:var(--k);color:#fff}
-.seg.risk{left:calc(200%/7);width:calc(500%/7);background:repeating-linear-gradient(135deg,var(--red) 0 9px,#e8604f 9px 18px);color:#fff;justify-content:center}
-.seg.fast{left:0;width:max(14px,calc(200%/168));background:var(--ok);padding:0}
-.fastlbl{position:absolute;left:24px;top:50%;transform:translateY(-50%);font-weight:800;font-size:16px;white-space:nowrap;color:var(--k)}
-.ticks{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:12px;font-size:13px;color:#4a4a46}
-.ticks div:last-child{position:relative;height:18px}.ticks span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
-.pillars{font-size:17px;margin:4px 0 18px}.pillars b{letter-spacing:.02em}
-.rnote{font-size:14px;color:#4a4a46;margin:12px 0 0;max-width:none}
-.cta{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center}
-.cta .alt{font-weight:600}
-@media (prefers-reduced-motion:no-preference){.seg.fast{animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(31,122,58,.25)}}}
-/* sections */
-.kicker{font-weight:700;color:var(--red);margin-bottom:6px}
-.ledger{width:100%;border-collapse:collapse;margin-top:18px}
-.ledger th{text-align:left;font:700 15px/1.2 Barlow,sans-serif;color:var(--soft);border-bottom:2px solid var(--ink);padding:10px 12px}
-.ledger td{border-bottom:1px solid var(--line);padding:14px 12px;vertical-align:top}
-.ledger td:first-child{font-weight:700;width:30%}
-.dark{background:var(--k);color:#f2f2ee}
-.dark .soft{color:#b4b4ad}
-.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:26px;counter-reset:s}
-.stop{position:relative;padding:0 18px 0 0}
-.stop::before{content:"";display:block;height:6px;background:var(--y);margin:17px 0 0 0}
-.stop:last-child::before{background:linear-gradient(90deg,var(--y) 60%,transparent)}
-.dot{position:absolute;top:4px;left:0;width:32px;height:32px;border-radius:50%;background:var(--y);color:var(--k);display:grid;place-items:center;font:800 18px/1 "Barlow Condensed",sans-serif}
-.stop .when{font-weight:700;color:var(--y);margin:16px 0 4px}
-.stop h3{color:#fff;margin-bottom:8px}
-.stop p{font-size:16px;color:#cfcfc8}
-.offer{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:8px}
-.sheet{border:2px solid var(--ink);border-radius:8px;overflow:hidden}
-.sheet .hd{background:var(--ink);color:var(--bg);padding:14px 18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700}
-.sheet ol{list-style:none;margin:0;padding:0}
-.sheet li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:10px;padding:13px 18px;border-top:1px solid var(--line)}
-.sheet li code{font:700 14px/1.5 Barlow,sans-serif;color:var(--soft)}
-.sheet li b{display:block}
-.sheet li span{color:var(--soft);font-size:15px}
-.side{display:grid;gap:16px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px}
-.box.g{border:2px solid var(--ok)}
-.spots{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-.spot{flex:1 1 140px;border:2px dashed var(--ink);border-radius:6px;padding:10px 12px;font-weight:700}
-.spot small{display:block;font-weight:500;color:var(--soft)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px;margin:22px 0}
-.kpi{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--panel)}
-.kpi .n{font:800 clamp(34px,4vw,46px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.kpi .n.wait{color:var(--soft)}
-.kpi .l{font-size:15px;color:var(--soft);margin-top:6px}
-.scroll{overflow-x:auto}
-.reps{width:100%;border-collapse:collapse;min-width:560px}
-.reps th{text-align:left;font-size:14px;color:var(--soft);border-bottom:2px solid var(--ink);padding:8px 10px}
-.reps td{padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-.reps td.num,.reps th.num{text-align:right;font-variant-numeric:tabular-nums}
-.reps tr.next td{color:var(--soft);font-style:italic}
-.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);border:1px solid var(--line)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,48px)}
-.no{list-style:none;padding:0;margin:0}
-.no li{padding:12px 0 12px 36px;border-bottom:1px solid var(--line);position:relative}
-.no li::before{content:"";position:absolute;left:4px;top:19px;width:18px;height:3px;background:var(--red);transform:rotate(45deg)}
-.no li::after{content:"";position:absolute;left:4px;top:19px;width:18px;height:3px;background:var(--red);transform:rotate(-45deg)}
-.badge{width:96px;height:96px;border-radius:8px;background:var(--y);color:var(--k);display:grid;place-items:center;font:800 40px/1 "Barlow Condensed",sans-serif;border:2px solid var(--k);margin-bottom:16px}
-.facts{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
-.facts li{padding-left:18px;position:relative}
-.facts li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;background:var(--y);border:1px solid var(--k)}
-details{border-bottom:1px solid var(--line)}
-summary{cursor:pointer;font-weight:700;font-size:19px;padding:16px 0;list-style-position:outside;min-height:44px}
-details p{color:var(--soft)}
-.final{background:var(--y);color:var(--k)}
-.form{background:#fff;color:var(--k);border:2px solid var(--k);border-radius:8px;padding:clamp(16px,2.4vw,26px);box-shadow:8px 8px 0 var(--k);display:grid;gap:14px}
+.hero{position:relative;background:var(--g);color:#fff;overflow:hidden}
+.gridbg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 70% 40%,#000,transparent 75%);mask-image:radial-gradient(ellipse at 70% 40%,#000,transparent 75%);pointer-events:none}
+.hero:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,transparent,var(--r) 30%,var(--r) 70%,transparent);transform:translateX(-100%);animation:sweep 3.4s var(--ease) .6s infinite}
+.hg{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,64px);align-items:center}
+@media(max-width:900px){.hg{grid-template-columns:minmax(0,1fr)}}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+/* hero dashboard */
+.dash{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:22px}
+.dash .t{display:flex;justify-content:space-between;font-size:14px;color:#a3a8b0;margin-bottom:14px}
+.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rg{text-align:center}
+.rg .ring{position:relative;width:100%;max-width:120px;aspect-ratio:1;margin:0 auto}
+.rg svg{width:100%;height:100%;transform:rotate(-90deg)}
+.rg circle{fill:none;stroke-width:7}
+.rg .b{stroke:#33363c}.rg .f{stroke:var(--r);stroke-linecap:round;stroke-dasharray:326.7;stroke-dashoffset:326.7;transition:stroke-dashoffset 1.6s var(--ease)}
+.rg .v{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(22px,3vw,30px)/1 "Inter Tight",sans-serif}
+.rg>span{display:block;font-size:13px;color:#c9ccd2;margin-top:8px;line-height:1.35}
+.flow{margin-top:20px;display:grid;gap:8px}
+.flow div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;font-size:13px;color:#c9ccd2}
+.flow i{display:block;height:8px;border-radius:4px;background:#33363c;overflow:hidden;position:relative}
+.flow i b{position:absolute;inset:0 auto 0 0;width:0;background:var(--r);border-radius:4px;transition:width 1.4s var(--ease)}
+.flow i.k b{background:#6b7079}
+/* offer */
+.offer{scroll-margin-top:72px}
+.banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 28px;background:var(--r);color:#fff;border-radius:20px;padding:clamp(20px,3vw,30px) clamp(20px,3.4vw,36px);margin:10px 0 clamp(36px,5vw,56px);position:relative;overflow:hidden}
+.banner:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.18) 50%,transparent 60%);transform:translateX(-100%);animation:shine 4.5s ease-in-out 1.2s infinite;pointer-events:none}
+.price{font:700 clamp(40px,5.5vw,56px)/1 "Inter Tight",sans-serif;letter-spacing:-.03em}
+.banner .meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;margin-top:8px;opacity:.95}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:820px){.three{grid-template-columns:minmax(0,1fr)}}
+.pill{background:var(--pan);border:1px solid var(--ln);border-radius:18px;padding:24px;transition:transform .35s var(--ease),border-color .35s,box-shadow .35s}
+.pill:hover{transform:translateY(-4px);border-color:var(--r);box-shadow:0 16px 40px rgba(30,32,36,.08)}
+.pill .n{font:700 44px/1 "Inter Tight",sans-serif;color:var(--r);letter-spacing:-.03em;margin-bottom:10px}
+.pill h3{margin-bottom:6px}
+.pill p{color:var(--mute);margin:0;font-size:15px}
+.sub{margin-top:clamp(40px,6vw,72px)}
+.sub>h3{font-size:clamp(22px,2.6vw,28px);margin-bottom:18px}
+/* timeline */
+.tl{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tl:before{content:"";position:absolute;left:8px;right:8px;top:9px;height:2px;background:var(--ln)}
+.tl:after{content:"";position:absolute;left:8px;top:9px;height:2px;width:0;background:var(--r);transition:width 1.6s var(--ease)}
+.tl.in:after{width:calc(100% - 16px)}
+.st{position:relative;padding-top:34px}
+.st:before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--bg);border:3px solid var(--r);z-index:1}
+.st b{display:block;color:var(--r);font-size:14px;margin-bottom:4px}
+.st h4{font:700 18px/1.2 "Inter Tight",sans-serif;margin:0 0 6px}
+.st p{font-size:15px;color:var(--mute);margin:0}
+@media(max-width:820px){.tl{grid-template-columns:minmax(0,1fr)}.tl:before,.tl:after{left:9px;right:auto;top:10px;bottom:10px;width:2px;height:auto}.tl:after{height:0;transition:height 1.6s var(--ease)}.tl.in:after{width:2px;height:calc(100% - 20px)}.st{padding:0 0 0 38px}}
+/* stack */
+.stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:820px){.stack{grid-template-columns:minmax(0,1fr)}}
+.it{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:18px;border-radius:14px;border:1px solid var(--ln);transition:border-color .3s}
+.it:hover{border-color:var(--ink)}
+.it svg{color:var(--r);margin-top:2px}
+.it b{display:block;font-size:16px;margin-bottom:2px}
+.it span{font-size:15px;color:var(--mute)}
+.it.bonus{background:var(--g);color:#fff;border-color:var(--g)}
+.it.bonus span{color:#c9ccd2}
+.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--r);color:#fff;border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:middle}
+.quote{margin-top:clamp(32px,5vw,48px);border-left:3px solid var(--r);padding:4px 0 4px 20px;font-size:clamp(18px,2vw,21px);max-width:60ch}
+.quote p{margin:0}
+/* audit banner */
+.audit{display:grid;grid-template-columns:minmax(0,1.3fr) auto;gap:24px;align-items:center;background:var(--g);color:#fff;border-radius:20px;padding:clamp(24px,4vw,44px);margin-top:clamp(40px,6vw,72px);position:relative;overflow:hidden}
+.audit .gridbg{-webkit-mask-image:radial-gradient(ellipse at 90% 50%,#000,transparent 70%);mask-image:radial-gradient(ellipse at 90% 50%,#000,transparent 70%)}
+.audit>*{position:relative}
+.audit>.gridbg{position:absolute}
+.audit h2{margin-bottom:.3em}
+.audit p{color:#c9ccd2;margin:0}
+@media(max-width:760px){.audit{grid-template-columns:minmax(0,1fr)}}
+/* reserve */
+.reserve{background:var(--pan)}
+.rv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,56px);align-items:start}
+@media(max-width:820px){.rv{grid-template-columns:minmax(0,1fr)}}
+form{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:14px}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-label{display:grid;gap:6px;font-weight:700;font-size:15px}
-input,select{font:16px Barlow,sans-serif;min-height:48px;padding:0 12px;border:2px solid #8a8a84;border-radius:6px;background:#fff;color:var(--k);width:100%}
-.ok{display:none;background:#e9f6ec;border:2px solid #1f7a3a;border-radius:6px;padding:14px;font-weight:600}
-.small{font-size:14px;color:#4a4a46}
-footer{background:var(--k);color:#cfcfc8;font-size:15px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:14px 32px;justify-content:space-between}
-footer b{color:var(--y);font:800 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em}
-@media (max-width:900px){.route{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:26px}.offer{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:600px){.route,.two,.row{grid-template-columns:minmax(0,1fr)}.lane,.ticks{grid-template-columns:minmax(0,1fr);gap:6px}.ticks div:first-child{display:none}.top .ph{display:none}.ledger thead{display:none}.ledger tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.ledger td{border:0;padding:3px 0;width:auto!important}.seg.risk{font-size:13px}.btn{width:100%}}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input,select,textarea{font:16px Inter,sans-serif;min-height:46px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:#fff;color:var(--ink);width:100%;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--r);box-shadow:0 0 0 4px rgba(227,38,47,.15)}
+.ok{display:none;background:#eef7f0;border:1px solid #1f7a3a;border-radius:10px;padding:14px;font-weight:600}
+.small{font-size:14px;color:var(--mute)}
+footer{background:var(--g);color:#a3a8b0;font-size:14px}
+footer .w{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between}
+footer b{color:#fff}
+/* motion */
+.rise{animation:rise .8s var(--ease) both}
+.js .rv-in{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .rv-in.in{opacity:1;transform:none}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes sweep{to{transform:translateX(100%)}}
+@keyframes shine{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.js .rv-in{opacity:1;transform:none}}
 </style>
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 
-<header class="top">
-  <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="8" fill="#FFD21F"/><g fill="#141414"><rect x="16" y="14" width="10" height="36"/><rect x="16" y="14" width="32" height="9"/><rect x="16" y="27.5" width="24" height="9"/><rect x="16" y="41" width="32" height="9"/><circle cx="9" cy="9" r="2.4"/><circle cx="55" cy="9" r="2.4"/><circle cx="9" cy="55" r="2.4"/><circle cx="55" cy="55" r="2.4"/></g></svg>EDIFY</a>
-  <a class="ph" href="tel:+16195550142">Call or text (619) 555-0142</a>
-  <a class="btn" href="#audit">Get the free check</a>
+<nav>
+  <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
+  <a class="l" href="#offer">The offer</a>
+  <a class="l" href="/calculator/">Free audit</a>
+  <a class="btn" href="#reserve">Purchase now</a>
+</nav>
+
+<header class="hero band" id="top">
+  <div class="gridbg"></div>
+  <div class="w hg">
+    <div>
+      <div class="kick rise"><span class="dot"></span>For restoration contractors</div>
+      <h1 class="rise" style="animation-delay:.08s">Is estimating the bottleneck in your restoration company?</h1>
+      <p class="lead rise" style="animation-delay:.16s">Your estimates could be complete within two hours of the site visit, at a 95% close rate and 43% margin.</p>
+      <div class="cta rise" style="animation-delay:.24s">
+        <a class="btn" href="#offer" id="how">Here's how <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></a>
+        <a class="btn o" href="/calculator/">Free Estimating Health Audit</a>
+      </div>
+    </div>
+    <div class="dash rise" style="animation-delay:.32s" aria-label="The EDIFY standard: 2 hours, 95% close rate, 43% margin">
+      <div class="t"><span>The EDIFY standard</span><span>per estimate</span></div>
+      <div class="rings">
+        <div class="rg"><div class="ring"><svg viewBox="0 0 120 120"><circle class="b" cx="60" cy="60" r="52"/><circle class="f" cx="60" cy="60" r="52" data-p="100"/></svg><div class="v"><span class="cnt" data-to="2" data-suf=" hrs">0 hrs</span></div></div><span>site visit to submitted estimate</span></div>
+        <div class="rg"><div class="ring"><svg viewBox="0 0 120 120"><circle class="b" cx="60" cy="60" r="52"/><circle class="f" cx="60" cy="60" r="52" data-p="95"/></svg><div class="v"><span class="cnt" data-to="95" data-suf="%">0%</span></div></div><span>close rate</span></div>
+        <div class="rg"><div class="ring"><svg viewBox="0 0 120 120"><circle class="b" cx="60" cy="60" r="52"/><circle class="f" cx="60" cy="60" r="52" data-p="43"/></svg><div class="v"><span class="cnt" data-to="43" data-suf="%">0%</span></div></div><span>margin on $5K–$100K jobs</span></div>
+      </div>
+      <div class="flow">
+        <div>Typical shop<i class="k"><b data-w="100"></b></i></div>
+        <div>EDIFY shop<i><b data-w="6"></b></i></div>
+        <div style="grid-template-columns:1fr;text-align:right;color:#a3a8b0">Site visit to submitted estimate: 2–7 days vs. 2 hours</div>
+      </div>
+    </div>
+  </div>
 </header>
 
-<section class="band hero" id="top">
-  <div class="wrap">
-    <span class="for">For restoration contractors who write rebuilds in Xactimate</span>
-    <h1>Complete estimates, sent the same day you walk the job.</h1>
-    <p class="lede">EDIFY installs a field-to-estimate system in your rebuild team. Your estimator scopes on site with macros built for your common losses, runs a 20-minute missed-scope check, and sends a documented estimate within an hour of leaving the driveway. Fewer supplements, less margin left in the walls, and no more files sitting for a week. Same estimator. Same Xactimate.</p>
-    <p class="pillars"><b>Time. Accuracy. Margin.</b> The goal isn't to choose between good, fast and affordable. It's to build a business that delivers all three.</p>
+<main>
+<section class="band offer" id="offer">
+  <div class="w">
+    <div class="kick rv-in">The offer</div>
+    <h2 class="rv-in">The 30-Day Estimating Transformation</h2>
+    <p class="rv-in" style="font-size:19px;color:var(--mute)">We install the EDIFY 3-Part Estimator System in your business: a proven way to scope on site, check every estimate in minutes, and price every job so no money is left on the table.</p>
 
-    <div class="ruler" role="img" aria-label="Turnaround from inspection to estimate sent. Typical: about 4 hours of writing spread over 2 to 7 days. EDIFY target: about 2 hours total, sent the same day.">
-      <div class="rh"><strong>Inspection to estimate sent</strong><span>One week, drawn to scale</span></div>
-      <div class="lane"><b>How it usually goes<small>about 4 hrs of writing, done when the pile allows</small></b>
-        <div class="track"><div class="seg write">2 days</div><div class="seg risk">up to 7 days: a competitor's window</div></div></div>
-      <div class="lane"><b>With EDIFY<small>1 hr on site + 1 hr to review and send</small></b>
-        <div class="track"><div class="seg fast"></div><span class="fastlbl">Same day, about 2 hrs</span></div></div>
-      <div class="ticks"><div></div><div><span style="left:0">Visit</span><span style="left:28.57%">Day 2</span><span style="left:57.14%">Day 4</span><span style="left:100%">Day 7</span></div></div>
-      <p class="rnote">Typical numbers are the founder's own baseline as a working estimator. The EDIFY line is the target each install is measured against. See the rep log below for what has actually been timed.</p>
-    </div>
-
-    <div class="cta">
-      <a class="btn k" href="#audit">Get a free Supplement &amp; Margin Check</a>
-      <span class="alt">or call or text <a href="tel:+16195550142">(619) 555-0142</a></span>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="problem">
-  <div class="wrap">
-    <p class="kicker">The slow estimate is the most expensive thing in your shop</p>
-    <h2>Every day a file sits, somebody else is at the homeowner's kitchen table.</h2>
-    <table class="ledger">
-      <thead><tr><th>What happens now</th><th>What it costs you</th><th>What EDIFY changes</th></tr></thead>
-      <tbody>
-        <tr><td>Estimators write for hours after the visit, back at the office</td><td>Fewer inspections per week. Your best estimator becomes a typist.</td><td>The scope is built on site, room by room, while the walls are in front of them.</td></tr>
-        <tr><td>Homeowners wait days for a number</td><td>They call the next contractor, and the job goes to whoever answers first.</td><td>A ballpark range and the next steps before you leave. The full estimate that afternoon.</td></tr>
-        <tr><td>Scope gets missed on the first pass</td><td>Supplements, delays, and margin left on the table.</td><td>Macros built for your common losses plus a written omission check on every file.</td></tr>
-        <tr><td>Estimators were never trained to present</td><td>Homeowners feel lost in the insurance process and trust drops.</td><td>A simple kitchen-table walkthrough of what happens next, the same way every time.</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section class="band dark" id="how">
-  <div class="wrap">
-    <h2>How the system runs on every job</h2>
-    <p class="soft">Nothing fancy. Your phone, a laser measure, Xactimate, and a standard your whole team follows.</p>
-    <div class="route">
-      <div class="stop"><span class="dot">1</span><p class="when">Before the visit</p><h3>Macros ready</h3><p>Your common rebuild scopes are pre-built as macros in your own Xactimate, named the way your estimators talk.</p></div>
-      <div class="stop"><span class="dot">2</span><p class="when">On site, about 1 hour</p><h3>Sketch and say it</h3><p>Laser the rooms into the sketch, speak the scope room by room, and the right macros and counts are lined up to load.</p></div>
-      <div class="stop"><span class="dot">3</span><p class="when">Before you leave</p><h3>Walk them through it</h3><p>The homeowner gets a ballpark range and a clear picture of the insurance process. They know you are the one handling it.</p></div>
-      <div class="stop"><span class="dot">4</span><p class="when">Within 1 hour</p><h3>QC and send</h3><p>A 20-minute checklist catches missed scope, every line backed by photos and measurements, then it goes out.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="offer">
-  <div class="wrap">
-    <p class="kicker">Founding offer, two shops per city</p>
-    <h2>The 90-Day Estimating Transformation</h2>
-    <p>It starts with a 14-day sprint: we find what your estimates keep missing, build it into your macros, train your estimator on real jobs, and measure the before and after. Then we stay with your team through Day 90 so the habits hold. You keep everything.</p>
-    <div class="offer">
-      <div class="sheet">
-        <div class="hd"><span>What you get</span><span>14-day sprint + follow-through to Day 90, fully remote</span></div>
-        <ol>
-          <li><code>01</code><div><b>10-estimate audit</b><span>Your last 10 files checked line by line for missed scope and timed, so we know your real baseline in dollars and days.</span></div></li>
-          <li><code>02</code><div><b>Missed-scope macros for your top 3 job types</b><span>Built from what the audit found, documented the way adjusters expect to see it, loaded in your own Xactimate.</span></div></li>
-          <li><code>03</code><div><b>Field dictation standard</b><span>A pocket card that tells your estimator exactly what to say, in what order, in every room.</span></div></li>
-          <li><code>04</code><div><b>Scope QC scorecard</b><span>The 20-minute check that runs before every file goes out.</span></div></li>
-          <li><code>05</code><div><b>Kitchen-table walkthrough</b><span>A one-page script and leave-behind for the homeowner conversation.</span></div></li>
-          <li><code>06</code><div><b>2 training sessions plus live file review</b><span>Remote sessions with your estimator, then every file reviewed within a day while the habits set.</span></div></li>
-          <li><code>07</code><div><b>Before and after report</b><span>Turnaround, hours per file and missed scope, measured on your own jobs at Day 14.</span></div></li>
-          <li><code>08</code><div><b>Follow-through to Day 90</b><span>Your scoreboard reviewed every week, check-in calls at Day 30 and Day 60, and a final results report at Day 90.</span></div></li>
-        </ol>
+    <div class="banner rv-in">
+      <div>
+        <div class="price">$3,000</div>
+        <div class="meta"><span>30 days</span><span>3-day in-person bootcamp</span><span>Free Leica Disto D2 included</span></div>
       </div>
-      <div class="side">
-        <div class="box g">
-          <h3>The guarantee</h3>
-          <p>If your next 10 estimates don't show fewer missed items than your audit baseline, we keep working with you at no charge until they do.</p>
-          <p class="small">Applies when your team runs the process and QC check on every eligible job.</p>
-        </div>
-        <div class="box">
-          <h3>Founding spots</h3>
-          <p>Founding clients get a lower price in exchange for honest feedback and an anonymous case study.</p>
-          <div class="spots"><div class="spot">San Diego<small>2 spots open</small></div><div class="spot">Chicago<small>2 spots open</small></div></div>
-        </div>
-        <a class="btn k" href="#audit">Start with the free check</a>
+      <a class="btn w go" href="#reserve">Purchase now <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
+    </div>
+
+    <div class="three">
+      <div class="pill rv-in"><div class="n">2 hrs</div><h3>Time</h3><p>A proven turnaround system. The estimate is mostly written on site at 5 to 10 minutes per room, then checked, edited and sent within an hour of leaving.</p></div>
+      <div class="pill rv-in" style="transition-delay:.08s"><div class="n">95%</div><h3>Quality</h3><p>A QC scorecard for a quick manual review in hour 2. It verifies line items don't clash or leave money on the table, so more estimates get accepted the first time.</p></div>
+      <div class="pill rv-in" style="transition-delay:.16s"><div class="n">43%</div><h3>Profit</h3><p>Up to 25 custom macros built from your own last 25 jobs, so every common job type starts complete instead of from a blank page.</p></div>
+    </div>
+
+    <div class="sub">
+      <h3 class="rv-in">How the 30 days run</h3>
+      <div class="tl rv-in" id="tl">
+        <div class="st"><b>On signing</b><h4>Pre-30-Day Audit</h4><p>We measure your current Time, Quality and Profit and collect the estimates we build your macros from.</p></div>
+        <div class="st"><b>Days 1–3</b><h4>In-person bootcamp</h4><p>One hour a day: Quality, then Profit, then Speed. Each day builds on the last, so you never stop everything for EDIFY.</p></div>
+        <div class="st"><b>Days 4–30</b><h4>27-day rebuild</h4><p>You run the system on real jobs. End-of-week check-ins on your metrics, deliverables and improvements.</p></div>
+        <div class="st"><b>Day 30</b><h4>Improvement scorecard</h4><p>Your before-and-after numbers, measured against the baseline from your audit.</p></div>
       </div>
     </div>
-  </div>
-</section>
 
-<section class="band" id="proof" style="background:var(--panel)">
-  <div class="wrap">
-    <h2>We publish the reps.</h2>
-    <p>Every method is timed on real jobs before it goes into a client's shop. This log is updated as reps come in, including the ones that miss.</p>
-    <div class="kpis">
-      <div class="kpi"><div class="n">55 min</div><div class="l">Fastest timed estimate so far, visit plus writing (2 rooms)</div></div>
-      <div class="kpi"><div class="n">1</div><div class="l">Timed reps logged</div></div>
-      <div class="kpi"><div class="n wait">Measuring</div><div class="l">Same-day send rate, reported after 10 reps</div></div>
-      <div class="kpi"><div class="n wait">Measuring</div><div class="l">Missed scope caught by QC, reported after 10 reps</div></div>
+    <div class="sub">
+      <h3 class="rv-in">Everything included</h3>
+      <div class="stack">
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Pre-30-Day Audit</b><span>Your first deliverable on signing. A baseline of your Time, Quality and Profit and a personalized plan for your system.</span></div></div>
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Up to 25 custom macros</b><span>Built for you from your last 25 jobs, so no money is left on the table.</span></div></div>
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>The EDIFY 3-Part Estimator System</b><span>The 2-hour turnaround system, the hour-2 QC scorecard, and your custom macros.</span></div></div>
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>3-day in-person bootcamp</b><span>Short 1-hour training blocks, so your team keeps working while it learns.</span></div></div>
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>30 days of weekly check-ins</b><span>End-of-week reviews of your metrics, deliverables and improvements while the system takes hold.</span></div></div>
+        <div class="it rv-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>One-page Project Manager handoff</b><span>Your estimator captures the homeowner's requests and quirks at the site visit, so the PM runs the job smoothly and protects the margin.</span></div></div>
+        <div class="it bonus rv-in" style="grid-column:1/-1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><div><b>A FREE Bluetooth laser measuring tool <span class="tag">Bonus</span></b><span>A Leica Disto D2. Measurements go straight from the laser into your sketch, with no notepad and no re-typing at the office.</span></div></div>
+      </div>
+      <div class="quote rv-in"><p>The system takes a few reps before it sticks. We don't leave you in the transition: our job is to make sure it converts in your business.</p></div>
     </div>
-    <div class="scroll">
-      <table class="reps">
-        <thead><tr><th>Rep</th><th>Date</th><th>Job</th><th class="num">On site</th><th class="num">Writing</th><th class="num">Total</th><th>Accuracy review</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Dec 10, 2026</td><td>Live job, 2 rooms</td><td class="num">20 min</td><td class="num">35 min</td><td class="num">55 min</td><td><span class="tag">Pending</span></td></tr>
-          <tr class="next"><td>2</td><td>Next rep</td><td>Logged when complete</td><td class="num"></td><td class="num"></td><td class="num"></td><td></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
 
-<section class="band" id="about">
-  <div class="wrap two">
-    <div>
-      <div class="badge">A</div>
-      <h2>Built by an estimator, not a software company.</h2>
-      <p>EDIFY was built by a working restoration estimator who writes Xactimate rebuild estimates every week and spent two years as a project manager before that. Every piece of the system is tested on real jobs first.</p>
-      <ul class="facts">
-        <li>Primary estimator for a team of three project managers</li>
-        <li>Writes about 10 to 12 insurance and retail estimates a month</li>
-        <li>Focused on the $5K to $100K bread-and-butter jobs that keep a shop running</li>
-      </ul>
-    </div>
-    <div>
-      <h2>What we don't do</h2>
-      <ul class="no">
-        <li>We don't negotiate claims or talk to carriers for you. Your team handles adjusters and homeowners.</li>
-        <li>We don't promise approvals. We help your estimates go out complete, documented and on time.</li>
-        <li>We don't replace your estimator or add a new software subscription to learn.</li>
-        <li>We don't run bots inside your Xactimate. Your license stays clean.</li>
-        <li>We don't work with your direct competitors in the same metro during your install.</li>
-      </ul>
+    <div class="audit rv-in">
+      <div class="gridbg"></div>
+      <div>
+        <div class="kick">Free Estimating Health Audit</div>
+        <h2>Not sold yet?</h2>
+        <p>Let's diagnose just how much you could benefit from our service. Answer three questions, get your grade, and get a free PDF report on what to fix first.</p>
+      </div>
+      <a class="btn go" href="/calculator/">Take the free audit <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
     </div>
   </div>
 </section>
 
-<section class="band" id="faq">
-  <div class="wrap">
-    <h2>Straight answers</h2>
-    <details><summary>Do I need new software?</summary><p>No. Your estimator uses the Xactimate you already pay for, a phone, and a laser measure. If they don't have a Bluetooth laser yet, we will tell you which one on the call.</p></details>
-    <details><summary>How much of my team's time does it take?</summary><p>About an hour to pull files and sit in on the kickoff, then your estimator runs the process on their normal jobs. The training happens on real work, not in a classroom.</p></details>
-    <details><summary>Does this work on insurance jobs?</summary><p>Yes, it was built on insurance rebuilds. It helps your estimate go out complete and documented, and faster. What the carrier does with it is still between your team and the adjuster.</p></details>
-    <details><summary>What size jobs is it for?</summary><p>Small and mid-size rebuilds, roughly $5K to $100K. Large losses still get the same standard, just with more review time.</p></details>
-    <details><summary>What does it cost?</summary><p>Founding pricing is shared on the call, after the free check shows your numbers. If the install won't pay for itself in recovered estimator hours and jobs you stop losing, we will tell you so.</p></details>
-    <details><summary>What happens to my data?</summary><p>Your files, macros and photos stay in your systems. Anything we use for a case study has the homeowner and your company name removed, and only with your sign-off.</p></details>
-  </div>
-</section>
-
-<section class="band final" id="audit">
-  <div class="wrap two">
-    <div>
-      <h2>Get a free Supplement &amp; Margin Check.</h2>
-      <p>Send 3 recent rebuild estimates between $5K and $100K, homeowner info removed. Within 48 hours you get a one-page markup of the scope we think was missed and what it was worth, then a 15-minute call to walk through it. You keep the markup whether you hire us or not.</p>
-      <p><b>Five checks a week</b>, first come, first served.</p>
-      <p><b>Prefer the phone?</b> Call or text <a href="tel:+16195550142">(619) 555-0142</a>.<br>
-      <b>Prefer paper?</b> Fill out the printable intake form and email it back with your estimates.</p>
-      <p class="small">Phone, email and booking link on this draft are samples.</p>
+<section class="band reserve" id="reserve">
+  <div class="w rv">
+    <div class="rv-in">
+      <div class="kick">Purchase</div>
+      <h2>Reserve your spot</h2>
+      <p>Tell us who you are, and we'll send your secure payment link and your Pre-30-Day Audit within one business day. Questions first? Say so, and we'll set up a 15-minute call.</p>
+      <p class="small">hello@edifyconstructionservices.com</p>
     </div>
-    <form class="form" id="f" name="check-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
-      <input type="hidden" name="form-name" value="check-request">
+    <form class="rv-in" id="f" name="purchase-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+      <input type="hidden" name="form-name" value="purchase-request">
       <p hidden><label>Leave blank<input name="bot-field"></label></p>
       <div class="row">
         <label for="nm">Your name<input id="nm" name="name" autocomplete="name" required></label>
         <label for="co">Company<input id="co" name="company" autocomplete="organization" required></label>
       </div>
       <div class="row">
-        <label for="tel">Cell phone<input id="tel" name="phone" type="tel" autocomplete="tel" required></label>
-        <label for="mk">Market<select id="mk" name="market"><option>San Diego County</option><option>Chicagoland</option><option>Somewhere else</option></select></label>
+        <label for="em">Email<input id="em" name="email" type="email" autocomplete="email" required></label>
+        <label for="tel">Cell phone<input id="tel" name="phone" type="tel" autocomplete="tel"></label>
       </div>
-      <label for="vol">Rebuild estimates your team writes a month<select id="vol" name="volume"><option>Under 10</option><option selected>10 to 25</option><option>25 to 50</option><option>More than 50</option></select></label>
-      <button class="btn k" type="submit">Request my free check</button>
-      <div class="ok" id="ok" role="status">Got it. Expect a call or text within one business day with where to send your 3 estimates.</div>
+      <label for="nx">What's next for you?<select id="nx" name="next_step"><option>Send me the payment link</option><option>I'd like a 15-minute call first</option></select></label>
+      <button class="btn" type="submit">Reserve my spot</button>
+      <div class="ok" id="ok" role="status">Got it. Check your inbox within one business day.</div>
     </form>
   </div>
 </section>
+</main>
 
-<footer class="band">
-  <div class="wrap">
-    <div><b>EDIFY</b><small style="display:block">Edify Construction Systems</small><p><b style="font-family:inherit;font-weight:600;font-size:17px;line-height:1.3;color:inherit;letter-spacing:0">Better systems. Stronger relationships.</b><br>Same-day estimating systems for restoration contractors.</p></div>
-    <div><p>Serving San Diego County and Chicagoland<br>Call or text (619) 555-0142<br>hello@edifyconstructionservices.com</p></div>
-    <div><p>Xactimate is a registered trademark of Verisk. Edify Construction Systems (DBA EDIFY) is independent and not affiliated with Verisk.<br>© 2026 Edify Construction Systems</p></div>
+<footer class="band" style="padding-block:40px">
+  <div class="w">
+    <div><b>EDIFY</b> · Edify Construction Systems<br>Better systems. Stronger relationships.</div>
+    <div>Serving San Diego County and Chicagoland<br>hello@edifyconstructionservices.com</div>
+    <div>Xactimate is a registered trademark of Verisk. Edify Construction Systems (DBA EDIFY) is independent and not affiliated with Verisk.<br>© 2026 Edify Construction Systems</div>
   </div>
 </footer>
 
 <script>
 {
-  const f=document.getElementById('f');
-  const ok=document.getElementById('ok');
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // hero rings + counters
+  const count=n=>{const to=+n.dataset.to,suf=n.dataset.suf||'';if(reduce){n.textContent=to+suf;return}const t0=performance.now(),d=1500;const step=t=>{const k=Math.min(1,(t-t0)/d),e=1-(1-k)**3;n.textContent=Math.round(to*e)+suf;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+  setTimeout(()=>{
+    document.querySelectorAll('.rg .f').forEach(c=>c.style.strokeDashoffset=326.7*(1-c.dataset.p/100));
+    document.querySelectorAll('.flow b').forEach(b=>b.style.width=b.dataset.w+'%');
+    document.querySelectorAll('.cnt').forEach(count);
+  },reduce?0:500);
+  // reveal on scroll
+  const els=document.querySelectorAll('.rv-in,#tl');
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+    els.forEach(el=>io.observe(el));
+  }else els.forEach(el=>el.classList.add('in'));
+  // purchase form
+  const f=document.getElementById('f'),ok=document.getElementById('ok');
   f.addEventListener('submit',e=>{
     e.preventDefault();
-    const req=[...f.querySelectorAll('[required]')];
-    let bad=null;
-    req.forEach(i=>{const empty=!i.value.trim();i.style.borderColor=empty?'#d7301f':'';if(empty&&!bad)bad=i});
-    if(bad){bad.focus();return}
-    const b=f.querySelector('button');b.disabled=true;b.textContent='Sending...';
+    if(!f.checkValidity()){f.reportValidity();return}
     fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
-      .then(r=>{if(!r.ok)throw 0;ok.style.display='block';b.textContent='Request sent'})
-      .catch(()=>{b.disabled=false;b.textContent='Request my free check';ok.textContent='That did not go through. Please call or text us instead.';ok.style.display='block'});
+      .then(()=>{ok.style.display='block';f.querySelector('button').disabled=true})
+      .catch(()=>{ok.textContent='Something went wrong. Email hello@edifyconstructionservices.com and we will get right back to you.';ok.style.display='block'});
   });
 }
 </script>
-</body>
-</html>
+</body></html>
