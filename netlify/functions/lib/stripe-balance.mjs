@@ -54,7 +54,7 @@ export async function sendBalanceInvoice(session) {
       pending_invoice_items_behavior: "exclude",
       auto_advance: true,
       automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === "on" },
-      description: "Balance (50%) for The 30-Day Estimating Transformation. Due on Day 1 of your in-person bootcamp.",
+      description: "Balance (50%) for The 30-Day Estimating Transformation. Due within 14 days, before your in-person bootcamp.",
       footer: "Edify Construction Services · edifyconstructionservices.com",
       metadata: { offer: "30-day-transformation", part: "balance", deposit_session: session.id, company },
     }, `bal-inv-${session.id}`);
