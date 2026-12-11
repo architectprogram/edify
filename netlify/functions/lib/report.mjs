@@ -15,7 +15,7 @@ const W = 612, H = 792, M = 48;
 
 // ---- scoring: must match the calculator ----
 export const sTime = (h) => (h <= 2 ? 100 : Math.max(0, 100 * (1 - Math.log(h / 2) / Math.log(84))));
-export const sClose = (c) => Math.max(0, Math.min(100, c));
+export const sClose = (c) => Math.max(0, Math.min(100, (c / 95) * 100));
 export const sMargin = (m) => Math.max(0, Math.min(100, ((m - 15) / 28) * 100));
 export const grade = (s) => (s >= 90 ? "A" : s >= 72 ? "B" : s >= 45 ? "C" : s >= 30 ? "D" : "F");
 export function score({ hours, close, margin }) {
@@ -43,7 +43,7 @@ const METRICS = [
     [["The 2-hour turnaround system", "A step-by-step routine for scoping on site, room by room, so the writing is done before you leave the driveway."],
      ["A FREE Bluetooth laser measuring tool (Leica Disto D2)", "Every measurement goes straight from the laser into your sketch on your phone or tablet. No notepad, no re-typing numbers back at the office, and no transposed digits."],
      ["Speed is trained last, on purpose", "The 3-day bootcamp builds quality and profit first, then speed on top of them, so faster never means sloppier."]]],
-  ["Close rate", "100%", "of estimates you send turn into signed jobs",
+  ["Close rate", "95%", "of estimates you send turn into signed jobs",
     "Every estimate you write and don't sign is unpaid work: the inspection, the drive, the writing hours. In insurance work, the contractor who shows up prepared and delivers first sets the expectations every other bid gets measured against.",
     "Every estimate you send is a job you've already earned: the right scope, sent fast, and walked through with the homeowner before you leave the site.",
     [["Same-day delivery", "The estimate arrives while you are still the contractor the homeowner remembers."],
@@ -153,7 +153,7 @@ export async function buildReport(a) {
   text("Your numbers against the EDIFY standard", M, y, B, 15);
   y += 16;
   const rows = [["Time", `${num(a.hours)} hrs`, sc.t, Math.min(1, a.hours / 168), 2 / 168],
-    ["Close rate", `${num(a.close)}%`, sc.cl, a.close / 100, 1],
+    ["Close rate", `${num(a.close)}%`, sc.cl, a.close / 100, 0.95],
     ["Margin", `${num(a.margin)}%`, sc.mg, Math.min(1, Math.max(0, a.margin) / 60), 43 / 60]];
   const bw = W - 2 * M - 230;
   for (const [n, you, s, yf, ef] of rows) {

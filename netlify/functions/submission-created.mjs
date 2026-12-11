@@ -66,7 +66,7 @@ export const handler = async (event) => {
     replyTo: sender,
     subject: `Your estimating grade: ${sc.g}`,
     htmlContent: `<p>${hi}</p><p>Thanks for running the EDIFY estimating health check. Your grade is <b>${sc.g}</b> (${Math.round(sc.s)} out of 100).</p>
-<p>Your full report is attached. It covers your score, why each metric matters, and how to bring each one up to the EDIFY standard: 2 hours from site visit to submitted estimate, 100% close rate, and 43% margin.</p>
+<p>Your full report is attached. It covers your score, why each metric matters, and how to bring each one up to the EDIFY standard: 2 hours from site visit to submitted estimate, 95% close rate, and 43% margin.</p>
 <p>Want to walk through it together? <a href="${esc(bookUrl)}">Book a 15-minute call</a>.</p><p>EDIFY<br>Better systems. Stronger relationships.</p>`,
     attachment: [{ name: fileName, content: pdf.toString("base64") }],
     tags: ["calculator-report"],

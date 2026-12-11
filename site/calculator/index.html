@@ -125,7 +125,7 @@ button:active{transform:translateY(0)}
 <p class="rise" style="animation-delay:.16s">Answer three questions about your last few months of jobs. You get a grade against the EDIFY standard and a free PDF report on how to raise it. Most restoration shops land around a C.</p>
 <div class="tg rise" style="animation-delay:.24s">
 <div><b>2 <em>hrs</em></b><span>from walking onto the site to submitting the estimate</span></div>
-<div><b>100<em>%</em></b><span>of estimates turn into signed jobs</span></div>
+<div><b>95<em>%</em></b><span>close rate on estimates you send</span></div>
 <div><b>43<em>%</em></b><span>gross margin on $5K–$100K jobs</span></div>
 </div>
 </div></header>
@@ -202,7 +202,7 @@ button:active{transform:translateY(0)}
 <script>{
 const $=id=>document.getElementById(id);
 const T=h=>h<=2?100:Math.max(0,100*(1-Math.log(h/2)/Math.log(84)));
-const C=c=>Math.max(0,Math.min(100,c));
+const C=c=>Math.max(0,Math.min(100,c/95*100));
 const M=m=>Math.max(0,Math.min(100,(m-15)/28*100));
 const G=s=>s>=90?'A':s>=72?'B':s>=45?'C':s>=30?'D':'F';
 const BANDS=[['F','0–29'],['D','30–44'],['C','45–71'],['B','72–89'],['A','90+']];
@@ -220,7 +220,7 @@ function upd(){const x=calc();
 for(const [r] of pairs)fill($(r));
 const lg=$('lg');if(x.g!==lastG){lg.textContent=x.g;lg.classList.remove('pop');void lg.offsetWidth;lg.classList.add('pop');lastG=x.g}
 $('rf').style.strokeDashoffset=326.7*(1-x.s/100);$('lsc').textContent=Math.round(x.s)+' / 100';
-const rows=[['Time',x.t,x.h+' hrs vs 2'],['Close rate',x.cl,x.c+'% vs 100%'],['Margin',x.mg,x.m+'% vs 43%']];
+const rows=[['Time',x.t,x.h+' hrs vs 2'],['Close rate',x.cl,x.c+'% vs 95%'],['Margin',x.mg,x.m+'% vs 43%']];
 if(!$('lb').children.length)$('lb').innerHTML=rows.map((r,i)=>`<div class="bar"><div class="t"><span id="bl${i}"></span><b id="bv${i}"></b></div><div class="tr"><i id="bi${i}"></i></div></div>`).join('');
 rows.forEach(([n,v,d],i)=>{$('bl'+i).textContent=n+' · '+d;$('bv'+i).textContent=Math.round(v);$('bi'+i).style.width=v+'%'});
 $('sc').innerHTML=BANDS.map(([g,r])=>`<div class="${g===x.g?'on':''}">${g}<br>${r}</div>`).join('');
@@ -246,7 +246,7 @@ const el=$('res');
 el.innerHTML=`<div class="rhead"><div class="grade">${x.g}</div><div><h2></h2><p>${MEAN[x.g]}</p><p>Overall score <b data-to="${Math.round(x.s)}">0</b> of 100.</p></div></div>
 <div class="cards">
 ${card('Time',x.h+' hrs',x.t<70,row('You',hw,'var(--r)')+row('EDIFY',2/168*100,'var(--ink)'),x.t)}
-${card('Close rate',x.c+'%',x.cl<70,row('You',x.c,'var(--r)')+row('EDIFY',100,'var(--ink)'),x.cl)}
+${card('Close rate',x.c+'%',x.cl<70,row('You',x.c,'var(--r)')+row('EDIFY',95,'var(--ink)'),x.cl)}
 ${card('Margin',x.m+'%',x.mg<70,row('You',x.m/60*100,'var(--r)')+row('EDIFY',43/60*100,'var(--ink)'),x.mg)}
 </div>
 ${gap||lost?`<div class="money">${gap?`<div class="mtop"><div class="num" data-to="${Math.round(gap)}" data-pre="$" data-suf="+">$0+</div><div class="mtag">You're leaving money on the table.</div></div><p class="math">${fmt(rev)} a year in $5K–$100K jobs × (43% EDIFY margin − your ${x.m}%) = ${fmt(gap)} a year in gross profit. An estimate from your own answers.</p>`:''}${lost?`<p><b>${lost} estimates a year</b> never turn into signed jobs (${vol} a month × ${100-x.c}% that don't close × 12).</p>`:''}</div>`:''}
