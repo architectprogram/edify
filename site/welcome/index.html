@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welcome · EDIFY</title>
+<meta name="description" content="Start your Pre-30-Day Audit.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23E3262F'/%3E%3Cg fill='%23fff'%3E%3Crect x='18' y='15' width='9' height='34'/%3E%3Crect x='18' y='15' width='28' height='8'/%3E%3Crect x='18' y='28' width='21' height='8'/%3E%3Crect x='18' y='41' width='28' height='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css">
+</head><body>
+<nav><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a><a class="l" href="/calculator/">Free audit</a></nav>
+<main>
+<section class="band hero"><div class="w wide">
+<div class="kick">Payment received</div>
+<h1 id="hi">You're in. Let's get to work.</h1>
+<p>Welcome to The 30-Day Estimating Transformation. Three quick steps get your Pre-30-Day Audit started today. Step 1 takes about 10 minutes.</p>
+<div class="steps">
+  <div class="step"><span class="n">1</span><b>Fill in the audit form below</b><span>Your team, your numbers, your bootcamp dates, and your signature on the agreement.</span></div>
+  <div class="step"><span class="n">2</span><b>Send your last 25 jobs</b><span>Estimates plus approved versions, homeowner info removed. Share a folder link in the form.</span></div>
+  <div class="step"><span class="n">3</span><b>Book your audit call</b><span>30 minutes to walk through your baseline. <a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener" style="color:#fff">Pick a time</a>.</span></div>
+</div>
+</div></section>
+
+<section class="band"><div class="w">
+<form id="f" name="onboarding" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+  <input type="hidden" name="form-name" value="onboarding">
+  <input type="hidden" name="stripe_session" id="sid">
+  <p hidden><label>Leave blank<input name="bot-field"></label></p>
+
+  <fieldset>
+    <legend>1. Your company and team</legend>
+    <div class="row">
+      <label>Company legal name<input name="company" autocomplete="organization" required></label>
+      <label>Your name<input name="name" id="nm" autocomplete="name" required></label>
+    </div>
+    <div class="row">
+      <label>Email<input name="email" id="em" type="email" autocomplete="email" required></label>
+      <label>Cell phone<input name="phone" type="tel" autocomplete="tel" required></label>
+    </div>
+    <label>Office address for the bootcamp<input name="office_address" autocomplete="street-address" required></label>
+    <label>Estimators in the program <small>Name, email and cell for each, one per line</small><textarea name="estimators" required></textarea></label>
+    <label>Project manager who gets the PM handoff <small>Name and email</small><input name="project_manager"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Your baseline today</legend>
+    <p class="muted" style="margin:0">Best guesses are fine. We measure the real numbers in the audit.</p>
+    <div class="row">
+      <label>Estimates written per month<input name="estimates_per_month" type="number" min="0" inputmode="numeric" required></label>
+      <label>Hours from arriving on site to sending the estimate<input name="hours_to_submit" type="number" min="0" step="0.5" inputmode="decimal" required></label>
+    </div>
+    <div class="row">
+      <label>Close rate (%)<input name="close_rate" type="number" min="0" max="100" inputmode="numeric"></label>
+      <label>Gross margin on $5K to $100K jobs (%)<input name="gross_margin" type="number" min="0" max="100" inputmode="numeric"></label>
+    </div>
+    <div class="row">
+      <label>Estimating software and version<input name="software" placeholder="e.g. Xactimate X1"></label>
+      <label>Number of licenses<input name="licenses" type="number" min="0" inputmode="numeric"></label>
+    </div>
+    <label>Your 3 most common job types<input name="job_types" placeholder="e.g. Cat 2 water, kitchen; fire, single room; mold remediation"></label>
+    <label>Biggest estimating headache right now<textarea name="headache"></textarea></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. Your last 25 jobs</legend>
+    <p class="muted" style="margin:0">We build your custom macros from these. Send the estimate (ESX or PDF) and, where you have it, the approved or final version. <b>Remove homeowner names, addresses, phone numbers, emails, claim numbers and policy numbers first.</b></p>
+    <label>Shared folder link <small>Google Drive, Dropbox or OneDrive, shared with hello@edifyconstructionservices.com</small><input name="jobs_folder" type="url" placeholder="https://"></label>
+    <label class="check"><input type="checkbox" name="jobs_later" value="yes"> I'll send the jobs within 7 days instead.</label>
+    <label class="check"><input type="checkbox" name="pii_removed" value="yes" required> I've removed (or will remove) homeowner personal information before sending.</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. Bootcamp dates</legend>
+    <p class="muted" style="margin:0">Three business days in a row, one hour a day, at your office. Pick two start dates that work.</p>
+    <div class="row3">
+      <label>First choice<input name="bootcamp_choice_1" type="date" required></label>
+      <label>Second choice<input name="bootcamp_choice_2" type="date"></label>
+      <label>Best time of day<select name="bootcamp_time"><option>Early morning (7 to 9 AM)</option><option>Late morning</option><option>Afternoon</option><option>End of day (after 4 PM)</option></select></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>5. Sign the agreement</legend>
+    <label class="check"><input type="checkbox" name="agree" value="yes" required> I have read and agree to the <a href="/legal/agreement/" target="_blank">Client Services Agreement</a> (version 1.0) for my company, and I'm authorized to sign for it.</label>
+    <div class="row">
+      <label>Type your full name to sign<input name="signature_name" autocomplete="name" required></label>
+      <label>Your title<input name="signature_title" placeholder="e.g. Owner" required></label>
+    </div>
+  </fieldset>
+
+  <button class="btn" type="submit">Submit and start my audit</button>
+  <div class="ok" id="ok" role="status" tabindex="-1">Got it. Your audit has started, and a copy of your answers is on its way to your inbox. Last step: <a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener">book your 30-minute audit call</a>.</div>
+</form>
+<p class="muted" style="margin-top:24px">Stuck or have a question? Email hello@edifyconstructionservices.com and we'll answer the same business day.</p>
+</div></section>
+
+<script>
+{
+  const q=new URLSearchParams(location.search),f=document.getElementById('f'),ok=document.getElementById('ok');
+  document.getElementById('sid').value=q.get('session_id')||'';
+  if(q.get('email'))document.getElementById('em').value=q.get('email');
+  if(q.get('name')){document.getElementById('nm').value=q.get('name');document.getElementById('hi').textContent="You're in, "+q.get('name').split(' ')[0]+". Let's get to work."}
+  f.addEventListener('submit',e=>{
+    e.preventDefault();
+    const folder=f.jobs_folder.value.trim(),later=f.jobs_later.checked;
+    f.jobs_folder.setCustomValidity(folder||later?'':'Add a folder link, or tick "I\'ll send the jobs within 7 days".');
+    if(!f.checkValidity()){f.reportValidity();return}
+    const b=f.querySelector('button');b.disabled=true;b.textContent='Sending...';
+    fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
+      .then(r=>{if(!r.ok)throw 0;f.querySelectorAll('fieldset,button').forEach(x=>x.hidden=true);ok.style.display='block';ok.focus()})
+      .catch(()=>{b.disabled=false;b.textContent='Submit and start my audit';ok.textContent='Something went wrong. Please try again, or email hello@edifyconstructionservices.com.';ok.style.display='block'});
+  });
+  f.jobs_folder.addEventListener('input',()=>f.jobs_folder.setCustomValidity(''));
+  f.jobs_later.addEventListener('change',()=>f.jobs_folder.setCustomValidity(''));
+}
+</script>
+
+</main>
+<footer class="band" style="padding-block:36px">
+  <div class="w">
+    <div><b>EDIFY</b> · Edify Construction Services<br>hello@edifyconstructionservices.com</div>
+    <nav class="fl" aria-label="Legal"><a href="/legal/terms/">Terms</a><a href="/legal/privacy/">Privacy</a><a href="/legal/agreement/">Client Agreement</a></nav>
+    <div>Xactimate is a registered trademark of Verisk. EDIFY is independent and not affiliated with Verisk.<br>© 2026 Edify Construction Services</div>
+  </div>
+</footer>
+</body></html>

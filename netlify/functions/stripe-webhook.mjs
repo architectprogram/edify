@@ -1,0 +1,82 @@
+// Stripe webhook: the post-payment trigger.
+// On checkout.session.completed it emails the buyer the welcome packet
+// (link to /welcome with their details prefilled), sends the $1,500 balance
+// invoice through Stripe, saves them as a Brevo
+// client contact, and emails EDIFY a "new client" alert.
+//
+// Stripe setup: Developers > Webhooks > Add endpoint
+//   URL:    https://edifyconstructionservices.com/.netlify/functions/stripe-webhook
+//   Events: checkout.session.completed
+// Then copy the endpoint's signing secret into Netlify as STRIPE_WEBHOOK_SECRET.
+//
+// Netlify environment variables used: STRIPE_WEBHOOK_SECRET (required),
+// STRIPE_SECRET_KEY (balance invoice, see lib/stripe-balance.mjs), BREVO_API_KEY,
+// SENDER_EMAIL, SENDER_NAME, NOTIFY_EMAIL, BOOK_URL, BREVO_CLIENT_LIST_ID.
+import crypto from "node:crypto";
+import { brevo, upsertContact, sender as getSender, listIds as getListIds, rowsTable } from "./lib/brevo.mjs";
+import { welcomeEmail } from "./lib/onboarding.mjs";
+import { sendBalanceInvoice } from "./lib/stripe-balance.mjs";
+
+const TOLERANCE_S = 300;
+
+// Verifies the Stripe-Signature header (scheme v1 = HMAC-SHA256 of "t.rawBody").
+export function verifyStripe(rawBody, header, secret, now = Math.floor(Date.now() / 1000)) {
+  if (!header || !secret) return false;
+  let t = null; const v1 = [];
+  for (const kv of String(header).split(",")) {
+    const [k, v] = kv.split("=");
+    if (k === "t") t = v; else if (k === "v1") v1.push(v);
+  }
+  if (!t || !v1.length || Math.abs(now - Number(t)) > TOLERANCE_S) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`, "utf8").digest("hex");
+  return v1.some((sig) => sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)));
+}
+
+export const handler = async (event) => {
+  if (event.httpMethod !== "POST") return { statusCode: 405, body: "POST only" };
+  const raw = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : event.body || "";
+  const sig = event.headers["stripe-signature"] || event.headers["Stripe-Signature"];
+  if (!verifyStripe(raw, sig, process.env.STRIPE_WEBHOOK_SECRET)) return { statusCode: 400, body: "bad signature" };
+
+  let evt; try { evt = JSON.parse(raw); } catch { return { statusCode: 400, body: "bad json" }; }
+  if (evt.type !== "checkout.session.completed") return { statusCode: 200, body: "ignored" };
+  const s = evt.data?.object || {};
+  if (s.payment_status && s.payment_status !== "paid" && s.payment_status !== "no_payment_required") return { statusCode: 200, body: "not paid yet" };
+
+  const email = String(s.customer_details?.email || s.customer_email || "").trim().toLowerCase();
+  const name = String(s.customer_details?.name || "").trim();
+  const company = (s.custom_fields || []).find((f) => /company|business/i.test(f.key || f.label?.custom || ""))?.text?.value || "";
+  const amount = s.amount_total || 0;
+  if (!email) { console.error("checkout without email", s.id); return { statusCode: 200, body: "no email" }; }
+  if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Missing BREVO_API_KEY or SENDER_EMAIL"); return { statusCode: 500, body: "not configured" }; }
+  const sender = getSender();
+
+  // 1) welcome email to the client
+  const w = welcomeEmail({ name, email, amount, sessionId: s.id });
+  const mail = await brevo("/smtp/email", { sender, replyTo: sender, to: [{ email, name: name || undefined }], subject: w.subject, htmlContent: w.html, tags: ["client-welcome"] });
+  if (!mail.ok) console.error("Brevo welcome failed", mail.status, mail.text);
+
+  // 1b) balance invoice (Stripe emails it; idempotent per session)
+  const bal = await sendBalanceInvoice(s);
+  const balLine = bal.ok ? `sent <a href="${bal.url}">${bal.url}</a>` : bal.skipped ? `not sent (${bal.skipped})` : `FAILED, send from Dashboard (${bal.error})`;
+
+  // 2) client contact
+  const paidDate = new Date((s.created || Date.now() / 1000) * 1000).toISOString().slice(0, 10);
+  const contact = await upsertContact(email, {
+    FIRSTNAME: name.split(/\s+/)[0] || undefined, COMPANY: company || undefined,
+    CLIENT_STAGE: "Paid, intake pending", PAID_AMOUNT: amount / 100, PAID_DATE: paidDate, SOURCE: "Stripe",
+  }, getListIds("BREVO_CLIENT_LIST_ID"), new Set(["PAID_AMOUNT"]));
+
+  // 3) alert EDIFY
+  if (process.env.NOTIFY_EMAIL) {
+    const note = await brevo("/smtp/email", {
+      sender, to: [{ email: process.env.NOTIFY_EMAIL }], replyTo: { email, name: name || undefined },
+      subject: `NEW CLIENT: ${company || name || email} paid $${(amount / 100).toLocaleString("en-US")}`,
+      htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}.<br>Balance invoice: ${balLine}</p>
+<p>Next: watch for their onboarding form. If it isn't in within 24 hours, call them.</p>
+${rowsTable({ Name: name, Email: email, Company: company, Phone: s.customer_details?.phone || "", Amount: `$${(amount / 100).toLocaleString("en-US")}`, "Stripe session": s.id, "Paid date": paidDate })}`,
+    });
+    if (!note.ok) console.error("Brevo client notify failed", note.status, note.text);
+  }
+  return { statusCode: 200, body: JSON.stringify({ email: mail.ok, contact: contact.ok, balance: bal.ok }) };
+};
