@@ -68,7 +68,7 @@ async function loadFont(name) {
 export async function buildReport(a) {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  doc.setTitle("EDIFY Estimating Health Report"); doc.setAuthor("Edify Construction Systems");
+  doc.setTitle("EDIFY Estimating Health Report"); doc.setAuthor("Edify Construction Services");
   const R = await doc.embedFont(await loadFont("Inter-Regular.ttf"), { subset: true });
   const S = await doc.embedFont(await loadFont("Inter-SemiBold.ttf"), { subset: true });
   const B = await doc.embedFont(await loadFont("InterDisplay-Bold.ttf"), { subset: true });
@@ -110,7 +110,7 @@ export async function buildReport(a) {
     text(sub, W - M, 41.5, R, 10, DIM, "r");
   };
   const footer = (n) => {
-    text("Edify Construction Systems  ·  edifyconstructionservices.com", M, H - 28, R, 8.5, MU);
+    text("Edify Construction Services  ·  edifyconstructionservices.com", M, H - 28, R, 8.5, MU);
     text(`Page ${n} of 3`, W - M, H - 28, R, 8.5, MU, "r");
   };
   const link = (x, y, w, h, url) => {
