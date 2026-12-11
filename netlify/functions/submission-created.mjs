@@ -68,7 +68,7 @@ export const handler = async (event) => {
   if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Missing BREVO_API_KEY or SENDER_EMAIL"); return { statusCode: 500, body: "not configured" }; }
 
   const sc = score(L);
-  const bookUrl = process.env.BOOK_URL || "https://edifyconstructionservices.com/#reserve";
+  const bookUrl = process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
   const pdf = await buildReport({ ...L, bookUrl });
   const fileName = `EDIFY_Estimating_Report_${(L.company || "Your_Shop").replace(/[^A-Za-z0-9]+/g, "_")}.pdf`;
   const sender = { email: process.env.SENDER_EMAIL, name: process.env.SENDER_NAME || "EDIFY" };
@@ -81,7 +81,7 @@ export const handler = async (event) => {
     subject: `Your estimating grade: ${sc.g}`,
     htmlContent: `<p>${hi}</p><p>Thanks for running the EDIFY estimating health check. Your grade is <b>${sc.g}</b> (${Math.round(sc.s)} out of 100).</p>
 <p>Your full report is attached. It covers your score, why each metric matters, and how to bring each one up to the EDIFY standard: 2 hours from site visit to submitted estimate, 95% close rate, and 43% margin.</p>
-<p>Want to walk through it together? <a href="${esc(bookUrl)}">Book a 15-minute call</a>.</p><p>EDIFY<br>Better systems. Stronger relationships.</p>`,
+<p>Want to walk through it together? <a href="${esc(bookUrl)}">Book a 30-minute call</a>.</p><p>EDIFY<br>Better systems. Stronger relationships.</p>`,
     attachment: [{ name: fileName, content: pdf.toString("base64") }],
     tags: ["calculator-report"],
   });
