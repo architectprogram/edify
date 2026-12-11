@@ -25,6 +25,20 @@ async function brevo(path, body) {
   return { ok: res.ok, status: res.status, text };
 }
 
+const NUM_ATTRS = new Set(["ESTIMATORS", "ESTIMATES_PER_MONTH", "REVENUE_5K_100K", "HOURS_TO_SUBMIT", "CLOSE_RATE", "GROSS_MARGIN", "SCORE"]);
+async function ensureAttributes(keys) {
+  try {
+    const res = await fetch(BREVO + "/contacts/attributes", { headers: { "api-key": process.env.BREVO_API_KEY, accept: "application/json" } });
+    if (!res.ok) return;
+    const have = new Set(((await res.json()).attributes || []).map((a) => a.name));
+    for (const k of keys) {
+      if (have.has(k)) continue;
+      const r = await brevo(`/contacts/attributes/normal/${k}`, { type: NUM_ATTRS.has(k) ? "float" : "text" });
+      if (!r.ok) console.error("Brevo attribute create failed", k, r.status, r.text);
+    }
+  } catch (e) { console.error("ensureAttributes", e); }
+}
+
 export function parseLead(d) {
   return {
     name: String(d.first_name || "").trim().slice(0, 80),
@@ -83,16 +97,9 @@ export const handler = async (event) => {
   };
   for (const k of Object.keys(attrs)) if (attrs[k] === undefined || attrs[k] === "") delete attrs[k];
   const listIds = process.env.BREVO_LIST_ID ? [parseInt(process.env.BREVO_LIST_ID, 10)] : undefined;
+  // Brevo silently drops unknown attributes, so make sure ours exist first.
+  await ensureAttributes(Object.keys(attrs));
   let contact = await brevo("/contacts", { email: L.email, attributes: attrs, listIds, updateEnabled: true });
-  if (!contact.ok && /attribute/i.test(contact.text)) {
-    // first run: create any missing EDIFY attributes, then retry once
-    const NUM = new Set(["ESTIMATORS", "ESTIMATES_PER_MONTH", "REVENUE_5K_100K", "HOURS_TO_SUBMIT", "CLOSE_RATE", "GROSS_MARGIN", "SCORE"]);
-    for (const k of Object.keys(attrs)) {
-      if (k === "FIRSTNAME") continue;
-      await brevo(`/contacts/attributes/normal/${k}`, { type: NUM.has(k) ? "float" : "text" });
-    }
-    contact = await brevo("/contacts", { email: L.email, attributes: attrs, listIds, updateEnabled: true });
-  }
   if (!contact.ok) {
     console.error("Brevo contact (full) failed, retrying basic", contact.status, contact.text);
     contact = await brevo("/contacts", { email: L.email, attributes: { FIRSTNAME: L.name }, listIds, updateEnabled: true });
