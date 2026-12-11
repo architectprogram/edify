@@ -1,0 +1,58 @@
+/* Shared styles for EDIFY inner pages (legal, welcome). Matches site/index.html. */
+:root{color-scheme:light;--r:#E3262F;--g:#1E2024;--ink:#1E2024;--pan:#F4F5F7;--mute:#5d6169;--ln:#dfe1e5;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+a{color:inherit}
+nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);background:rgba(30,32,36,.95);color:#fff}
+.mark{display:flex;align-items:center;gap:10px;font:700 22px/1 "Inter Tight",sans-serif;letter-spacing:.02em;text-decoration:none;margin-right:auto}
+nav .l{font-size:15px;font-weight:600;color:#c9ccd2;text-decoration:none}
+nav .l:hover{color:#fff}
+.band{padding:clamp(40px,6vw,80px) max(5vw,16px)}
+.w{max-width:820px;margin:0 auto}
+.wide{max-width:1040px}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,54px)}
+h2{font-size:clamp(22px,2.6vw,28px);margin-top:1.6em}
+h3{font-size:18px;margin-top:1.2em}
+p,li{max-width:70ch}
+.kick{font-size:14px;font-weight:600;color:var(--r);margin-bottom:12px}
+.muted{color:var(--mute);font-size:15px}
+.hero{background:var(--g);color:#fff}
+.hero p{color:#c9ccd2;font-size:clamp(17px,2vw,20px)}
+.box{background:var(--pan);border-radius:14px;padding:20px 22px;margin:1.2em 0}
+.box p:last-child{margin-bottom:0}
+ol.legal{padding-left:1.3em}
+ol.legal>li{margin-bottom:.6em}
+.toc{columns:2;column-gap:32px;font-size:15px;padding-left:1.2em}
+@media(max-width:600px){.toc{columns:1}}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:18px}
+.step b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
+.step span{color:#c9ccd2;font-size:15px}
+.step .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--r);color:#fff;font-weight:700;font-size:14px;margin-bottom:10px}
+/* forms */
+form{display:grid;gap:16px}
+fieldset{border:1px solid var(--ln);border-radius:14px;padding:18px 20px 20px;display:grid;gap:14px;margin:0}
+legend{font:700 18px "Inter Tight",sans-serif;padding:0 6px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.row,.row3{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+label small{font-weight:400;color:var(--mute)}
+input,select,textarea{font:16px Inter,sans-serif;min-height:46px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:90px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--r);box-shadow:0 0 0 4px rgba(227,38,47,.15)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{width:20px;min-height:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--r)}
+.btn{font:600 17px/1 Inter,sans-serif;min-height:54px;padding:16px 26px;border-radius:12px;border:0;background:var(--r);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:transform .25s var(--ease),box-shadow .25s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(227,38,47,.35)}
+.btn.w{background:#fff;color:var(--g)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--r);outline-offset:3px}
+.ok{display:none;background:#eef7f0;border:1px solid #1f7a3a;border-radius:10px;padding:16px;font-weight:600}
+footer{background:var(--g);color:#a3a8b0;font-size:14px}
+footer .w{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;max-width:1040px}
+footer b{color:#fff}
+footer nav.fl{all:unset;display:flex;gap:16px;flex-wrap:wrap}
+footer a{color:#c9ccd2}
