@@ -143,7 +143,7 @@ footer b{color:#fff}
   <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
   <a class="l" href="#offer">The offer</a>
   <a class="l" href="/calculator/">Free audit</a>
-  <a class="btn" href="#reserve">Purchase now</a>
+  <a class="btn" href="https://buy.stripe.com/test_5kQ5kEcqxdXC5ny8MLcMM00">Purchase now</a>
 </nav>
 
 <header class="hero band" id="top">
@@ -186,7 +186,7 @@ footer b{color:#fff}
         <div class="price">$3,000</div>
         <div class="meta"><span>30 days</span><span>3-day in-person bootcamp</span><span>Free Leica Disto D2 included</span></div>
       </div>
-      <a class="btn w go" href="#reserve">Purchase now <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
+      <a class="btn w go" href="https://buy.stripe.com/test_5kQ5kEcqxdXC5ny8MLcMM00">Purchase now <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
     </div>
 
     <div class="three">
@@ -235,25 +235,14 @@ footer b{color:#fff}
   <div class="w rv">
     <div class="rv-in">
       <div class="kick">Purchase</div>
-      <h2>Reserve your spot</h2>
-      <p>Tell us who you are, and we'll send your secure payment link and your Pre-30-Day Audit within one business day. Questions first? <a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener">Book a 30-minute call</a>.</p>
-      <p class="small">hello@edifyconstructionservices.com</p>
+      <h2>Lock in your spot with a $1,500 deposit</h2>
+      <p>Pay 50% today through Stripe's secure checkout. The $1,500 balance is invoiced and due on Day 1 of your in-person bootcamp. Your welcome packet and Pre-30-Day Audit arrive right after checkout.</p>
+      <p class="small">Questions? hello@edifyconstructionservices.com</p>
     </div>
-    <form class="rv-in" id="f" name="purchase-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
-      <input type="hidden" name="form-name" value="purchase-request">
-      <p hidden><label>Leave blank<input name="bot-field"></label></p>
-      <div class="row">
-        <label for="nm">Your name<input id="nm" name="name" autocomplete="name" required></label>
-        <label for="co">Company<input id="co" name="company" autocomplete="organization" required></label>
-      </div>
-      <div class="row">
-        <label for="em">Email<input id="em" name="email" type="email" autocomplete="email" required></label>
-        <label for="tel">Cell phone<input id="tel" name="phone" type="tel" autocomplete="tel"></label>
-      </div>
-      <label for="nx">What's next for you?<select id="nx" name="next_step"><option>Send me the payment link</option><option>I'd like a 30-minute call first</option></select></label>
-      <button class="btn" type="submit">Reserve my spot</button>
-      <div class="ok" id="ok" role="status">Got it. Check your inbox within one business day.</div>
-    </form>
+    <div class="rv-in">
+      <a class="btn" href="https://buy.stripe.com/test_5kQ5kEcqxdXC5ny8MLcMM00">Pay the $1,500 deposit</a>
+      <p class="small" style="margin-top:14px">Not ready yet? <a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener">Book a 30-minute call first</a>.</p>
+    </div>
   </div>
 </section>
 </main>
@@ -282,15 +271,6 @@ footer b{color:#fff}
     const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
     els.forEach(el=>io.observe(el));
   }else els.forEach(el=>el.classList.add('in'));
-  // purchase form
-  const f=document.getElementById('f'),ok=document.getElementById('ok');
-  f.addEventListener('submit',e=>{
-    e.preventDefault();
-    if(!f.checkValidity()){f.reportValidity();return}
-    fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
-      .then(()=>{ok.style.display='block';f.querySelector('button').disabled=true})
-      .catch(()=>{ok.textContent='Something went wrong. Email hello@edifyconstructionservices.com and we will get right back to you.';ok.style.display='block'});
-  });
 }
 </script>
 </body></html>
