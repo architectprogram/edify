@@ -134,7 +134,7 @@ ${rowsTable({
   "Signature": `${d.signature_name}, ${d.signature_title}`, "Signed at (UTC)": signedAt, "Signer IP": d.ip || "(not recorded)", "Browser": d.user_agent || "", "Stripe session": d.stripe_session || "(none)",
   Company: d.company, Name: d.name, Email: d.email, Phone: d.phone, "Office address": d.office_address,
   Estimators: d.estimators, "Project manager": d.project_manager,
-  "Estimates/month": d.estimates_per_month, "Hours to send": d.hours_to_submit, "Close %": d.close_rate, "Margin %": d.gross_margin,
+  "Estimates/month": d.estimates_per_month, "Hours to send": d.hours_to_submit, "Close %": d.close_rate, "Margin %": d.gross_margin, "Estimator $/hr": d.estimator_hourly_cost, "Monthly gross $": d.monthly_gross_profit,
   Software: d.software, Licenses: d.licenses, "Job types": d.job_types, Headache: d.headache,
   "Jobs folder": d.jobs_folder || (d.jobs_later ? "Sending within 7 days" : "(none)"), "PII removed": d.pii_removed || "no",
   "Bootcamp 1st": d.bootcamp_choice_1, "Bootcamp 2nd": d.bootcamp_choice_2, "Time of day": d.bootcamp_time,
