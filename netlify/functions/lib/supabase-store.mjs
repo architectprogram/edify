@@ -1,7 +1,8 @@
 // Supabase backend for the portal store (same get/set/setJSON/delete/list shape as Netlify Blobs).
 //   JSON records (clients/, emails/, jobs/, uploads/) -> table public.edify_portal_records
 //   Binary upload chunks (files/...)                  -> private Storage bucket "edify-portal-files"
-// Server-side only: uses the EDIFY project's service-role key, never sent to the browser.
+// Server-side only: uses the EDIFY project's secret key (sb_secret_..., or the legacy service_role JWT), never sent to the browser.
+// New sb_secret_ keys go in the apikey header only; legacy JWT keys also go in Authorization.
 // Schema: supabase/migrations/20261215000000_edify_portal.sql
 const TABLE = "edify_portal_records";
 const BUCKET = "edify-portal-files";
@@ -16,7 +17,7 @@ function cfg() {
 
 async function call(path, { method = "GET", headers = {}, body, ok404 = false } = {}) {
   const { url, key } = cfg();
-  const res = await fetch(url + path, { method, body, headers: { apikey: key, authorization: `Bearer ${key}`, ...headers } });
+  const res = await fetch(url + path, { method, body, headers: { apikey: key, ...(key.startsWith("eyJ") ? { authorization: `Bearer ${key}` } : {}), ...headers } });
   if (ok404 && (res.status === 404 || res.status === 400)) {
     // Storage answers 400 {"statusCode":"404"} for a missing object on some versions.
     const t = await res.text();

@@ -14,7 +14,7 @@ Sign-in stays as emailed links (Brevo) with a signed cookie, so clients never ge
 ## One-time setup
 1. In the Supabase account, create a new project named **edify** (same org is fine; it is a separate database, API and key set).
 2. SQL editor: run `migrations/20261215000000_edify_portal.sql`.
-3. Project Settings > API: copy the Project URL and the `service_role` secret.
+3. Project Settings > API Keys: create/copy a **secret key** (`sb_secret_...`). The legacy `service_role` JWT also works.
 4. Netlify > Site configuration > Environment variables (Functions scope): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Redeploy.
 
 Until both variables are set the portal keeps using Netlify Blobs, so deploying this code changes nothing by itself.
