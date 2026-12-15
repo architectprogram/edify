@@ -1,5 +1,6 @@
-// Sign-in for the client portal: emailed sign-in links and a signed session cookie.
-// No passwords. Tokens are HMAC-SHA256 signed with PORTAL_SECRET (Netlify env).
+// Sign-in for the client portal: email + password, a signed session cookie, and emailed
+// set-password links (welcome, invite, forgot password). Tokens are HMAC-SHA256 signed with
+// PORTAL_SECRET (Netlify env). Passwords are stored only as scrypt hashes.
 import crypto from "node:crypto";
 
 export const COOKIE = "edify_portal";
@@ -13,9 +14,10 @@ function secret() {
 }
 const sig = (data) => crypto.createHmac("sha256", secret()).update(data).digest("base64url");
 
-// purpose: "login" (emailed link) or "session" (cookie)
-export function signToken({ email, role, purpose, ttlSeconds }, now = Date.now()) {
-  const payload = b64u(JSON.stringify({ e: email, r: role, p: purpose, x: Math.floor(now / 1000) + ttlSeconds }));
+// purpose: "login" (old emailed link), "setpw" (set-password link) or "session" (cookie).
+// v: password version the token was issued against, so a set-password link works once.
+export function signToken({ email, role, purpose, ttlSeconds, v }, now = Date.now()) {
+  const payload = b64u(JSON.stringify({ e: email, r: role, p: purpose, x: Math.floor(now / 1000) + ttlSeconds, ...(v !== undefined ? { v } : {}) }));
   return `${payload}.${sig(payload)}`;
 }
 
@@ -26,7 +28,29 @@ export function verifyToken(token, purpose, now = Date.now()) {
   if (!s || s.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected))) return null;
   let d; try { d = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch { return null; }
   if (d.p !== purpose || !d.e || d.x < Math.floor(now / 1000)) return null;
-  return { email: d.e, role: d.r === "admin" ? "admin" : "client" };
+  return { email: d.e, role: d.r === "admin" ? "admin" : "client", ...(d.v !== undefined ? { v: d.v } : {}) };
+}
+
+// ---- passwords (scrypt) ----
+const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+export const PASSWORD_MIN = 8;
+export function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const h = crypto.scryptSync(String(pw).normalize("NFKC"), salt, 32, SCRYPT);
+  return `s1$${salt.toString("base64url")}$${h.toString("base64url")}`;
+}
+export function checkPassword(pw, stored) {
+  const [tag, salt, hash] = String(stored || "").split("$");
+  if (tag !== "s1" || !salt || !hash) return false;
+  const want = Buffer.from(hash, "base64url");
+  const got = crypto.scryptSync(String(pw ?? "").normalize("NFKC"), Buffer.from(salt, "base64url"), want.length, SCRYPT);
+  return crypto.timingSafeEqual(got, want);
+}
+export function passwordProblem(pw) {
+  const s = String(pw ?? "");
+  if (s.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
+  if (s.length > 200) return "That password is too long.";
+  return null;
 }
 
 export const adminEmails = () => String(process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);

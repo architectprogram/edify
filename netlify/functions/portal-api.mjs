@@ -1,23 +1,26 @@
 // Client portal API (Netlify Functions v2), served at /api/portal/*.
-// Data: Supabase (EDIFY project) or Netlify Blobs (lib/store.mjs). Sign-in: emailed links + signed cookie (lib/portal-auth.mjs).
+// Data: Supabase (EDIFY project) or Netlify Blobs (lib/store.mjs). Sign-in: email + password, emailed set-password links, signed cookie (lib/portal-auth.mjs).
 // Netlify env: PORTAL_SECRET (required, 24+ random chars), ADMIN_EMAILS (comma list),
 // BREVO_API_KEY + SENDER_EMAIL (sign-in emails), DAY1_BOOK_URL, REVIEW_BOOK_URL, SCORECARD_TEMPLATE_URL.
 import { store } from "./lib/store.mjs";
-import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdminEmail, SESSION_DAYS } from "./lib/portal-auth.mjs";
+import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdminEmail, SESSION_DAYS, hashPassword, checkPassword, passwordProblem } from "./lib/portal-auth.mjs";
 import {
   getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, indexEmail, unindexEmail, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
   payback, proposedBaseline, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
 import { brevo, sender } from "./lib/brevo.mjs";
-import { loginEmail, inviteEmail, SITE } from "./lib/onboarding.mjs";
+import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
 
 export const config = { path: "/api/portal/*" };
 
 const CHUNK = 3 * 1024 * 1024;          // bytes per upload chunk (under the function body limit)
 const MAX_FILE = 200 * 1024 * 1024;     // 200 MB per file
 const MAX_FILES = 60;
-const LOGIN_TTL = 7 * 86400;            // emailed links work for 7 days
+const LOGIN_TTL = 7 * 86400;            // old emailed sign-in links (still honoured)
+const SETUP_TTL = 7 * 86400;            // welcome / invite set-password links
+const RESET_TTL = 2 * 3600;             // forgot-password links
+const MAX_TRIES = 8, LOCK_MIN = 15;     // wrong passwords before a short lock
 const EXT = { job: /\.(esx|zip)$/i, scorecard: /\.(pdf|xlsx|xls|csv|docx?|png|jpe?g)$/i };
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -36,6 +39,27 @@ export function loginLink(email, role, base = siteUrl()) {
   return `${base}/api/portal/verify?t=${encodeURIComponent(t)}`;
 }
 
+// ---- passwords: passwords/<email> = { hash, setAt } ----
+const pwKey = (e) => `passwords/${normEmail(e)}`;
+const getPw = (e) => store().get(pwKey(e), { type: "json" });
+const pwVersion = async (e) => (await getPw(e))?.setAt || "0";
+async function roleFor(email) {
+  if (isAdminEmail(email)) return "admin";
+  return (await clientIdForEmail(email)) ? "client" : null;
+}
+
+// One-time link to the set-password page. Stops working once a password is set with it.
+export async function setupLink(email, role, base = siteUrl(), ttlSeconds = SETUP_TTL) {
+  const e = normEmail(email);
+  const t = signToken({ email: e, role, purpose: "setpw", ttlSeconds, v: await pwVersion(e) });
+  return `${base}/portal/password/?t=${encodeURIComponent(t)}`;
+}
+
+function signedIn(email, role, body = {}) {
+  const tok = signToken({ email, role, purpose: "session", ttlSeconds: SESSION_DAYS * 86400 });
+  return json({ ok: true, go: role === "admin" ? "/portal/admin/" : "/portal/", ...body }, 200, { "set-cookie": sessionCookie(tok, secureCookie()) });
+}
+
 async function sendMail(to, msg, tag) {
   if (process.env.PORTAL_DEV_LINKS === "1") { console.log(`[dev mail] to ${to}: ${msg.subject}\n${msg.link || ""}`); return true; }
   if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Portal mail not configured"); return false; }
@@ -45,7 +69,7 @@ async function sendMail(to, msg, tag) {
 }
 
 export async function sendInvite(client, base) {
-  const link = loginLink(client.email, "client", base);
+  const link = await setupLink(client.email, "client", base);
   const msg = { ...inviteEmail({ name: client.name, link }), link };
   return sendMail(client.email, msg, "portal-invite");
 }
@@ -108,20 +132,51 @@ export default async (req) => {
   if (method !== "GET" && req.headers.get("x-edify") !== "1") return err("Bad request", 400);
 
   // ---------- public ----------
+  const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
   if (route === "login" && method === "POST") {
-    const { email } = await readJson(req);
-    const e = normEmail(email);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return err("Enter a valid email.");
+    const b = await readJson(req);
+    const e = normEmail(b.email);
+    if (!validEmail(e)) return err("Enter a valid email.");
+    if (!b.password) return err("Enter your password.");
+    const tk = `attempts/${e}`;
+    const tries = (await store().get(tk, { type: "json" })) || { n: 0, until: 0 };
+    if (tries.until > Date.now()) return err(`Too many tries. Wait ${LOCK_MIN} minutes, or reset your password below.`, 429);
+    const role = await roleFor(e);
+    const pw = role ? await getPw(e) : null;
+    if (!role || !pw || !checkPassword(b.password, pw.hash)) {
+      const n = (tries.until && tries.until <= Date.now() ? 0 : tries.n) + 1;
+      await store().setJSON(tk, { n, until: n >= MAX_TRIES ? Date.now() + LOCK_MIN * 60000 : 0 });
+      return err(role && !pw ? "You haven't set a password yet. Tap \"First time or forgot password?\" below." : "That email and password don't match.", 401);
+    }
+    if (tries.n) await store().delete(tk);
+    return signedIn(e, role);
+  }
+  if (route === "password/forgot" && method === "POST") {
+    const e = normEmail((await readJson(req)).email);
+    if (!validEmail(e)) return err("Enter a valid email.");
+    const role = await roleFor(e);
     let sent = false;
-    if (isAdminEmail(e)) {
-      const link = loginLink(e, "admin", origin);
-      sent = await sendMail(e, { ...loginEmail({ link, admin: true }), link }, "portal-login");
-    } else if (await clientIdForEmail(e)) {
-      const link = loginLink(e, "client", origin);
-      sent = await sendMail(e, { ...loginEmail({ link }), link }, "portal-login");
+    if (role) {
+      const link = await setupLink(e, role, origin, (await getPw(e)) ? RESET_TTL : SETUP_TTL);
+      sent = await sendMail(e, { ...resetEmail({ link, admin: role === "admin" }), link }, "portal-password");
     }
     // Same answer either way so nobody can probe which emails are clients.
     return json({ ok: true, ...(process.env.PORTAL_DEV_LINKS === "1" && sent ? { dev: true } : {}) });
+  }
+  if (route === "password/check" && method === "GET") {
+    const who = verifyToken(url.searchParams.get("t"), "setpw");
+    if (!who || who.v !== (await pwVersion(who.email))) return err("This link has expired or was already used. Request a new one.", 410);
+    return json({ email: who.email, hasPassword: who.v !== "0" });
+  }
+  if (route === "password/set" && method === "POST") {
+    const b = await readJson(req);
+    const who = verifyToken(b.t, "setpw");
+    if (!who || who.v !== (await pwVersion(who.email))) return err("This link has expired or was already used. Request a new one.", 410);
+    if (who.role === "admin" ? !isAdminEmail(who.email) : !(await clientIdForEmail(who.email))) return err("This account is no longer active.", 403);
+    const problem = passwordProblem(b.password); if (problem) return err(problem);
+    await store().setJSON(pwKey(who.email), { hash: hashPassword(b.password), setAt: new Date().toISOString() });
+    await store().delete(`attempts/${who.email}`);
+    return signedIn(who.email, who.role);
   }
   if (route === "verify" && method === "GET") {
     const who = verifyToken(url.searchParams.get("t"), "login");
@@ -164,6 +219,11 @@ export default async (req) => {
       if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 150000, session: "manual" }; await saveClient(client); }
       const invited = b.invite ? await sendInvite(client, origin) : false;
       return json({ id: client.id, created, invited });
+    }
+    if (r === "setup-link" && method === "POST") {
+      // A set-password link EDIFY can text or paste to the client directly.
+      const c = await getClient((await readJson(req)).id);
+      return c ? json({ link: await setupLink(c.email, "client", origin) }) : err("Not found", 404);
     }
     if (r === "invite" && method === "POST") {
       const c = await getClient((await readJson(req)).id);

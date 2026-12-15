@@ -8,15 +8,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/page.css">
 <link rel="stylesheet" href="/portal/portal.css">
+<script src="/portal/signin.js" defer></script>
 </head><body class="portal">
 <nav class="pnav"><a class="mark" href="/portal/admin/" aria-label="EDIFY admin"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY admin</a>
 <div class="who" id="who" hidden><span id="whoName"></span><button class="link" id="out" type="button">Sign out</button></div></nav>
 <main>
 <section id="login" class="login" hidden>
-  <div class="kick">Admin</div><h1>Sign in</h1>
-  <p class="muted">Admin emails get an admin sign-in link.</p>
-  <form id="loginForm" novalidate><label>Email<input id="loginEmail" type="email" autocomplete="email" required></label><button class="btn" type="submit">Email me a sign-in link</button>
-  <div class="okmsg" id="loginOk" hidden>If that email is an admin, the link is on its way.</div><div class="err" id="loginErr" role="alert"></div></form>
+  <div class="kick">Admin</div>
+  <h1>Sign in</h1>
+  <p class="muted">Admin emails only.</p>
+  <form id="loginForm" novalidate>
+    <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+    <label>Password<span class="pwrow"><input id="loginPw" type="password" autocomplete="current-password" required><button class="link" id="showPw" type="button">Show</button></span></label>
+    <button class="btn" type="submit">Sign in</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+  <button class="link forgot" id="forgotLink" type="button">First time or forgot password?</button>
+  <form id="forgotForm" class="forgotbox" novalidate hidden>
+    <p class="muted">We'll email you a link to choose your password. It takes about a minute.</p>
+    <label>Email<input id="forgotEmail" type="email" autocomplete="email" required></label>
+    <button class="btn ghost" type="submit">Email me a password link</button>
+    <div class="okmsg" id="forgotOk" hidden>If that email is an admin, the link is on its way.</div>
+    <div class="err" id="forgotErr" role="alert"></div>
+  </form>
 </section>
 
 <div class="shell" id="app" hidden>
@@ -39,7 +53,7 @@
   <!-- DETAIL -->
   <section id="detailView" hidden>
     <p><a href="#" class="x">← All clients</a></p>
-    <section class="hello"><div><h1 id="dName"></h1><p id="dSub"></p></div><div class="inline" style="margin:0"><a class="btn sm" id="asClient" href="#" target="_blank" rel="noopener">View their portal</a><button class="btn sm ghost" id="invite" type="button">Resend portal invite</button><a class="btn sm ghost" id="export" href="#">Export metric log</a></div></section>
+    <section class="hello"><div><h1 id="dName"></h1><p id="dSub"></p></div><div class="inline" style="margin:0"><a class="btn sm" id="asClient" href="#" target="_blank" rel="noopener">View their portal</a><button class="btn sm ghost" id="invite" type="button">Resend portal invite</button><button class="btn sm ghost" id="setupLink" type="button">Copy password link</button><a class="btn sm ghost" id="export" href="#">Export metric log</a></div></section>
     <div class="cols">
       <div class="card"><h2>Onboarding</h2><div id="dTasks"></div>
         <h3>Controls</h3>
@@ -93,7 +107,6 @@ const when=s=>{if(!s)return '–';const d=new Date(String(s).length<=10?s+'T12:0
 const G=g=>g?`<span class="grade ${g}">${g}</span>`:'–';
 let L=null,D=null;
 
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await post('login',{email:$('#loginEmail').value});$('#loginOk').hidden=false}catch(x){$('#loginErr').textContent=x.message}});
 $('#out').onclick=async()=>{await post('logout');location.href='/portal/admin/'};
 
 async function loadList(){
@@ -168,7 +181,8 @@ $('#ctl').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
 $('#savePlan').onclick=()=>update({plan:$('#plan').value},'Plan saved. The client sees it on their Tasks page.');
 $('#saveStrat').onclick=()=>update({strategy:$('#strategy').value},'Notes saved');
 $('#scReopen').onclick=()=>update({scorecardStatus:'draft'},'Scorecard reopened');
-$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Invite failed. Check Brevo settings.')}catch(x){toast(x.message)}};
+$('#setupLink').onclick=async()=>{try{const r=await post('admin/setup-link',{id:D.client.id});try{await navigator.clipboard.writeText(r.link);toast('Link copied. Text it to them; it works once, for 7 days.')}catch{prompt('Copy this link and send it to the client:',r.link)}}catch(x){toast(x.message)}};
+$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
 
 async function download(f,li){
   const bar=li.querySelector('.pg i');const parts=[];

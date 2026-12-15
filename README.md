@@ -35,10 +35,10 @@ Report copy and scoring live in `netlify/functions/lib/report.mjs` and must matc
 
 ## Client portal (`/portal/`, admin at `/portal/admin/`)
 
-Clients sign in with an emailed link (no passwords). Inside: onboarding tasks (agreement, deposit, upload 20 best .esx jobs, Key Metric Scorecard, schedule Day 1), the 3 training days, 4 weekly reviews, a job metric log with live stats against the targets (2 hrs, 95% close, 43% margin), and their personal plan. The admin view lists every client with progress and grades, downloads their files, compares scorecard (before) with logged jobs (now), and holds the client-facing plan plus internal notes. Scorecard grades stay internal until "Show before-and-after results" is ticked.
+Clients sign in with email + password. The welcome email (and admin invite) carries a one-time link to `/portal/password/` where they choose it; "First time or forgot password?" on the sign-in page emails a fresh link, and the admin view can copy a link to text a client directly. Passwords are scrypt-hashed in the store (`passwords/<email>`); 8 wrong tries lock that email for 15 minutes. Inside: onboarding tasks (agreement, deposit, upload 20 best .esx jobs, Key Metric Scorecard, schedule Day 1), the 3 training days, 4 weekly reviews, a job metric log with live stats against the targets (2 hrs, 95% close, 43% margin), and their personal plan. The admin view lists every client with progress and grades, downloads their files, compares scorecard (before) with logged jobs (now), and holds the client-facing plan plus internal notes. Scorecard grades stay internal until "Show before-and-after results" is ticked.
 
 - API: `netlify/functions/portal-api.mjs` at `/api/portal/*`; data in EDIFY's own Supabase project (`lib/supabase-store.mjs`, setup in `supabase/README.md`) once `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set, otherwise Netlify Blobs store `edify-portal` (`lib/store.mjs`, `lib/clients.mjs`).
-- A paid Stripe checkout creates the portal account and puts a sign-in link in the welcome email (`stripe-webhook.mjs`).
+- A paid Stripe checkout creates the portal account and puts a set-password link in the welcome email (`stripe-webhook.mjs`).
 - Local preview: `node scripts/portal-dev.mjs`, then open `http://localhost:8888/__dev/login?email=you@x.com` (client) or `...&role=admin`. Tests: `node --test test/*.test.mjs`.
 
 | Name | Required | Value |

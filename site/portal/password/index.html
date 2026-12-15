@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set your password · EDIFY</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23E3262F'/%3E%3Cg fill='%23fff'%3E%3Crect x='18' y='15' width='9' height='34'/%3E%3Crect x='18' y='15' width='28' height='8'/%3E%3Crect x='18' y='28' width='21' height='8'/%3E%3Crect x='18' y='41' width='28' height='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css">
+<link rel="stylesheet" href="/portal/portal.css">
+</head><body class="portal">
+<nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
+</nav>
+<main>
+<section class="login">
+  <div class="kick">Client portal</div>
+  <h1 id="h">Choose your password</h1>
+  <p class="muted" id="lede">Checking your link…</p>
+  <form id="pwForm" novalidate hidden>
+    <input type="email" id="user" autocomplete="username" hidden readonly>
+    <label>New password <small>At least 8 characters</small><span class="pwrow"><input id="pw" type="password" autocomplete="new-password" minlength="8" required><button class="link" id="showPw" type="button">Show</button></span></label>
+    <label>Type it again<input id="pw2" type="password" autocomplete="new-password" required></label>
+    <button class="btn" type="submit">Save and open my portal</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+  <p id="bad" hidden><a class="btn" href="/portal/">Go to sign in</a></p>
+</section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const t=new URLSearchParams(location.search).get('t')||'';
+history.replaceState(null,'',location.pathname); // keep the one-time link out of history
+const fail=m=>{$('#h').textContent='This link has expired';$('#lede').textContent=m+' On the sign-in page, tap "First time or forgot password?" to get a fresh link.';$('#pwForm').hidden=true;$('#bad').hidden=false};
+(async()=>{
+  if(!t)return fail('This link is missing its code.');
+  const r=await fetch('/api/portal/password/check?t='+encodeURIComponent(t),{credentials:'same-origin'});const d=await r.json().catch(()=>({}));
+  if(!r.ok)return fail(d.error||'This link has expired or was already used.');
+  $('#user').value=d.email;
+  if(d.hasPassword)$('#h').textContent='Choose a new password';
+  $('#lede').textContent='For '+d.email+'. You\'ll use it with your email to sign in from now on.';
+  $('#pwForm').hidden=false;$('#pw').focus();
+})();
+$('#showPw').onclick=()=>{const on=$('#pw').type==='password';$('#pw').type=$('#pw2').type=on?'text':'password';$('#showPw').textContent=on?'Hide':'Show'};
+$('#pwForm').addEventListener('submit',async e=>{e.preventDefault();$('#err').textContent='';
+  if($('#pw').value.length<8)return $('#err').textContent='Use at least 8 characters.';
+  if($('#pw').value!==$('#pw2').value)return $('#err').textContent="Those two passwords don't match.";
+  const b=e.target.querySelector('button[type=submit]');b.disabled=true;
+  const r=await fetch('/api/portal/password/set',{method:'POST',credentials:'same-origin',headers:{'x-edify':'1','content-type':'application/json'},body:JSON.stringify({t,password:$('#pw').value})});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok){location.href=d.go;return}
+  if(r.status===410)return fail(d.error);
+  $('#err').textContent=d.error||'Something went wrong. Please try again.';b.disabled=false});
+}
+</script>
+</body></html>

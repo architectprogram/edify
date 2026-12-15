@@ -86,6 +86,14 @@ table.grid td{padding:4px 6px}
 .toast.on{transform:translate(-50%,0);opacity:1}
 .login{max-width:440px;margin:8vh auto;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:30px}
 .login h1{font-size:30px}
+.pwrow{position:relative;display:block}
+.pwrow input{padding-right:64px}
+.login button.link{all:unset;cursor:pointer;color:var(--r);font-weight:600;font-size:15px}
+.login button.link:hover{text-decoration:underline}
+.login button.link:focus-visible{outline:2px solid var(--r);outline-offset:2px;border-radius:4px}
+.login .pwrow button.link{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--mute)}
+.login .forgot{display:inline-block;margin-top:14px}
+.forgotbox{margin-top:12px;padding-top:16px;border-top:1px solid var(--ln)}
 .pill{display:inline-block;white-space:nowrap;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--pan);color:var(--mute)}
 .pill.red{background:#fde8e9;color:var(--r)}
 .pill.green{background:#e6f4ea;color:#1f7a3a}

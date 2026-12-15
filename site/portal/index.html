@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/page.css">
 <link rel="stylesheet" href="/portal/portal.css">
+<script src="/portal/signin.js" defer></script>
 </head><body class="portal">
 <nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
 <div class="who" id="who" hidden><span id="whoName"></span><a id="adminLink" class="l" href="/portal/admin/" hidden>Admin</a><button class="link" id="out" type="button">Sign out</button></div></nav>
@@ -17,13 +18,21 @@
 <section id="login" class="login" hidden>
   <div class="kick">Client portal</div>
   <h1>Sign in</h1>
-  <p class="muted">Enter the email you used at checkout. We'll send you a sign-in link. No password needed.</p>
-  <div class="note" id="expired" hidden>That sign-in link has expired. Request a fresh one below.</div>
+  <p class="muted">Use the email you checked out with and the password you chose.</p>
+  <div class="note" id="expired" hidden>That old sign-in link has expired. Sign in with your password, or tap "First time or forgot password?" below.</div>
   <form id="loginForm" novalidate>
-    <label>Email<input id="loginEmail" type="email" autocomplete="email" required></label>
-    <button class="btn" type="submit">Email me a sign-in link</button>
-    <div class="okmsg" id="loginOk" hidden>Check your inbox. If that email is on a client account, your sign-in link is on its way (it can take a minute).</div>
+    <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+    <label>Password<span class="pwrow"><input id="loginPw" type="password" autocomplete="current-password" required><button class="link" id="showPw" type="button">Show</button></span></label>
+    <button class="btn" type="submit">Sign in</button>
     <div class="err" id="loginErr" role="alert"></div>
+  </form>
+  <button class="link forgot" id="forgotLink" type="button">First time or forgot password?</button>
+  <form id="forgotForm" class="forgotbox" novalidate hidden>
+    <p class="muted">We'll email you a link to choose your password. It takes about a minute.</p>
+    <label>Email<input id="forgotEmail" type="email" autocomplete="email" required></label>
+    <button class="btn ghost" type="submit">Email me a password link</button>
+    <div class="okmsg" id="forgotOk" hidden>If that email has a portal account, the link is on its way. Nothing after 5 minutes? Check spam, or email edifyconstructionservices@gmail.com and we'll get you in.</div>
+    <div class="err" id="forgotErr" role="alert"></div>
   </form>
 </section>
 
@@ -164,8 +173,6 @@ let S=null;
 // ---------- sign in ----------
 const q=new URLSearchParams(location.search);
 if(q.get('expired')){$('#expired').hidden=false;history.replaceState(null,'',location.pathname)}
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginErr').textContent='';const b=e.target.querySelector('button');b.disabled=true;
-  try{await post('login',{email:$('#loginEmail').value});$('#loginOk').hidden=false}catch(x){$('#loginErr').textContent=x.message}b.disabled=false});
 $('#out').addEventListener('click',async()=>{await post('logout');location.href='/portal/'});
 
 async function load(){
