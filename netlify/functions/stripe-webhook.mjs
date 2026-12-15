@@ -59,13 +59,13 @@ export const handler = async (event) => {
 
   // 0) client portal account (idempotent per email). A buyer who signed on /start/ comes back with
   // client_reference_id = their signature id, which ties this payment to that signed agreement.
-  let portalLink = null, portalOk = false, sig = null;
+  let portalLink = null, portalOk = false, signed = null;
   try {
     connect(event);
     const ref = String(s.client_reference_id || "");
-    sig = /^[A-Za-z0-9]{8,40}$/.test(ref) ? await store().get(`signatures/${ref}`, { type: "json" }) : null;
-    if (sig && !sig.payment) { sig.payment = { session: s.id, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), email }; await store().setJSON(`signatures/${sig.id}`, sig); }
-    const signedClient = sig?.clientId ? await getClient(sig.clientId) : null;
+    signed = /^[A-Za-z0-9]{8,40}$/.test(ref) ? await store().get(`signatures/${ref}`, { type: "json" }) : null;
+    if (signed && !signed.payment) { signed.payment = { session: s.id, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), email }; await store().setJSON(`signatures/${signed.id}`, signed); }
+    const signedClient = signed?.clientId ? await getClient(signed.clientId) : null;
     const { client } = signedClient ? { client: signedClient } : await createClient({ email, name, company, phone: s.customer_details?.phone || "" });
     if (!client.deposit.paid) {
       client.deposit = { paid: true, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), amount, session: s.id };
@@ -96,7 +96,7 @@ export const handler = async (event) => {
       sender, to: [{ email: process.env.NOTIFY_EMAIL }], replyTo: { email, name: name || undefined },
       subject: `NEW CLIENT: ${company || name || email} paid $${(amount / 100).toLocaleString("en-US")}`,
       htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}. Portal account: ${portalOk ? "created" : "FAILED, add them in /portal/admin/"}.<br>Balance invoice: ${balLine}</p>
-<p>Agreement: ${sig ? `signed online by ${sig.name} (${sig.title}) for ${sig.company} on ${sig.signedAt.slice(0, 10)}, signature ${sig.id}. The signed PDF went to you when they signed.` : `<b>NOT SIGNED ON FILE</b>. They paid without signing first. Send them https://edifyconstructionservices.com/start/ to sign before anything else.`}</p>
+<p>Agreement: ${signed ? `signed online by ${signed.name} (${signed.title}) for ${signed.company} on ${signed.signedAt.slice(0, 10)}, signature ${signed.id}. The signed PDF went to you when they signed.` : `<b>NOT SIGNED ON FILE</b>. They paid without signing first. Send them https://edifyconstructionservices.com/start/ to sign before anything else.`}</p>
 <p>Next: watch their tasks at https://edifyconstructionservices.com/portal/admin/. If nothing moves within 24 hours, call them.</p>
 ${rowsTable({ Name: name, Email: email, Company: company, Phone: s.customer_details?.phone || "", Amount: `$${(amount / 100).toLocaleString("en-US")}`, "Stripe session": s.id, "Paid date": paidDate })}`,
     });

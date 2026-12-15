@@ -62,3 +62,25 @@ test("sign: rejects missing header and bad signature", async () => {
   const r2 = await S.default(new Request("http://localhost/api/sign", { method: "POST", headers: { "x-edify": "1" }, body: JSON.stringify({ ...good, signature: "someone else" }) }), {});
   assert.equal(r2.status, 400);
 });
+
+test("stripe webhook ties the deposit to the signature", async () => {
+  const crypto = await import("node:crypto");
+  Object.assign(process.env, { STRIPE_WEBHOOK_SECRET: "whsec_test", BREVO_API_KEY: "x", SENDER_EMAIL: "hello@edify.test" });
+  const realFetch = globalThis.fetch; const sent = [];
+  globalThis.fetch = async (url, o = {}) => { sent.push({ url: String(url), body: o.body }); return new Response(JSON.stringify({ attributes: [] }), { status: 200 }); };
+  try {
+    const sr = await S.default(new Request("http://localhost/api/sign", { method: "POST", headers: { "x-edify": "1" }, body: JSON.stringify({ ...good, email: "pat@beta.test", name: "Pat Lee", signature: "Pat Lee", company: "Beta Restoration" }) }), { ip: "198.51.100.4" });
+    const { id } = await sr.json();
+    const { handler } = await import("../netlify/functions/stripe-webhook.mjs");
+    const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_test_1", payment_status: "paid", amount_total: 150000, created: 1797000000, client_reference_id: id, customer_details: { email: "pat.other@beta.test", name: "Pat Lee" } } } });
+    const t = Math.floor(Date.now() / 1000);
+    const v1 = crypto.createHmac("sha256", "whsec_test").update(`${t}.${body}`).digest("hex");
+    const r = await handler({ httpMethod: "POST", body, headers: { "stripe-signature": `t=${t},v1=${v1}` } });
+    assert.equal(r.statusCode, 200);
+    const sig = await store().get(`signatures/${id}`, { type: "json" });
+    assert.equal(sig.payment.session, "cs_test_1");
+    const c = await L.clientForEmail("pat@beta.test");
+    assert.ok(c.deposit.paid);
+    assert.equal(await L.clientForEmail("pat.other@beta.test"), null); // no duplicate account for the checkout email
+  } finally { globalThis.fetch = realFetch; }
+});
