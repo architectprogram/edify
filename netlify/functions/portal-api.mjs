@@ -1,5 +1,5 @@
 // Client portal API (Netlify Functions v2), served at /api/portal/*.
-// Data: Netlify Blobs (lib/store.mjs). Sign-in: emailed links + signed cookie (lib/portal-auth.mjs).
+// Data: Supabase (EDIFY project) or Netlify Blobs (lib/store.mjs). Sign-in: emailed links + signed cookie (lib/portal-auth.mjs).
 // Netlify env: PORTAL_SECRET (required, 24+ random chars), ADMIN_EMAILS (comma list),
 // BREVO_API_KEY + SENDER_EMAIL (sign-in emails), DAY1_BOOK_URL, REVIEW_BOOK_URL, SCORECARD_TEMPLATE_URL.
 import { store } from "./lib/store.mjs";
