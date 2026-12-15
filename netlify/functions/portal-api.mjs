@@ -134,14 +134,29 @@ export default async (req) => {
   const method = req.method;
   // Setup check, open to anyone: shows only what is set, never values. https://<site>/api/portal/health
   if (route === "health" && method === "GET") {
-    const mail = await brevoCheck();
-    const admins = (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean).length;
+    let mail = await brevoCheck();
+    const adminList = (process.env.ADMIN_EMAILS || "").split(",").map((s) => normEmail(s)).filter(Boolean);
+    const admins = adminList.length;
+    // ?send=1: send one real test email to the first admin (at most once every 5 minutes).
+    let test = null;
+    if (url.searchParams.get("send") === "1" && admins && process.env.BREVO_API_KEY && process.env.SENDER_EMAIL) {
+      const last = (await store().get("health/lastTest", { type: "json" }))?.at || 0;
+      if (Date.now() - last < 5 * 60000) test = "skipped: a test email was sent less than 5 minutes ago";
+      else {
+        await store().setJSON("health/lastTest", { at: Date.now() });
+        const r = await brevo("/smtp/email", { sender: sender(), to: [{ email: adminList[0] }], subject: "EDIFY portal: test email works", htmlContent: "<p>This test from /api/portal/health means the portal can send email (sign-in links, invites, signed agreements).</p>", tags: ["health-test"] });
+        test = r.ok ? `SENT to the admin email. Check that inbox (and spam)` : `FAILED: ${brevoReason(r)}`;
+        if (r.ok) mail = { ok: true, sender: normEmail(process.env.SENDER_EMAIL) };
+        else mail = { ok: false, reason: brevoReason(r) };
+      }
+    }
     const checks = {
       PORTAL_SECRET: process.env.PORTAL_SECRET ? "set" : "MISSING",
       ADMIN_EMAILS: admins ? `${admins} admin email${admins > 1 ? "s" : ""}` : "MISSING",
       BREVO_API_KEY: process.env.BREVO_API_KEY ? "set" : "MISSING",
       SENDER_EMAIL: process.env.SENDER_EMAIL ? "set" : "MISSING",
-      email: mail.ok ? `working (sends from ${mail.sender})` : `NOT WORKING: ${mail.reason}`,
+      email: mail.ok ? `working (sends from ${mail.sender})` : mail.ok === null ? `NOT CHECKED: ${mail.reason}` : `NOT WORKING: ${mail.reason}`,
+      ...(test ? { testEmail: test } : {}),
       storage: backend(),
       context: process.env.CONTEXT || "unknown",
     };

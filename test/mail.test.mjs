@@ -37,3 +37,19 @@ test("health shows what is missing; forgot-password reports a failed send", asyn
     assert.equal(r3.status, 200);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("restricted Brevo key: health says not checked, ?send=1 proves sending", async () => {
+  const realFetch = globalThis.fetch; const calls = [];
+  globalThis.fetch = async (url, o = {}) => { calls.push(String(url)); return String(url).endsWith("/account") ? new Response('{"code":"permission_denied","message":"api key is not authorized for resource \\"account\\""}', { status: 403 }) : new Response('{"messageId":"x"}', { status: 201 }); };
+  try {
+    Object.assign(process.env, { BREVO_API_KEY: "k", SENDER_EMAIL: "hello@edify.test" });
+    let h = await (await portal(new Request("http://localhost/api/portal/health"))).json();
+    assert.match(h.checks.email, /NOT CHECKED/);
+    h = await (await portal(new Request("http://localhost/api/portal/health?send=1"))).json();
+    assert.match(h.checks.testEmail, /SENT/);
+    assert.match(h.checks.email, /working/);
+    assert.equal(h.ok, true);
+    h = await (await portal(new Request("http://localhost/api/portal/health?send=1"))).json();
+    assert.match(h.checks.testEmail, /skipped/);
+  } finally { globalThis.fetch = realFetch; }
+});
