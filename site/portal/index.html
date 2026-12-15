@@ -75,6 +75,16 @@
       <div class="note"><b>How to fill this in.</b> List your <b>25 latest closed jobs over $10,000</b>. For each job, give us what you can: the inspection date, the date you sent the estimate, the date it was approved, the number of supplements, the final price, your margin and the number of rooms. Some of this may be hard to find. Do your best: the more you give us, the sharper your personal plan will be. Blank cells are fine.</div>
       <p class="muted">Prefer a spreadsheet? <a id="tplLink" href="/portal/EDIFY_Key_Metric_Scorecard.csv" download>Download the template</a>, fill it in, and upload it below. Otherwise fill in the table here. Your scorecard results stay with us until your final review, where we put them side by side with your new numbers.</p>
       <div id="scoreDone" class="okmsg" hidden>Scorecard received. Thank you. We'll walk through it with you at your final review.</div>
+      <h3>Your baseline figures</h3>
+      <p class="muted" style="margin-top:0">These lock in your 30-Day Payback Guarantee baseline. Best figures you have.</p>
+      <div class="row3" id="figs">
+        <label>Estimator hourly cost ($) <small>Wage plus payroll costs</small><input data-f="estimatorHourlyCost" type="number" min="0" step="0.5" inputmode="decimal"></label>
+        <label>Monthly gross profit, $5K to $100K jobs ($) <small>Average of the last 3 months</small><input data-f="monthlyGrossProfit" type="number" min="0" inputmode="numeric"></label>
+        <label>Estimates written per month<input data-f="estimatesPerMonth" type="number" min="0" inputmode="numeric"></label>
+        <label>Gross margin on $5K to $100K jobs (%)<input data-f="grossMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
+        <label>Hours from arriving on site to sending the estimate<input data-f="hoursToSubmit" type="number" min="0" step="0.5" inputmode="decimal"></label>
+      </div>
+      <h3>Your 25 latest closed jobs over $10K</h3>
       <div class="tw"><table class="t grid" id="scoreTable"><thead><tr><th>#</th><th>Job name or number</th><th>Inspection date</th><th>Estimate sent</th><th>Hours inspection to sent (if known)</th><th>Approved date</th><th>Supplements</th><th>Final price ($)</th><th>Margin (%)</th><th>Rooms</th></tr></thead><tbody></tbody></table></div>
       <div class="inline"><button class="btn sm ghost" type="button" id="scoreSave">Save draft</button><button class="btn sm" type="button" id="scoreSubmit">Submit scorecard</button><span class="muted" id="scoreState"></span></div>
       <h3>Or upload a completed scorecard file</h3>
@@ -238,14 +248,16 @@ function renderScore(){
   const tb=$('#scoreTable tbody');if(tb.dataset.ready&&!locked&&tb.dataset.locked!=='1')return;
   tb.innerHTML=Array.from({length:S.config.scorecardRows},(_,i)=>{const r=sc.rows[i]||{};return `<tr><td>${i+1}</td>${SC.map(([k,ty,cl])=>`<td><input class="${cl}" data-k="${k}" type="${ty}" ${ty==='number'?'step="any" min="0" inputmode="decimal"':''} value="${esc(r[k]??'')}" ${locked?'disabled':''} aria-label="Job ${i+1} ${k}"></td>`).join('')}</tr>`}).join('');
   tb.dataset.ready='1';tb.dataset.locked=locked?'1':'0';
+  $$('#figs input').forEach(i=>{i.value=(S.client.figures||{})[i.dataset.f]??'';i.disabled=locked});
   $('#scoreSave').hidden=$('#scoreSubmit').hidden=locked;
 }
+const figs=()=>Object.fromEntries($$('#figs input').map(i=>[i.dataset.f,i.value]));
 const scoreRows=()=>$$('#scoreTable tbody tr').map(tr=>Object.fromEntries($$('input',tr).map(i=>[i.dataset.k,i.value])));
-$('#scoreSave').onclick=async()=>{try{S={...S,...await post('scorecard',{rows:scoreRows()})};render();toast('Draft saved')}catch(x){toast(x.message)}};
+$('#scoreSave').onclick=async()=>{try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs()})};render();toast('Draft saved')}catch(x){toast(x.message)}};
 $('#scoreSubmit').onclick=async()=>{const n=scoreRows().filter(r=>Object.values(r).some(v=>v!=='')).length;
   if(!n&&!S.client.files.some(f=>f.kind==='scorecard')){toast('Add at least one job, or upload your scorecard file.');return}
   if(!confirm(`Submit your scorecard with ${n} job${n===1?'':'s'}? You can't edit it after.`))return;
-  try{S={...S,...await post('scorecard',{rows:scoreRows(),submit:true})};$('#scoreTable tbody').dataset.ready='';render();toast('Scorecard submitted')}catch(x){toast(x.message)}};
+  try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs(),submit:true})};$('#scoreTable tbody').dataset.ready='';render();toast('Scorecard submitted')}catch(x){toast(x.message)}};
 
 // ---------- metric log ----------
 function kpi(label,val,unit,target,lowGood){const hit=val!==null&&target!==undefined?(lowGood?val<=target:val>=target):null;

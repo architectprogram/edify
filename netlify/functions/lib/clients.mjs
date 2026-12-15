@@ -20,6 +20,7 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
     files: [],                                  // { id, name, size, kind: "job"|"scorecard", chunks, uploadedAt }
     jobsDone: false,                            // client says "that's all my jobs"
     scorecard: { status: "not started", rows: [], fileIds: [], submittedAt: null },
+    figures: {},  // guarantee baseline inputs: estimatorHourlyCost, monthlyGrossProfit, estimatesPerMonth, grossMargin, hoursToSubmit
     day1: { at: null, setBy: null },
     reviews: Array.from({ length: REVIEWS }, (_, i) => ({ n: i + 1, at: null, done: false })),
     plan: "",       // personal plan shown to the client

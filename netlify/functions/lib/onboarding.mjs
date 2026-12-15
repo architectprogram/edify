@@ -3,7 +3,7 @@
 import { esc } from "./brevo.mjs";
 
 export const SITE = "https://edifyconstructionservices.com";
-export const AGREEMENT_VERSION = "1.0";
+export const AGREEMENT_VERSION = "1.1";
 const bookUrl = () => process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
 
 export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">

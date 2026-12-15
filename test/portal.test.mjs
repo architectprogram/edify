@@ -60,7 +60,8 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   const back = new Uint8Array(await (await call(`files/${f.id}/1`, { cookie: ck })).arrayBuffer());
   assert.deepEqual(back, big.slice(st.chunkSize));
 
-  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", inspected: "2026-11-01", sent: "2026-11-02", margin: 31 }], submit: true } })).json();
+  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", inspected: "2026-11-01", sent: "2026-11-02", margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x" }, submit: true } })).json();
+  assert.deepEqual([me.client.figures.estimatorHourlyCost, me.client.figures.monthlyGrossProfit], [38, ""]);
   assert.equal(me.client.scorecard.status, "submitted"); assert.equal(me.baseline, null);
   me = await (await call("day1", { method: "POST", cookie: ck, body: { at: "2026-12-18T08:00" } })).json();
   assert.deepEqual(me.trainingDays, ["2026-12-18", "2026-12-21", "2026-12-22"]);

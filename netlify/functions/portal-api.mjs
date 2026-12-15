@@ -75,6 +75,7 @@ async function adminView(c) {
   };
 }
 
+const FIGURES = ["estimatorHourlyCost", "monthlyGrossProfit", "estimatesPerMonth", "grossMargin", "hoursToSubmit"];
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
 const numOrBlank = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
 const isoOrBlank = (v) => { const s = str(v, 30); return !s || Number.isNaN(Date.parse(s)) ? "" : s; };
@@ -281,6 +282,7 @@ export default async (req) => {
     const b = await readJson(req);
     if (c.scorecard.status === "submitted" && !admin && !b.reopen) return err("Your scorecard is already submitted. Email us to change it.");
     c.scorecard.rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, SCORECARD_ROWS).map(cleanScoreRow);
+    if (b.figures && typeof b.figures === "object") c.figures = Object.fromEntries(FIGURES.map((k) => [k, numOrBlank(b.figures[k])]));
     c.scorecard.status = b.submit ? "submitted" : "draft";
     if (b.submit) c.scorecard.submittedAt = new Date().toISOString();
     await saveClient(c);
