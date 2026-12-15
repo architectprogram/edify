@@ -7,7 +7,7 @@ export const AGREEMENT_VERSION = "1.2";
 const bookUrl = () => process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
 
 export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">
-<div style="background:#1E2024;padding:18px 22px;border-radius:12px 12px 0 0"><span style="display:inline-block;background:#E3262F;color:#fff;font-weight:700;border-radius:6px;padding:2px 9px;margin-right:8px">E</span><b style="color:#fff;font-size:18px;letter-spacing:.04em">EDIFY</b></div>
+<div style="background:#1E2024;padding:10px 12px;border-radius:12px 12px 0 0"><img src="https://edifyconstructionservices.com/assets/brand/edify-logo-horizontal-on-dark.png" width="176" height="59" alt="EDIFY Construction Services" style="display:block;border:0"></div>
 <div style="border:1px solid #dfe1e5;border-top:0;border-radius:0 0 12px 12px;padding:22px">${inner}
 <p style="margin-top:28px">EDIFY<br><span style="color:#5d6169">Edify Construction Services · Better systems. Stronger relationships.</span></p></div></div>`;
 export const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="background:#E3262F;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">${esc(label)}</a></p>`;
