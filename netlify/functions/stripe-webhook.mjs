@@ -19,7 +19,7 @@ import { welcomeEmail } from "./lib/onboarding.mjs";
 import { sendBalanceInvoice } from "./lib/stripe-balance.mjs";
 import { connect } from "./lib/store.mjs";
 import { createClient, saveClient } from "./lib/clients.mjs";
-import { loginLink } from "./portal-api.mjs";
+import { setupLink } from "./portal-api.mjs";
 
 const TOLERANCE_S = 300;
 
@@ -64,7 +64,7 @@ export const handler = async (event) => {
       client.deposit = { paid: true, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), amount, session: s.id };
       await saveClient(client);
     }
-    if (process.env.PORTAL_SECRET) { portalLink = loginLink(email, "client"); portalOk = true; }
+    if (process.env.PORTAL_SECRET) { portalLink = await setupLink(email, "client"); portalOk = true; }
   } catch (e) { console.error("Portal account failed", e); }
 
   // 1) welcome email to the client

@@ -80,11 +80,57 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   assert.equal((await (await call(`files/${f.id}/0?client=${client.id}`, { cookie: ak })).arrayBuffer()).byteLength, st.chunkSize);
 });
 
-test("mutations need the x-edify header; login never reveals accounts", async () => {
+test("mutations need the x-edify header; forgot-password never reveals accounts", async () => {
   const r = await api(new Request("http://localhost/api/portal/login", { method: "POST", body: "{}" }));
   assert.equal(r.status, 400);
-  const a = await (await call("login", { method: "POST", body: { email: "nobody@x.test" } })).json();
+  const a = await (await call("password/forgot", { method: "POST", body: { email: "nobody@x.test" } })).json();
   assert.deepEqual(a, { ok: true });
+});
+
+test("passwords: set from a one-time link, sign in, wrong password, lockout, admin", async () => {
+  const { client } = await L.createClient({ email: "pw@acme.test", name: "Pw", company: "Acme" });
+  const P = await import("../netlify/functions/portal-api.mjs");
+  // no password yet: login explains what to do
+  let r = await call("login", { method: "POST", body: { email: "pw@acme.test", password: "whatever1" } });
+  assert.equal(r.status, 401); assert.match((await r.json()).error, /haven't set a password/);
+  // unknown email gets the generic answer
+  r = await call("login", { method: "POST", body: { email: "ghost@acme.test", password: "whatever1" } });
+  assert.match((await r.json()).error, /don't match/);
+
+  const link = await P.setupLink("pw@acme.test", "client");
+  const t = new URL(link).searchParams.get("t");
+  assert.ok(link.includes("/portal/password/?t="));
+  assert.deepEqual(await (await call("password/check?t=" + encodeURIComponent(t))).json(), { email: "pw@acme.test", hasPassword: false });
+  assert.equal((await call("password/set", { method: "POST", body: { t, password: "short" } })).status, 400);
+  r = await call("password/set", { method: "POST", body: { t, password: "correct horse" } });
+  assert.equal(r.status, 200); assert.equal((await r.json()).go, "/portal/");
+  assert.match(r.headers.get("set-cookie"), /^edify_portal=/);
+  // the link is single use
+  assert.equal((await call("password/set", { method: "POST", body: { t, password: "another one" } })).status, 410);
+  assert.equal((await call("password/check?t=" + encodeURIComponent(t))).status, 410);
+
+  r = await call("login", { method: "POST", body: { email: " PW@acme.test ", password: "correct horse" } });
+  assert.equal(r.status, 200);
+  const ck = r.headers.get("set-cookie").split(";")[0];
+  assert.equal((await (await call("me", { cookie: ck })).json()).client.id, client.id);
+
+  for (let i = 0; i < 8; i++) assert.equal((await call("login", { method: "POST", body: { email: "pw@acme.test", password: "nope" + i } })).status, 401);
+  r = await call("login", { method: "POST", body: { email: "pw@acme.test", password: "correct horse" } });
+  assert.equal(r.status, 429);
+  // a reset link clears the lock
+  const t2 = new URL(await P.setupLink("pw@acme.test", "client")).searchParams.get("t");
+  assert.equal((await call("password/set", { method: "POST", body: { t: t2, password: "new password!" } })).status, 200);
+  assert.equal((await call("login", { method: "POST", body: { email: "pw@acme.test", password: "new password!" } })).status, 200);
+
+  // admin: same flow, lands on the admin view; admin can get a client's link to text them
+  const ta = new URL(await P.setupLink("boss@edify.test", "admin")).searchParams.get("t");
+  r = await call("password/set", { method: "POST", body: { t: ta, password: "admin pass 1" } });
+  assert.equal((await r.json()).go, "/portal/admin/");
+  r = await call("login", { method: "POST", body: { email: "boss@edify.test", password: "admin pass 1" } });
+  const ak = r.headers.get("set-cookie").split(";")[0];
+  const sl = await (await call("admin/setup-link", { method: "POST", cookie: ak, body: { id: client.id } })).json();
+  assert.ok(sl.link.includes("/portal/password/?t="));
+  assert.equal((await call("admin/setup-link", { method: "POST", cookie: ck, body: { id: client.id } })).status, 403);
 });
 
 test("Payback Score follows agreement v1.2 section 6", () => {

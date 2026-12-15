@@ -20,14 +20,14 @@ export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
     subject: "You're in. Set up your EDIFY client portal",
     html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
 <p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
-<p>Everything happens in your <b>client portal</b>. The button below signs you straight in (no password to remember). Inside you'll find three quick tasks:</p>
+<p>Everything happens in your <b>client portal</b>. Tap the button below to choose your password; after that you sign in at ${SITE}/portal/ with your email and password. Inside you'll find three quick tasks:</p>
 <ol>
 <li><b>Upload your 20 best jobs</b> as .esx files. They set your baseline, and we build up to 25 custom macros from them.</li>
 <li><b>Fill in your Key Metric Scorecard</b>: the numbers for those same 20 jobs.</li>
 <li><b>Schedule your Day 1</b>: three live virtual training days in a row, one hour a day.</li>
 </ol>
 ${btn(link, "Set up my portal")}
-<p style="color:#5d6169;font-size:14px">This sign-in link works for 7 days. After that, request a new one any time at ${SITE}/portal/</p>
+<p style="color:#5d6169;font-size:14px">This link works once, for 7 days. If it expires, tap "First time or forgot password?" at ${SITE}/portal/</p>
 <p><b>What happens next</b></p>
 <ul>
 <li>Your client agreement arrives separately through DocuSign.</li>
@@ -46,17 +46,18 @@ export function inviteEmail({ name, link }) {
     subject: "Your EDIFY client portal is ready",
     html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
 <p>Your EDIFY client portal is ready. It's where you upload your jobs, fill in your scorecard, schedule your training, and log your numbers during the 30 days.</p>
-${btn(link, "Open my portal")}
-<p style="color:#5d6169;font-size:14px">This sign-in link works for 7 days. After that, request a new one any time at ${SITE}/portal/</p>`),
+${btn(link, "Set my password")}
+<p>After that, sign in any time at ${SITE}/portal/ with your email and password.</p>
+<p style="color:#5d6169;font-size:14px">This link works once, for 7 days. If it expires, tap "First time or forgot password?" on the sign-in page.</p>`),
   };
 }
 
-export function loginEmail({ link, admin = false }) {
+export function resetEmail({ link, admin = false }) {
   return {
-    subject: admin ? "EDIFY admin sign-in link" : "Your EDIFY portal sign-in link",
-    html: shell(`<p>Here's your sign-in link${admin ? " for the EDIFY admin view" : ""}. It works for 7 days.</p>
-${btn(link, admin ? "Open admin" : "Open my portal")}
-<p style="color:#5d6169;font-size:14px">Didn't ask for this? You can ignore this email.</p>`),
+    subject: admin ? "Set your EDIFY admin password" : "Set your EDIFY portal password",
+    html: shell(`<p>Tap the button to choose a new password${admin ? " for the EDIFY admin view" : " for your EDIFY client portal"}. You'll be signed in right after.</p>
+${btn(link, "Choose my password")}
+<p style="color:#5d6169;font-size:14px">The link works once. Didn't ask for this? You can ignore this email; your password stays the same.</p>`),
   };
 }
 
