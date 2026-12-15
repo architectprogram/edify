@@ -30,9 +30,9 @@ const config_ = () => ({
   targets: TARGETS, jobsGoal: JOBS_GOAL, scorecardRows: SCORECARD_ROWS, chunkSize: CHUNK, maxFile: MAX_FILE,
 });
 
-export function loginLink(email, role) {
+export function loginLink(email, role, base = siteUrl()) {
   const t = signToken({ email: normEmail(email), role, purpose: "login", ttlSeconds: LOGIN_TTL });
-  return `${siteUrl()}/api/portal/verify?t=${encodeURIComponent(t)}`;
+  return `${base}/api/portal/verify?t=${encodeURIComponent(t)}`;
 }
 
 async function sendMail(to, msg, tag) {
@@ -43,8 +43,8 @@ async function sendMail(to, msg, tag) {
   return r.ok;
 }
 
-export async function sendInvite(client) {
-  const link = loginLink(client.email, "client");
+export async function sendInvite(client, base) {
+  const link = loginLink(client.email, "client", base);
   const msg = { ...inviteEmail({ name: client.name, link }), link };
   return sendMail(client.email, msg, "portal-invite");
 }
@@ -94,6 +94,8 @@ async function readJson(req) { try { return await req.json(); } catch { return {
 
 export default async (req) => {
   const url = new URL(req.url);
+  // Our own site (production or a Netlify deploy preview): emailed links go back to the same place.
+  const origin = /(^|\.)edifyconstructionservices\.com$|\.netlify\.app$|^localhost$/.test(url.hostname) ? url.origin : siteUrl();
   const route = url.pathname.replace(/^\/api\/portal\/?/, "").replace(/\/$/, "");
   const method = req.method;
   if (!process.env.PORTAL_SECRET) return err("Portal is not configured yet (PORTAL_SECRET).", 500);
@@ -108,10 +110,10 @@ export default async (req) => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return err("Enter a valid email.");
     let sent = false;
     if (isAdminEmail(e)) {
-      const link = loginLink(e, "admin");
+      const link = loginLink(e, "admin", origin);
       sent = await sendMail(e, { ...loginEmail({ link, admin: true }), link }, "portal-login");
     } else if (await clientIdForEmail(e)) {
-      const link = loginLink(e, "client");
+      const link = loginLink(e, "client", origin);
       sent = await sendMail(e, { ...loginEmail({ link }), link }, "portal-login");
     }
     // Same answer either way so nobody can probe which emails are clients.
@@ -119,8 +121,8 @@ export default async (req) => {
   }
   if (route === "verify" && method === "GET") {
     const who = verifyToken(url.searchParams.get("t"), "login");
-    if (!who) return Response.redirect(`${siteUrl()}/portal/?expired=1`, 302);
-    if (who.role === "admin" && !isAdminEmail(who.email)) return Response.redirect(`${siteUrl()}/portal/?expired=1`, 302);
+    if (!who) return Response.redirect(`${origin}/portal/?expired=1`, 302);
+    if (who.role === "admin" && !isAdminEmail(who.email)) return Response.redirect(`${origin}/portal/?expired=1`, 302);
     const tok = signToken({ email: who.email, role: who.role, purpose: "session", ttlSeconds: SESSION_DAYS * 86400 });
     return new Response(null, { status: 302, headers: { location: who.role === "admin" ? "/portal/admin/" : "/portal/", "set-cookie": sessionCookie(tok, secureCookie()), "cache-control": "no-store" } });
   }
@@ -156,12 +158,12 @@ export default async (req) => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normEmail(b.email))) return err("Enter a valid email.");
       const { client, created } = await createClient({ email: b.email, name: str(b.name), company: str(b.company), phone: str(b.phone) });
       if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 150000, session: "manual" }; await saveClient(client); }
-      const invited = b.invite ? await sendInvite(client) : false;
+      const invited = b.invite ? await sendInvite(client, origin) : false;
       return json({ id: client.id, created, invited });
     }
     if (r === "invite" && method === "POST") {
       const c = await getClient((await readJson(req)).id);
-      return c ? json({ invited: await sendInvite(c) }) : err("Not found", 404);
+      return c ? json({ invited: await sendInvite(c, origin) }) : err("Not found", 404);
     }
     if (r === "update" && method === "POST") {
       const b = await readJson(req);
