@@ -32,3 +32,19 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 Optional Brevo contact attributes (Contacts > Settings > Attributes) so every answer is saved on the contact: COMPANY, PHONE, CITY_STATE, ROLE, ESTIMATORS, ESTIMATES_PER_MONTH, REVENUE_5K_100K, SOFTWARE, INSURANCE_SHARE, BOTTLENECK, HOURS_TO_SUBMIT, CLOSE_RATE, GROSS_MARGIN, GRADE, SCORE, SOURCE. If they are missing, the contact is still saved with email and first name, and the full answers are in Netlify Forms and the copy email.
 
 Report copy and scoring live in `netlify/functions/lib/report.mjs` and must match `site/calculator/index.html`.
+
+## Client portal (`/portal/`, admin at `/portal/admin/`)
+
+Clients sign in with an emailed link (no passwords). Inside: onboarding tasks (agreement, deposit, upload 20 best .esx jobs, Key Metric Scorecard, schedule Day 1), the 3 training days, 4 weekly reviews, a job metric log with live stats against the targets (2 hrs, 95% close, 43% margin), and their personal plan. The admin view lists every client with progress and grades, downloads their files, compares scorecard (before) with logged jobs (now), and holds the client-facing plan plus internal notes. Scorecard grades stay internal until "Show before-and-after results" is ticked.
+
+- API: `netlify/functions/portal-api.mjs` at `/api/portal/*`; data in Netlify Blobs store `edify-portal` (`lib/store.mjs`, `lib/clients.mjs`).
+- A paid Stripe checkout creates the portal account and puts a sign-in link in the welcome email (`stripe-webhook.mjs`).
+- Local preview: `node scripts/portal-dev.mjs`, then open `http://localhost:8888/__dev/login?email=you@x.com` (client) or `...&role=admin`. Tests: `node --test test/*.test.mjs`.
+
+| Name | Required | Value |
+|---|---|---|
+| `PORTAL_SECRET` | yes | 32+ random characters (signs sign-in links and sessions). Changing it signs everyone out. |
+| `ADMIN_EMAILS` | yes | Comma list of emails that get the admin view |
+| `DAY1_BOOK_URL` | no | Calendly link for the 3-day training start (defaults to `BOOK_URL`) |
+| `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
+| `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/EDIFY_Key_Metric_Scorecard.csv`) |

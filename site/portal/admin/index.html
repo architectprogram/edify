@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin · EDIFY portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23E3262F'/%3E%3Cg fill='%23fff'%3E%3Crect x='18' y='15' width='9' height='34'/%3E%3Crect x='18' y='15' width='28' height='8'/%3E%3Crect x='18' y='28' width='21' height='8'/%3E%3Crect x='18' y='41' width='28' height='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css">
+<link rel="stylesheet" href="/portal/portal.css">
+</head><body class="portal">
+<nav class="pnav"><a class="mark" href="/portal/admin/" aria-label="EDIFY admin"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY admin</a>
+<div class="who" id="who" hidden><span id="whoName"></span><button class="link" id="out" type="button">Sign out</button></div></nav>
+<main>
+<section id="login" class="login" hidden>
+  <div class="kick">Admin</div><h1>Sign in</h1>
+  <p class="muted">Admin emails get an admin sign-in link.</p>
+  <form id="loginForm" novalidate><label>Email<input id="loginEmail" type="email" autocomplete="email" required></label><button class="btn" type="submit">Email me a sign-in link</button>
+  <div class="okmsg" id="loginOk" hidden>If that email is an admin, the link is on its way.</div><div class="err" id="loginErr" role="alert"></div></form>
+</section>
+
+<div class="shell" id="app" hidden>
+  <!-- LIST -->
+  <section id="listView">
+    <section class="hello"><div><h1>Clients</h1><p id="listSub"></p></div><button class="btn" type="button" id="addBtn">Add client</button></section>
+    <div class="card" id="addCard" hidden>
+      <h2>Add a client</h2><p class="muted">Clients who pay through Stripe are added automatically. Use this for anyone who paid another way.</p>
+      <form id="addForm" novalidate>
+        <div class="row"><label>Email<input name="email" type="email" required></label><label>Name<input name="name"></label></div>
+        <div class="row"><label>Company<input name="company"></label><label>Phone<input name="phone" type="tel"></label></div>
+        <label class="check"><input type="checkbox" name="depositPaid" checked> Deposit already paid</label>
+        <label class="check"><input type="checkbox" name="invite" checked> Email them a portal invite now</label>
+        <div class="inline"><button class="btn sm" type="submit">Add client</button></div><div class="err" id="addErr"></div>
+      </form>
+    </div>
+    <div class="card"><label class="check" style="margin-bottom:8px"><input type="checkbox" id="showArch"> Show archived</label><div class="tw"><table class="t" id="clients"></table></div></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="detailView" hidden>
+    <p><a href="#" class="x">← All clients</a></p>
+    <section class="hello"><div><h1 id="dName"></h1><p id="dSub"></p></div><div class="inline" style="margin:0"><button class="btn sm ghost" id="invite" type="button">Resend portal invite</button><a class="btn sm ghost" id="export" href="#">Export metric log</a></div></section>
+    <div class="cols">
+      <div class="card"><h2>Onboarding</h2><div id="dTasks"></div>
+        <h3>Controls</h3>
+        <form id="ctl" novalidate>
+          <div class="row"><label>Agreement (DocuSign)<select name="agreement"><option value="sent">Sent, not signed</option><option value="signed">Signed</option></select></label><label>Deposit<select name="depositPaid"><option value="1">Paid</option><option value="">Not paid</option></select></label></div>
+          <label>Day 1 (date and time)<input name="day1" type="datetime-local"></label>
+          <div id="revInputs"></div>
+          <label class="check"><input type="checkbox" name="revealed"> Show before-and-after results to the client (final review)</label>
+          <label class="check"><input type="checkbox" name="archived"> Archive this client</label>
+          <div class="inline"><button class="btn sm" type="submit">Save controls</button></div>
+        </form>
+      </div>
+      <div class="card"><h2>Files</h2><p class="muted" id="fCount"></p><ul class="files" id="dFiles"></ul></div>
+    </div>
+    <div class="card"><h2>Before and now</h2><p class="muted">Before = their scorecard. Now = jobs logged in the portal. Grades are internal.</p><div class="tw"><table class="t" id="cmp"></table></div></div>
+    <div class="cols">
+      <div class="card"><h2>Personal plan <span class="pill green">client sees this</span></h2><textarea id="plan" style="min-height:200px" placeholder="Their personalized plan: macros built, the 2-hour turnaround routine, QC focus, PM handoff notes..."></textarea><div class="inline"><button class="btn sm" id="savePlan" type="button">Save plan</button></div></div>
+      <div class="card"><h2>Strategy notes <span class="pill red">internal</span></h2><textarea id="strategy" style="min-height:200px" placeholder="What you see in their numbers, what to push on, review notes..."></textarea><div class="inline"><button class="btn sm dark" id="saveStrat" type="button">Save notes</button></div></div>
+    </div>
+    <div class="card"><h2>Scorecard <span class="pill" id="scStatus"></span></h2><div class="tw"><table class="t" id="sc"></table></div><div class="inline"><button class="btn sm ghost" id="scReopen" type="button">Reopen for client edits</button></div></div>
+    <div class="card"><h2>Metric log</h2><div class="tw"><table class="t" id="log"></table></div></div>
+  </section>
+</div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=async(path,opts={})=>{const r=await fetch('/api/portal/'+path,{credentials:'same-origin',...opts,headers:{'x-edify':'1',...(opts.body?{'content-type':'application/json'}:{})}});let d={};try{d=await r.json()}catch{};if(!r.ok){const e=new Error(d.error||'Something went wrong.');e.status=r.status;throw e}return d};
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)};
+const fmt=(v,d=1)=>v===null||v===undefined||v===''?'–':Number(v).toLocaleString('en-US',{maximumFractionDigits:d});
+const money=v=>v===null||v===undefined||v===''?'–':'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const when=s=>{if(!s)return '–';const d=new Date(String(s).length<=10?s+'T12:00':s);return d.toLocaleString('en-US',String(s).length<=10?{month:'short',day:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
+const G=g=>g?`<span class="grade ${g}">${g}</span>`:'–';
+let L=null,D=null;
+
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await post('login',{email:$('#loginEmail').value});$('#loginOk').hidden=false}catch(x){$('#loginErr').textContent=x.message}});
+$('#out').onclick=async()=>{await post('logout');location.href='/portal/admin/'};
+
+async function loadList(){
+  try{L=await api('admin/clients')}catch(e){if(e.status===401||e.status===403){$('#login').hidden=false;$('#app').hidden=true;if(e.status===403)$('#loginErr').textContent='This account is not an admin.';return}toast(e.message);return}
+  $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=L.admin;renderList();
+}
+function renderList(){
+  const rows=L.clients.filter(c=>$('#showArch').checked||!c.archived);
+  const live=rows.filter(c=>c.programDay&&c.programDay>=1&&c.programDay<=30).length;
+  $('#listSub').textContent=`${rows.length} client${rows.length===1?'':'s'} · ${live} in their 30 days · ${rows.filter(c=>c.onboardingLeft).length} still onboarding`;
+  $('#clients').innerHTML=rows.length?`<thead><tr><th>Client</th><th>Next step</th><th class="num">Jobs</th><th>Scorecard</th><th>Day 1</th><th class="num">Day</th><th class="num">Logged</th><th class="num">Hrs to send</th><th class="num">Close %</th><th class="num">Margin</th><th>Before</th><th>Now</th></tr></thead><tbody>`+rows.map(c=>`<tr class="click" data-id="${c.id}"><td><b>${esc(c.company||c.name||c.email)}</b><br><span class="muted">${esc(c.name)} · ${esc(c.email)}</span></td><td>${c.nextTask?esc(c.nextTask):'<span class="pill green">Onboarded</span>'}</td><td class="num">${c.jobFiles}</td><td>${esc(c.scorecard)}</td><td>${when(c.day1)}</td><td class="num">${c.programDay&&c.programDay>0?c.programDay:'–'}</td><td class="num">${c.logged}</td><td class="num">${fmt(c.current.turnaroundHours)}</td><td class="num">${fmt(c.current.closeRate,0)}</td><td class="num">${fmt(c.current.margin)}</td><td>${G(c.baselineGrade)}</td><td>${G(c.currentGrade)}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="muted">No clients yet. They appear here the moment a Stripe deposit comes in.</td></tr></tbody>';
+  $$('#clients tr.click').forEach(tr=>tr.onclick=()=>location.hash='c='+tr.dataset.id);
+}
+$('#showArch').onchange=renderList;
+$('#addBtn').onclick=()=>{$('#addCard').hidden=!$('#addCard').hidden;if(!$('#addCard').hidden)$('#addForm').email.focus()};
+$('#addForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#addErr').textContent='';
+  try{const r=await post('admin/create',{email:f.email.value,name:f.name.value,company:f.company.value,phone:f.phone.value,depositPaid:f.depositPaid.checked,invite:f.invite.checked});
+    toast(r.created?(r.invited?'Client added and invited':'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
+
+async function loadDetail(id){try{D=await api('admin/client?id='+encodeURIComponent(id))}catch(e){toast(e.message);location.hash='';return}renderDetail()}
+function renderDetail(){
+  const c=D.client;
+  $('#dName').textContent=c.company||c.name||c.email;
+  $('#dSub').textContent=`${c.name||''} · ${c.email}${c.phone?' · '+c.phone:''}${c.team.length?' · team: '+c.team.join(', '):''}${D.programDay&&D.programDay>0?` · Day ${D.programDay} of 30`:''}`;
+  $('#export').href='/api/portal/admin/export?id='+c.id;
+  $('#dTasks').innerHTML=[...D.tasks.onboarding,...D.tasks.program].map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div></div></div>`).join('');
+  const f=$('#ctl');f.agreement.value=c.agreement.status;f.depositPaid.value=c.deposit.paid?'1':'';f.day1.value=c.day1.at?c.day1.at.slice(0,16):'';f.revealed.checked=c.revealed;f.archived.checked=c.archived;
+  $('#revInputs').innerHTML=c.reviews.map(r=>`<div class="row"><label>Week ${r.n} review${r.n===c.reviews.length?' (final)':''}<input type="datetime-local" data-rev="${r.n}" value="${r.at?r.at.slice(0,16):''}"></label><label class="check" style="align-self:end"><input type="checkbox" data-revdone="${r.n}" ${r.done?'checked':''}> Done</label></div>`).join('');
+  const files=c.files;$('#fCount').textContent=`${files.filter(x=>x.kind==='job').length} job files · ${files.filter(x=>x.kind==='scorecard').length} scorecard files`;
+  $('#dFiles').innerHTML=files.map(x=>`<li><span class="nm">${x.kind==='scorecard'?'<span class="pill">scorecard</span> ':''}${esc(x.name)}</span><span><span class="muted">${kb(x.size)} · ${when(x.uploadedAt)}</span> <button class="x" data-dl="${x.id}">Download</button></span><div class="pg"><i></i></div></li>`).join('')||'<li class="muted">Nothing uploaded yet.</li>';
+  $$('[data-dl]').forEach(b=>b.onclick=()=>download(files.find(x=>x.id===b.dataset.dl),b.closest('li')));
+  const T=D.config.targets,b=D.baseline,n=D.current,bg=D.baselineGrades,ng=D.currentGrades;
+  const rows=[['Inspection to estimate sent (hrs)','turnaroundHours','≤ '+T.turnaroundHours],['Sent within 2 hours (%)','within2h',''],['Close rate (%)','closeRate',T.closeRate],['Margin (%)','margin',T.margin],['Days sent to approval','daysToApproval',''],['Supplements per job','supplements',''],['Average job price','avgPrice',''],['Rooms per job','rooms',''],['Jobs counted','jobs','']];
+  $('#cmp').innerHTML='<thead><tr><th>Metric</th><th class="num">Target</th><th class="num">Before</th><th></th><th class="num">Now</th><th></th></tr></thead><tbody>'+rows.map(([l,k,t])=>`<tr><td>${l}</td><td class="num">${t}</td><td class="num">${k==='avgPrice'?money(b[k]):fmt(b[k])}</td><td>${bg[k]!==undefined?G(bg[k]):''}</td><td class="num"><b>${k==='avgPrice'?money(n[k]):fmt(n[k])}</b></td><td>${ng[k]!==undefined?G(ng[k]):''}</td></tr>`).join('')+`<tr><td><b>Overall</b></td><td></td><td></td><td>${G(bg.overall)}</td><td></td><td>${G(ng.overall)}</td></tr><tr><td class="muted" colspan="6">Scorecard completeness: ${fmt(b.completeness,0)}% of cells filled</td></tr></tbody>`;
+  $('#plan').value=c.plan||'';$('#strategy').value=c.strategy||'';
+  $('#scStatus').textContent=c.scorecard.status;$('#scReopen').hidden=c.scorecard.status!=='submitted';
+  const sr=c.scorecard.rows.filter(r=>Object.entries(r).some(([k,v])=>v!==''&&v!==null));
+  $('#sc').innerHTML=sr.length?'<thead><tr><th>Job</th><th>Inspected</th><th>Sent</th><th class="num">Hours</th><th>Approved</th><th class="num">Supps</th><th class="num">Price</th><th class="num">Margin</th><th class="num">Rooms</th></tr></thead><tbody>'+sr.map(r=>`<tr><td>${esc(r.name)}</td><td>${when(r.inspected)}</td><td>${when(r.sent)}</td><td class="num">${fmt(r.hours)}</td><td>${when(r.approved)}</td><td class="num">${fmt(r.supplements)}</td><td class="num">${money(r.price)}</td><td class="num">${fmt(r.margin)}</td><td class="num">${fmt(r.rooms)}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="muted">No rows yet'+(c.scorecard.fileIds.length?' (they uploaded a file instead, see Files)':'')+'.</td></tr></tbody>';
+  $('#log').innerHTML=D.jobs.length?'<thead><tr><th>Job</th><th>Inspected</th><th>Sent</th><th class="num">Hours</th><th>Status</th><th>Decided</th><th class="num">Price</th><th class="num">Margin</th><th class="num">Supps</th><th class="num">Rooms</th><th>Notes</th></tr></thead><tbody>'+D.jobs.map(j=>{const h=j.inspectedAt&&j.sentAt?(new Date(j.sentAt)-new Date(j.inspectedAt))/36e5:null;return `<tr><td>${esc(j.name)}</td><td>${when(j.inspectedAt)}</td><td>${when(j.sentAt)}</td><td class="num">${fmt(h)}</td><td>${j.status}</td><td>${when(j.decidedAt)}</td><td class="num">${money(j.price)}</td><td class="num">${fmt(j.margin)}</td><td class="num">${fmt(j.supplements)}</td><td class="num">${fmt(j.rooms)}</td><td>${esc(j.notes)}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="muted">Nothing logged yet.</td></tr></tbody>';
+}
+async function update(patch,msg){try{D=await post('admin/update',{id:D.client.id,patch});renderDetail();toast(msg||'Saved')}catch(x){toast(x.message)}}
+$('#ctl').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+  update({agreement:f.agreement.value,depositPaid:!!f.depositPaid.value,day1:f.day1.value,revealed:f.revealed.checked,archived:f.archived.checked,
+    reviews:D.client.reviews.map(r=>({at:$(`[data-rev="${r.n}"]`).value,done:$(`[data-revdone="${r.n}"]`).checked}))})});
+$('#savePlan').onclick=()=>update({plan:$('#plan').value},'Plan saved. The client sees it on their Tasks page.');
+$('#saveStrat').onclick=()=>update({strategy:$('#strategy').value},'Notes saved');
+$('#scReopen').onclick=()=>update({scorecardStatus:'draft'},'Scorecard reopened');
+$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Invite failed. Check Brevo settings.')}catch(x){toast(x.message)}};
+
+async function download(f,li){
+  const bar=li.querySelector('.pg i');const parts=[];
+  try{for(let i=0;i<f.chunks;i++){const r=await fetch(`/api/portal/files/${f.id}/${i}?client=${D.client.id}`,{credentials:'same-origin'});if(!r.ok)throw new Error('Download failed');parts.push(await r.arrayBuffer());bar.style.width=((i+1)/f.chunks*100)+'%'}
+    const url=URL.createObjectURL(new Blob(parts));const a=document.createElement('a');a.href=url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(x){toast(x.message)}
+}
+
+function route(){const m=location.hash.match(/^#c=(\w+)/);$('#listView').hidden=!!m;$('#detailView').hidden=!m;window.scrollTo({top:0});if(m)loadDetail(m[1]);else loadList()}
+addEventListener('hashchange',route);
+(async()=>{await loadList();if(location.hash.startsWith('#c='))route()})();
+}
+</script>
+</body></html>

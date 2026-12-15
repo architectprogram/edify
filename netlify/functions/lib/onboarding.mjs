@@ -6,39 +6,56 @@ export const SITE = "https://edifyconstructionservices.com";
 export const AGREEMENT_VERSION = "1.0";
 const bookUrl = () => process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
 
-const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">
+export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">
 <div style="background:#1E2024;padding:18px 22px;border-radius:12px 12px 0 0"><span style="display:inline-block;background:#E3262F;color:#fff;font-weight:700;border-radius:6px;padding:2px 9px;margin-right:8px">E</span><b style="color:#fff;font-size:18px;letter-spacing:.04em">EDIFY</b></div>
 <div style="border:1px solid #dfe1e5;border-top:0;border-radius:0 0 12px 12px;padding:22px">${inner}
 <p style="margin-top:28px">EDIFY<br><span style="color:#5d6169">Edify Construction Services · Better systems. Stronger relationships.</span></p></div></div>`;
-const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="background:#E3262F;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">${esc(label)}</a></p>`;
+export const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="background:#E3262F;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">${esc(label)}</a></p>`;
 
-export function welcomeEmail({ name, email, amount, sessionId }) {
+export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
   const first = String(name || "").trim().split(/\s+/)[0];
-  const q = new URLSearchParams({ email: email || "", name: name || "" });
-  if (sessionId) q.set("session_id", sessionId);
-  const link = `${SITE}/welcome/?${q}`;
+  const link = portalLink || `${SITE}/portal/`;
   const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 300000 ? "deposit" : "payment"}` : "your deposit";
   return {
-    subject: "You're in. Start your Pre-30-Day Audit",
+    subject: "You're in. Set up your EDIFY client portal",
     html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
-<p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and your Pre-30-Day Audit starts the moment you finish step 1.</p>
-<p><b>Your next 3 steps (about 15 minutes total):</b></p>
+<p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
+<p>Everything happens in your <b>client portal</b>. The button below signs you straight in (no password to remember). Inside you'll find three quick tasks:</p>
 <ol>
-<li><b>Fill in the audit form</b>: your team, your baseline numbers, your bootcamp dates, and your signature on the agreement.</li>
-<li><b>Send your last 25 jobs</b> (estimate plus the approved version) with homeowner info removed. Drop a shared folder link in the form.</li>
-<li><b>Book your 30-minute audit call</b>: <a href="${esc(bookUrl())}">${esc(bookUrl())}</a></li>
+<li><b>Upload your 20 best jobs</b> as .esx files. We build up to 25 custom macros from them.</li>
+<li><b>Fill in your Key Metric Scorecard</b>: your 25 latest closed jobs over $10K.</li>
+<li><b>Schedule your Day 1</b>: three training days in a row, one hour a day.</li>
 </ol>
-${btn(link, "Start my audit")}
+${btn(link, "Set up my portal")}
+<p style="color:#5d6169;font-size:14px">This sign-in link works for 7 days. After that, request a new one any time at ${SITE}/portal/</p>
 <p><b>What happens next</b></p>
 <ul>
-<li>Within 1 business day of your form: we confirm your 3 bootcamp dates.</li>
-<li>Before bootcamp: we build up to 25 custom macros from your jobs.</li>
-<li>Today: Stripe emails you a separate invoice for the $1,500 balance, due in 14 days (and before bootcamp Day 1).</li>
-<li>Bootcamp Day 1: your Leica Disto D2 is handed over.</li>
-<li>Days 4 to 30: weekly end-of-week check-ins on your Time, Quality and Profit numbers.</li>
+<li>Your client agreement arrives separately through DocuSign.</li>
+<li>Stripe emails you a separate invoice for the $1,500 balance, due before training Day 1.</li>
+<li>Before Day 1: we build your macros and your personal plan.</li>
+<li>Days 1 to 3: training (Quality, Profit, Speed). Then 30 days of practice with weekly reviews.</li>
 </ul>
-<p>Your agreement is here: <a href="${SITE}/legal/agreement/">Client Services Agreement</a>. You can cancel for a full refund within 3 business days of purchase.</p>
 <p>Questions? Just reply to this email.</p>`),
+  };
+}
+
+export function inviteEmail({ name, link }) {
+  const first = String(name || "").trim().split(/\s+/)[0];
+  return {
+    subject: "Your EDIFY client portal is ready",
+    html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
+<p>Your EDIFY client portal is ready. It's where you upload your jobs, fill in your scorecard, schedule your training, and log your numbers during the 30 days.</p>
+${btn(link, "Open my portal")}
+<p style="color:#5d6169;font-size:14px">This sign-in link works for 7 days. After that, request a new one any time at ${SITE}/portal/</p>`),
+  };
+}
+
+export function loginEmail({ link, admin = false }) {
+  return {
+    subject: admin ? "EDIFY admin sign-in link" : "Your EDIFY portal sign-in link",
+    html: shell(`<p>Here's your sign-in link${admin ? " for the EDIFY admin view" : ""}. It works for 7 days.</p>
+${btn(link, admin ? "Open admin" : "Open my portal")}
+<p style="color:#5d6169;font-size:14px">Didn't ask for this? You can ignore this email.</p>`),
   };
 }
 
