@@ -48,7 +48,7 @@ const METRICS = [
     "Every day an estimate sits, the homeowner keeps talking to other contractors, the adjuster moves on to other files, and the details from your walk-through fade. A job written five days later means re-reading notes, re-checking photos and guessing at what you missed. Slow estimates also cap how many inspections your estimator can take each week.",
     "Most of the estimate is written on site, at 5 to 10 minutes per room. It is then quality-checked, edited and sent within 1 hour of leaving the site. The adjuster is told before the inspection to expect it the same day.",
     [["The 2-hour turnaround system", "A step-by-step routine for scoping on site, room by room, so the writing is done before you leave the driveway."],
-     ["A FREE Bluetooth laser measuring tool (Leica Disto D2)", "Every measurement goes straight from the laser into your sketch on your phone or tablet. No notepad, no re-typing numbers back at the office, and no transposed digits."],
+     ["A FREE Bluetooth laser measuring tool (Leica DISTO D2G)", "Every measurement goes straight from the laser into your sketch on your phone or tablet. No notepad, no re-typing numbers back at the office, and no transposed digits."],
      ["Speed is trained last, on purpose", "The 3-day bootcamp builds quality and profit first, then speed on top of them, so faster never means sloppier."]]],
   ["Close rate", "95%", "of estimates you send turn into signed jobs",
     "Every estimate you write and don't sign is unpaid work: the inspection, the drive, the writing hours. In insurance work, the contractor who shows up prepared and delivers first sets the expectations every other bid gets measured against.",
@@ -230,7 +230,7 @@ export async function buildReport(a) {
   text("Your next step: a 30-minute call", M + 22, y + 40, B, 20, WH);
   let ny = para("We'll walk through your grade together, show you which of the three metrics to fix first, and tell you honestly whether the EDIFY 3-Part Estimator System fits your shop.", M + 22, y + 52, W - 2 * M - 44, 10.5, R, SOFT) + 10;
   for (const it of ["Pre-30-Day Audit of your Time, Quality and Profit", "Up to 25 custom macros built from your last 25 jobs",
-    "3-day in-person bootcamp, 1 hour a day: Quality, then Profit, then Speed", "27 days of rebuild with end-of-week check-ins, plus a free Leica Disto D2"]) {
+    "3-day live virtual bootcamp, 1 hour a day: Quality, then Profit, then Speed", "27 days of rebuild with end-of-week video check-ins, plus a free Leica DISTO D2G laser"]) {
     dot(M + 26, ny + 6, 3, RED); text(it, M + 36, ny + 9.5, R, 10, WH); ny += 17;
   }
   box(M + 22, y + 162, 210, 34, RED, 8);

@@ -24,7 +24,7 @@ export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
 <ol>
 <li><b>Upload your 20 best jobs</b> as .esx files. We build up to 25 custom macros from them.</li>
 <li><b>Fill in your Key Metric Scorecard</b>: your 25 latest closed jobs over $10K.</li>
-<li><b>Schedule your Day 1</b>: three training days in a row, one hour a day.</li>
+<li><b>Schedule your Day 1</b>: three live virtual training days in a row, one hour a day.</li>
 </ol>
 ${btn(link, "Set up my portal")}
 <p style="color:#5d6169;font-size:14px">This sign-in link works for 7 days. After that, request a new one any time at ${SITE}/portal/</p>
@@ -33,7 +33,8 @@ ${btn(link, "Set up my portal")}
 <li>Your client agreement arrives separately through DocuSign.</li>
 <li>Stripe emails you a separate invoice for the $1,500 balance, due before training Day 1.</li>
 <li>Before Day 1: we build your macros and your personal plan.</li>
-<li>Days 1 to 3: training (Quality, Profit, Speed). Then 30 days of practice with weekly reviews.</li>
+<li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
+<li>Days 1 to 3: live virtual training by video call (Quality, Profit, Speed). Then 30 days of practice with weekly video reviews.</li>
 </ul>
 <p>Questions? Just reply to this email.</p>`),
   };
@@ -73,7 +74,7 @@ export function intakeConfirmEmail(d) {
 </ul>
 <p>If you haven't yet, book your 30-minute audit call:</p>
 ${btn(bookUrl(), "Book my audit call")}
-<p>To get ready for bootcamp Day 1, have each estimator bring their laptop with Xactimate open and one recent job they found hard to write.</p>
+<p>To get ready for bootcamp Day 1, have each estimator join the video call from a computer with Xactimate open and one recent job they found hard to write.</p>
 <p>Questions? Just reply to this email.</p>`),
   };
 }

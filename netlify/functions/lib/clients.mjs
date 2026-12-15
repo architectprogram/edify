@@ -86,14 +86,14 @@ export function tasksFor(c, jobCount = 0) {
     { id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid },
     { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. We build up to 25 custom macros from these.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
     { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `Your ${SCORECARD_ROWS} latest closed jobs over $10K.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
-    { id: "day1", title: "Schedule your Day 1", detail: "Pick the start of your 3-day training stretch (1 hour a day).", done: !!c.day1.at },
+    { id: "day1", title: "Schedule your Day 1", detail: "Pick the start of your 3 live virtual training days (1 hour a day).", done: !!c.day1.at },
   ];
   const tdays = trainingDays(c);
   const today = new Date().toISOString().slice(0, 10);
   const program = [
-    ...[1, 2, 3].map((n) => ({ id: `train${n}`, title: `Training Day ${n}: ${["Quality", "Profit", "Speed"][n - 1]}`, detail: tdays[n - 1] ? tdays[n - 1] : "Set when you schedule Day 1.", done: !!tdays[n - 1] && tdays[n - 1] < today })),
+    ...[1, 2, 3].map((n) => ({ id: `train${n}`, title: `Virtual training Day ${n}: ${["Quality", "Profit", "Speed"][n - 1]}`, detail: tdays[n - 1] ? tdays[n - 1] : "Set when you schedule Day 1.", done: !!tdays[n - 1] && tdays[n - 1] < today })),
     { id: "log", title: "Log every new job in your metric log", detail: `${jobCount} job${jobCount === 1 ? "" : "s"} logged so far.`, done: false, ongoing: true },
-    ...c.reviews.map((r) => ({ id: `review${r.n}`, title: r.n === REVIEWS ? `Week ${r.n}: Final close and review` : `Week ${r.n} review`, detail: r.at ? r.at.replace("T", " at ") : "Not scheduled yet.", done: !!r.done, scheduled: !!r.at })),
+    ...c.reviews.map((r) => ({ id: `review${r.n}`, title: r.n === REVIEWS ? `Week ${r.n}: Final close and review (video call)` : `Week ${r.n} review (video call)`, detail: r.at ? r.at.replace("T", " at ") : "Not scheduled yet.", done: !!r.done, scheduled: !!r.at })),
   ];
   const left = onboarding.filter((t) => !t.done).length;
   return { onboarding, program, onboardingLeft: left };
