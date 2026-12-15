@@ -75,7 +75,7 @@ async function adminView(c) {
   };
 }
 
-const FIGURES = ["estimatorHourlyCost", "monthlyGrossProfit", "estimatesPerMonth", "grossMargin", "hoursToSubmit"];
+const FIGURES = ["monthlyGrossProfit", "estimatesPerMonth", "grossMargin", "hoursToSubmit"];
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
 const numOrBlank = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
 const isoOrBlank = (v) => { const s = str(v, 30); return !s || Number.isNaN(Date.parse(s)) ? "" : s; };
