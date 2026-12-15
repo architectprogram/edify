@@ -45,6 +45,7 @@ export function brevoReason(r) {
   if (r.missing) return `${r.missing} is not set for Netlify Functions`;
   let msg = ""; try { msg = JSON.parse(r.text || "{}").message || ""; } catch { msg = String(r.text || ""); }
   if (/unrecogni[sz]ed IP|authori[sz]ed IP/i.test(msg)) return "Brevo blocked the request because Netlify's IP address isn't authorized (Brevo > Security > Authorized IPs: turn blocking off)";
+  if (r.status === 403 && /not authori[sz]ed for resource/i.test(msg)) return `this Brevo API key has restricted permissions and isn't allowed to do this (${msg}). In Brevo > SMTP & API > API keys, use a key with full access, or one that includes transactional emails`;
   if (r.status === 401) return "Brevo rejected the API key (BREVO_API_KEY is wrong, revoked, or an SMTP key instead of an API key)";
   if (/sender/i.test(msg)) return `Brevo rejected the sender (SENDER_EMAIL must be a verified sender): ${msg}`;
   return `Brevo error ${r.status || ""}: ${msg || "no details"}`.trim();
@@ -57,6 +58,8 @@ export async function brevoCheck() {
   try {
     const res = await fetch(BREVO + "/account", { headers: { "api-key": process.env.BREVO_API_KEY, accept: "application/json" } });
     const text = await res.text();
+    // A key with restricted permissions can't read the account but may still send. Only a real send proves it.
+    if (res.status === 403 && /not authori[sz]ed for resource/i.test(text)) return { ok: null, restricted: true, reason: "the API key has restricted permissions, so this check can't read your Brevo account. Open this page with ?send=1 at the end to send a real test email" };
     if (!res.ok) return { ok: false, reason: brevoReason({ status: res.status, text }) };
     const s = await fetch(BREVO + "/senders", { headers: { "api-key": process.env.BREVO_API_KEY, accept: "application/json" } });
     const senders = s.ok ? (await s.json()).senders || [] : [];
