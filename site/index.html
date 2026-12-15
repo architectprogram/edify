@@ -39,7 +39,8 @@ nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:20px;pa
 nav .l{font-size:15px;font-weight:600;color:#c9ccd2;text-decoration:none;transition:color .2s}
 nav .l:hover{color:#fff}
 nav .btn{min-height:42px;padding:10px 18px;font-size:15px}
-@media(max-width:640px){nav .l{display:none}}
+@media(max-width:640px){nav{gap:14px}nav .l{font-size:14px}nav .btn{padding:10px 14px;font-size:14px}}
+@media(max-width:400px){.mark .wm{display:none}}
 /* hero */
 .hero{position:relative;background:var(--g);color:#fff;overflow:hidden;text-align:center;padding-bottom:clamp(28px,4vw,48px)}
 .gridbg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000,transparent 75%);mask-image:radial-gradient(ellipse at 50% 30%,#000,transparent 75%);pointer-events:none}
@@ -159,10 +160,9 @@ footer b{color:#fff}
 <body>
 
 <nav>
-  <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
-  <a class="l" href="#how">How it works</a>
-  <a class="l" href="#offer">The offer</a>
+  <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg><span class="wm">EDIFY</span></a>
   <a class="l" href="/calculator/">Free audit</a>
+  <a class="l" href="/portal/">My Portal</a>
   <a class="btn" href="https://buy.stripe.com/test_5kQ5kEcqxdXC5ny8MLcMM00">Purchase now</a>
 </nav>
 
