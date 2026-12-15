@@ -26,7 +26,7 @@ const secureCookie = () => !siteUrl().startsWith("http://");
 const config_ = () => ({
   day1Url: process.env.DAY1_BOOK_URL || process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min",
   reviewUrl: process.env.REVIEW_BOOK_URL || process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min",
-  scorecardTemplateUrl: process.env.SCORECARD_TEMPLATE_URL || "/portal/EDIFY_Key_Metric_Scorecard.csv",
+  scorecardTemplateUrl: process.env.SCORECARD_TEMPLATE_URL || "/portal/docs/EDIFY_Scorecard_Submittal.pdf",
   targets: TARGETS, jobsGoal: JOBS_GOAL, scorecardRows: SCORECARD_ROWS, chunkSize: CHUNK, maxFile: MAX_FILE,
 });
 

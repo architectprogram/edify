@@ -47,4 +47,4 @@ Clients sign in with an emailed link (no passwords). Inside: onboarding tasks (a
 | `ADMIN_EMAILS` | yes | Comma list of emails that get the admin view |
 | `DAY1_BOOK_URL` | no | Calendly link for the 3-day training start (defaults to `BOOK_URL`) |
 | `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
-| `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
+| `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/docs/EDIFY_Scorecard_Submittal.pdf`; CSV version at `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
