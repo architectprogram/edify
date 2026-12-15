@@ -84,7 +84,7 @@ export function tasksFor(c, jobCount = 0) {
   const jobFiles = c.files.filter((f) => f.kind === "job").length;
   const scoreFile = c.files.some((f) => f.kind === "scorecard");
   const onboarding = [
-    { id: "agreement", title: "Sign your client agreement", detail: "Sent to your inbox through DocuSign.", done: c.agreement.status === "signed" },
+    { id: "agreement", title: "Sign your client agreement", detail: c.agreement.status === "signed" ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is under Documents.` : "Sign online at edifyconstructionservices.com/start/ before your deposit.", done: c.agreement.status === "signed" },
     { id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid },
     { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. These set your baseline, and we build up to 25 custom macros from them.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
     { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `The numbers for the same ${SCORECARD_ROWS} jobs you upload. These set your baseline.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },

@@ -4,7 +4,8 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 
 - `site/index.html`: main one-page site (form `check-request`)
 - `site/calculator/`: free estimating health calculator (form `calculator`)
-- `site/welcome/`: post-payment page (Stripe success URL). Holds the `onboarding` form: Pre-30-Day Audit intake + agreement signature.
+- `site/start/`: sign the Client Services Agreement online (replaces DocuSign), then on to the Stripe deposit. Every purchase button points here.
+- `site/welcome/`: post-payment page (Stripe success URL), points to the client portal.
 - `site/legal/`: Terms of Service, Privacy Policy, Client Services Agreement (attorney review pending).
 - `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, sends the $1,500 balance invoice through Stripe (due in 14 days), saves them as a Brevo client contact, and alerts EDIFY.
 - `netlify/functions/submission-created.mjs`: runs on every form submission. For `onboarding` it emails the client their signed copy, updates the contact, and emails EDIFY every answer plus the signature record. For the calculator it builds the custom PDF report (`lib/report.mjs`), emails it to the lead with Brevo, saves the lead as a Brevo contact, and emails EDIFY a copy.
@@ -26,7 +27,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 ## Stripe setup (post-payment trigger)
 
 1. Payment Link > After payment > redirect to `https://edifyconstructionservices.com/welcome/?session_id={CHECKOUT_SESSION_ID}`.
-2. Payment Link > require customers to accept terms, with the terms URL set to `https://edifyconstructionservices.com/legal/agreement/` (Settings > Public details).
+2. Buyers reach the Payment Link from `/start/` after signing; the link carries `client_reference_id` (their signature id) and `prefilled_email`, which the webhook uses to tie the payment to the signed agreement. Leave the Stripe terms checkbox on if you like, it does no harm. Someone who pays with the bare link and never signed shows up in the NEW CLIENT email as NOT SIGNED.
 3. Developers > Webhooks > Add endpoint `https://edifyconstructionservices.com/.netlify/functions/stripe-webhook`, event `checkout.session.completed`. Put its signing secret in Netlify as `STRIPE_WEBHOOK_SECRET`, then redeploy.
 
 Optional Brevo contact attributes (Contacts > Settings > Attributes) so every answer is saved on the contact: COMPANY, PHONE, CITY_STATE, ROLE, ESTIMATORS, ESTIMATES_PER_MONTH, REVENUE_5K_100K, SOFTWARE, INSURANCE_SHARE, BOTTLENECK, HOURS_TO_SUBMIT, CLOSE_RATE, GROSS_MARGIN, GRADE, SCORE, SOURCE. If they are missing, the contact is still saved with email and first name, and the full answers are in Netlify Forms and the copy email.
@@ -51,6 +52,18 @@ Clients sign in with email + password. The welcome email (and admin invite) carr
 | `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
 | `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/docs/EDIFY_Scorecard_Submittal.pdf`; CSV version at `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
 
+## Agreement signing
+
+`/start/` shows the agreement, takes company, address, signer name, title, email and phone, an "I agree" box and the typed name as signature, then `POST /api/sign` (`netlify/functions/sign-agreement.mjs`):
+records the signature (`signatures/<id>`: fields, consent text, IP, browser, time, agreement version and SHA-256 of the exact PDF), creates the portal account with the agreement task signed, emails the signed PDF to the client and to EDIFY (`NOTIFY_EMAIL`, else edifyconstructionservices@gmail.com), and sends the buyer to the Stripe deposit link. EDIFY's side is signed automatically as `EDIFY_SIGNER_NAME`, `EDIFY_SIGNER_TITLE` (default Cole Gorham, President). The signed PDF is rebuilt from the record on demand (`/api/portal/agreement.pdf`, in the client portal Documents and in the admin view), stamped by `lib/agreement.mjs` onto the real agreement PDF plus a signature record page. Optional env `STRIPE_DEPOSIT_LINK` overrides the deposit link.
+
+When the agreement source changes, run both, then commit:
+```
+python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.2.pdf   # PDF + field positions (needs pdfplumber)
+python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source                              # site page text (needs reportlab)
+```
+A new version number means a new PDF file name; `agreement_fields.py` picks the version from it. Old signatures keep their own version on record.
+
 ## Agreement page
 
-`site/legal/agreement/` must say exactly what the DocuSign PDF says. After any change to the agreement source, run `python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source` (needs reportlab). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
+`site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.

@@ -4,7 +4,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  included_files = ["netlify/functions/fonts/*"]
+  included_files = ["netlify/functions/fonts/*", "netlify/functions/docs/*"]
 
 [[redirects]]
   from = "https://www.edifyconstructionservices.com/*"

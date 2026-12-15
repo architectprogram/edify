@@ -11,6 +11,7 @@ import {
 } from "./lib/clients.mjs";
 import { brevo, sender } from "./lib/brevo.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
+import { signedPdf, pdfName } from "./lib/agreement.mjs";
 
 export const config = { path: "/api/portal/*" };
 
@@ -236,7 +237,10 @@ export default async (req) => {
       if ("name" in p) c.name = str(p.name);
       if ("company" in p) c.company = str(p.company);
       if ("phone" in p) c.phone = str(p.phone, 40);
-      if ("agreement" in p) c.agreement = { status: p.agreement === "signed" ? "signed" : "sent", at: p.agreement === "signed" ? new Date().toISOString() : null };
+      if ("agreement" in p && p.agreement !== c.agreement.status) {
+        // Online signatures keep their record; this switch is only for agreements signed some other way.
+        c.agreement = p.agreement === "signed" ? { ...c.agreement, status: "signed", at: c.agreement.at || new Date().toISOString() } : { status: "sent", at: null };
+      }
       if ("depositPaid" in p) c.deposit.paid = !!p.depositPaid;
       if ("day1" in p) c.day1 = { at: isoOrBlank(p.day1) || null, setBy: "edify" };
       if (Array.isArray(p.reviews)) c.reviews = c.reviews.map((r0, i) => ({ ...r0, at: isoOrBlank(p.reviews[i]?.at) || null, done: !!p.reviews[i]?.done }));
@@ -289,6 +293,14 @@ export default async (req) => {
   if (!c) return admin ? err("Pick a client.", 404) : err("We couldn't find your account. Reply to your welcome email and we'll fix it.", 404);
 
   if (route === "me" && method === "GET") return json({ ...(await clientView(c)), you: who.email, admin });
+
+  // Signed agreement PDF, rebuilt from the signature record made on /start/.
+  if (route === "agreement.pdf" && method === "GET") {
+    const sig = c.agreement?.signatureId ? await store().get(`signatures/${c.agreement.signatureId}`, { type: "json" }) : null;
+    if (!sig) return err("No online signature on file for this account.", 404);
+    const pdf = await signedPdf(sig);
+    return new Response(pdf, { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${pdfName(sig)}"`, "cache-control": "private, no-store" } });
+  }
 
   if (route === "profile" && method === "POST") {
     const b = await readJson(req);

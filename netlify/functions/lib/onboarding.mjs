@@ -30,7 +30,7 @@ ${btn(link, "Set up my portal")}
 <p style="color:#5d6169;font-size:14px">This link works once, for 7 days. If it expires, tap "First time or forgot password?" at ${SITE}/portal/</p>
 <p><b>What happens next</b></p>
 <ul>
-<li>Your client agreement arrives separately through DocuSign.</li>
+<li>Your signed client agreement was emailed to you when you signed. A copy is in your portal under Documents.</li>
 <li>Stripe emails you a separate invoice for the $1,500 balance, due before training Day 1.</li>
 <li>Before Day 1: we build your macros and your personal plan.</li>
 <li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
