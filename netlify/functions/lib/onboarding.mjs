@@ -22,8 +22,8 @@ export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
 <p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
 <p>Everything happens in your <b>client portal</b>. The button below signs you straight in (no password to remember). Inside you'll find three quick tasks:</p>
 <ol>
-<li><b>Upload your 20 best jobs</b> as .esx files. We build up to 25 custom macros from them.</li>
-<li><b>Fill in your Key Metric Scorecard</b>: your 25 latest closed jobs over $10K.</li>
+<li><b>Upload your 20 best jobs</b> as .esx files. They set your baseline, and we build up to 25 custom macros from them.</li>
+<li><b>Fill in your Key Metric Scorecard</b>: the numbers for those same 20 jobs.</li>
 <li><b>Schedule your Day 1</b>: three live virtual training days in a row, one hour a day.</li>
 </ol>
 ${btn(link, "Set up my portal")}

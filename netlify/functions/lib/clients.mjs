@@ -4,7 +4,7 @@ import { store, listKeys } from "./store.mjs";
 
 export const TARGETS = { turnaroundHours: 2, closeRate: 95, margin: 43 };
 export const JOBS_GOAL = 20;      // .esx jobs we ask for (up to 25 macros)
-export const SCORECARD_ROWS = 25; // latest closed jobs over $10K
+export const SCORECARD_ROWS = 20; // the same 20 best jobs uploaded as .esx (sets the baseline)
 export const REVIEWS = 4;         // weekly reviews; the last is the close-and-review session
 
 export const newId = (n = 10) => crypto.randomBytes(n).toString("base64url").replace(/[-_]/g, "").slice(0, n).padEnd(n, "x");
@@ -84,8 +84,8 @@ export function tasksFor(c, jobCount = 0) {
   const onboarding = [
     { id: "agreement", title: "Sign your client agreement", detail: "Sent to your inbox through DocuSign.", done: c.agreement.status === "signed" },
     { id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid },
-    { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. We build up to 25 custom macros from these.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
-    { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `Your ${SCORECARD_ROWS} latest closed jobs over $10K.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
+    { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. These set your baseline, and we build up to 25 custom macros from them.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
+    { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `The numbers for the same ${SCORECARD_ROWS} jobs you upload. These set your baseline.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
     { id: "day1", title: "Schedule your Day 1", detail: "Pick the start of your 3 live virtual training days (1 hour a day).", done: !!c.day1.at },
   ];
   const tdays = trainingDays(c);
