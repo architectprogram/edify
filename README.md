@@ -46,7 +46,7 @@ Clients sign in with email + password. The welcome email (and admin invite) carr
 | `PORTAL_SECRET` | yes | 32+ random characters (signs sign-in links and sessions). Changing it signs everyone out. |
 | `ADMIN_EMAILS` | yes | Comma list of emails that get the admin view |
 | `SUPABASE_URL` | for Supabase | EDIFY project URL, e.g. `https://<ref>.supabase.co` (never an Architect project) |
-| `SUPABASE_SERVICE_ROLE_KEY` | for Supabase | EDIFY project `service_role` secret; server-only |
+| `SUPABASE_SERVICE_ROLE_KEY` | for Supabase | EDIFY project secret key (`sb_secret_...` or legacy `service_role`); server-only |
 | `DAY1_BOOK_URL` | no | Calendly link for the 3-day training start (defaults to `BOOK_URL`) |
 | `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
 | `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/docs/EDIFY_Scorecard_Submittal.pdf`; CSV version at `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
