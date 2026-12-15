@@ -9,13 +9,17 @@
 //   Events: checkout.session.completed
 // Then copy the endpoint's signing secret into Netlify as STRIPE_WEBHOOK_SECRET.
 //
-// Netlify environment variables used: STRIPE_WEBHOOK_SECRET (required),
+// It also creates the client's portal account (Netlify Blobs) and puts a sign-in link in the welcome email.
+// Netlify environment variables used: STRIPE_WEBHOOK_SECRET (required), PORTAL_SECRET,
 // STRIPE_SECRET_KEY (balance invoice, see lib/stripe-balance.mjs), BREVO_API_KEY,
 // SENDER_EMAIL, SENDER_NAME, NOTIFY_EMAIL, BOOK_URL, BREVO_CLIENT_LIST_ID.
 import crypto from "node:crypto";
 import { brevo, upsertContact, sender as getSender, listIds as getListIds, rowsTable } from "./lib/brevo.mjs";
 import { welcomeEmail } from "./lib/onboarding.mjs";
 import { sendBalanceInvoice } from "./lib/stripe-balance.mjs";
+import { connect } from "./lib/store.mjs";
+import { createClient, saveClient } from "./lib/clients.mjs";
+import { loginLink } from "./portal-api.mjs";
 
 const TOLERANCE_S = 300;
 
@@ -51,8 +55,20 @@ export const handler = async (event) => {
   if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Missing BREVO_API_KEY or SENDER_EMAIL"); return { statusCode: 500, body: "not configured" }; }
   const sender = getSender();
 
+  // 0) client portal account (idempotent per email)
+  let portalLink = null, portalOk = false;
+  try {
+    connect(event);
+    const { client } = await createClient({ email, name, company, phone: s.customer_details?.phone || "" });
+    if (!client.deposit.paid) {
+      client.deposit = { paid: true, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), amount, session: s.id };
+      await saveClient(client);
+    }
+    if (process.env.PORTAL_SECRET) { portalLink = loginLink(email, "client"); portalOk = true; }
+  } catch (e) { console.error("Portal account failed", e); }
+
   // 1) welcome email to the client
-  const w = welcomeEmail({ name, email, amount, sessionId: s.id });
+  const w = welcomeEmail({ name, email, amount, sessionId: s.id, portalLink });
   const mail = await brevo("/smtp/email", { sender, replyTo: sender, to: [{ email, name: name || undefined }], subject: w.subject, htmlContent: w.html, tags: ["client-welcome"] });
   if (!mail.ok) console.error("Brevo welcome failed", mail.status, mail.text);
 
@@ -72,8 +88,8 @@ export const handler = async (event) => {
     const note = await brevo("/smtp/email", {
       sender, to: [{ email: process.env.NOTIFY_EMAIL }], replyTo: { email, name: name || undefined },
       subject: `NEW CLIENT: ${company || name || email} paid $${(amount / 100).toLocaleString("en-US")}`,
-      htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}.<br>Balance invoice: ${balLine}</p>
-<p>Next: watch for their onboarding form. If it isn't in within 24 hours, call them.</p>
+      htmlContent: `<p>Welcome email: ${mail.ok ? "sent" : "FAILED, send manually"}. Contact saved: ${contact.ok ? "yes" : "NO"}. Portal account: ${portalOk ? "created" : "FAILED, add them in /portal/admin/"}.<br>Balance invoice: ${balLine}</p>
+<p>Next: send the DocuSign agreement, then watch their tasks at https://edifyconstructionservices.com/portal/admin/. If nothing moves within 24 hours, call them.</p>
 ${rowsTable({ Name: name, Email: email, Company: company, Phone: s.customer_details?.phone || "", Amount: `$${(amount / 100).toLocaleString("en-US")}`, "Stripe session": s.id, "Paid date": paidDate })}`,
     });
     if (!note.ok) console.error("Brevo client notify failed", note.status, note.text);

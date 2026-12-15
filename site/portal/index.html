@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client portal · EDIFY</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23E3262F'/%3E%3Cg fill='%23fff'%3E%3Crect x='18' y='15' width='9' height='34'/%3E%3Crect x='18' y='15' width='28' height='8'/%3E%3Crect x='18' y='28' width='21' height='8'/%3E%3Crect x='18' y='41' width='28' height='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css">
+<link rel="stylesheet" href="/portal/portal.css">
+</head><body class="portal">
+<nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="12" fill="#E3262F"/><g fill="#fff"><rect x="18" y="15" width="9" height="34"/><rect x="18" y="15" width="28" height="8"/><rect x="18" y="28" width="21" height="8"/><rect x="18" y="41" width="28" height="8"/></g></svg>EDIFY</a>
+<div class="who" id="who" hidden><span id="whoName"></span><a id="adminLink" class="l" href="/portal/admin/" hidden>Admin</a><button class="link" id="out" type="button">Sign out</button></div></nav>
+<main>
+
+<!-- signed out -->
+<section id="login" class="login" hidden>
+  <div class="kick">Client portal</div>
+  <h1>Sign in</h1>
+  <p class="muted">Enter the email you used at checkout. We'll send you a sign-in link. No password needed.</p>
+  <div class="note" id="expired" hidden>That sign-in link has expired. Request a fresh one below.</div>
+  <form id="loginForm" novalidate>
+    <label>Email<input id="loginEmail" type="email" autocomplete="email" required></label>
+    <button class="btn" type="submit">Email me a sign-in link</button>
+    <div class="okmsg" id="loginOk" hidden>Check your inbox. If that email is on a client account, your sign-in link is on its way (it can take a minute).</div>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+</section>
+
+<!-- signed in -->
+<div class="shell" id="app" hidden>
+  <div class="note" id="asBar" hidden><b>Admin preview.</b> You're seeing this client's portal exactly as they do. Anything you save here changes their account. <a href="/portal/admin/">Back to admin</a></div>
+  <section class="hello">
+    <div><h1 id="hi">Welcome</h1><p id="sub">Let's get you set up.</p></div>
+    <div class="meter" id="meter"><b id="meterLabel"></b><div class="bar"><i id="meterBar" style="width:0"></i></div></div>
+  </section>
+
+  <div class="tabs" role="navigation" aria-label="Portal sections">
+    <a href="#tasks" data-tab="tasks">Tasks<span class="dot" id="taskDot" hidden></span></a>
+    <a href="#jobs" data-tab="jobs">Upload jobs</a>
+    <a href="#scorecard" data-tab="scorecard">Scorecard</a>
+    <a href="#log" data-tab="log">Metric log</a>
+    <a href="#account" data-tab="account">Account</a>
+  </div>
+
+  <!-- TASKS -->
+  <section data-panel="tasks">
+    <div class="card"><h2>Getting started</h2><p class="muted" style="margin:0">Finish these before your Day 1 so we can build your macros and your plan.</p><div id="onboard"></div></div>
+    <div class="card" id="day1Card">
+      <h2>Schedule your Day 1</h2>
+      <p class="muted">Pick the first of three live virtual training days in a row, one hour each day, by video call: Quality, then Profit, then Speed. Choose a stretch when you and your estimators can protect that hour, each at a computer with Xactimate open.</p>
+      <a class="btn sm" id="day1Book" target="_blank" rel="noopener">Open the scheduler</a>
+      <form class="inline" id="day1Form"><label>Once booked, enter your Day 1 date and time<input type="datetime-local" id="day1At" required></label><button class="btn sm dark" type="submit">Save Day 1</button></form>
+      <p class="muted" id="trainDays"></p>
+    </div>
+    <div class="card"><h2>Your 30 days</h2><div id="program"></div></div>
+    <div class="card"><h2>Your toolkit</h2><p class="muted">The working documents we train you on. Download and keep them handy.</p>
+      <ul class="files">
+        <li><a class="nm" href="/portal/docs/EDIFY_QC_Checklist.pdf" target="_blank" rel="noopener">Estimator QC Checklist</a><span class="muted">Hour 2 of every estimate</span></li>
+        <li><a class="nm" href="/portal/docs/EDIFY_PM_Job_Handoff.pdf" target="_blank" rel="noopener">PM Job Handoff</a><span class="muted">Estimator to project manager, every signed job</span></li>
+        <li><a class="nm" href="/portal/docs/EDIFY_Scorecard_Submittal.pdf" target="_blank" rel="noopener">Key Metric Scorecard (PDF)</a><span class="muted">The numbers for your 20 uploaded jobs</span></li>
+        <li><a class="nm" href="/legal/agreement/" target="_blank" rel="noopener">Client Services Agreement</a><span class="muted">Your signed copy comes from DocuSign</span></li>
+      </ul>
+    </div>
+    <div class="card" id="planCard" hidden><h2>Your personal plan</h2><div class="plan" id="plan"></div></div>
+  </section>
+
+  <!-- JOBS -->
+  <section data-panel="jobs" hidden>
+    <div class="card">
+      <h2>Upload your 20 best jobs</h2>
+      <p class="muted">Export each job from Xactimate as an .esx file and drop them here (a .zip of .esx files works too). Pick the jobs that show how you like to write: they set your baseline, and we build up to 25 custom macros from them. Files stay private to you and EDIFY.</p>
+      <label class="drop" id="drop" for="jobInput"><b>Drop .esx files here</b><span class="muted">or tap to choose files · up to 200 MB each</span><input id="jobInput" type="file" accept=".esx,.zip" multiple hidden></label>
+      <div class="err" id="jobErr" role="alert"></div>
+      <ul class="files" id="jobList"></ul>
+      <div class="inline"><button class="btn sm ghost" type="button" id="jobsDone">That's all my jobs</button><span class="muted" id="jobsCount"></span></div>
+    </div>
+  </section>
+
+  <!-- SCORECARD -->
+  <section data-panel="scorecard" hidden>
+    <div class="card">
+      <h2>Key Metric Scorecard</h2>
+      <div class="note"><b>How to fill this in.</b> List the <b>20 best written jobs you upload as .esx files</b>, one row per job. These 20 jobs set your baseline and build your macros. For each job, give us what you can: loss type, rooms, inspection date, hours from arriving on site to sending the estimate, days from sending to approval, supplements, final price and margin. Some of this may be hard to find. Do your best: the more you give us, the sharper your personal plan will be. Blank cells are fine.</div>
+      <p class="muted">Prefer a file? <a id="tplLink" href="/portal/docs/EDIFY_Scorecard_Submittal.pdf" download>Download the fillable PDF</a> (or the <a href="/portal/EDIFY_Key_Metric_Scorecard.csv" download>spreadsheet version</a>), fill it in, and upload it below. Otherwise fill in the table here. Your scorecard results stay with us until your final review, where we put them side by side with your new numbers.</p>
+      <div id="scoreDone" class="okmsg" hidden>Scorecard received. Thank you. We'll walk through it with you at your final review.</div>
+      <h3>Your baseline figures</h3>
+      <p class="muted" style="margin-top:0">Two numbers for your 30-Day Payback Guarantee baseline. Your hours per estimate come from the 20 jobs below. We never ask for wages or payroll.</p>
+      <div class="row" id="figs">
+        <label>Gross margin on $5K to $100K water, fire and mold jobs (%)<input data-f="grossMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
+        <label>Average monthly gross profit on those jobs ($) <small>Jobs signed over the last 3 months</small><input data-f="monthlyGrossProfit" type="number" min="0" inputmode="numeric"></label>
+      </div>
+      <h3>Your 20 uploaded jobs</h3>
+      <div class="tw"><table class="t grid" id="scoreTable"><thead><tr><th>#</th><th>Job ref (your job # only)</th><th>Loss type</th><th>Rooms</th><th>Inspection date</th><th>Inspection to estimate sent (hrs)</th><th>Estimate sent to approval (days)</th><th>Supplements (#)</th><th>Final job price ($)</th><th>Job margin (%)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
+      <div class="inline"><button class="btn sm ghost" type="button" id="scoreSave">Save draft</button><button class="btn sm" type="button" id="scoreSubmit">Submit scorecard</button><span class="muted" id="scoreState"></span></div>
+      <h3>Or upload a completed scorecard file</h3>
+      <label class="drop" for="scoreInput" id="scoreDrop"><b>Drop your scorecard file</b><span class="muted">PDF, Excel, CSV or a photo</span><input id="scoreInput" type="file" accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.png,.jpg,.jpeg" hidden></label>
+      <div class="err" id="scoreErr" role="alert"></div>
+      <ul class="files" id="scoreList"></ul>
+    </div>
+  </section>
+
+  <!-- METRIC LOG -->
+  <section data-panel="log" hidden>
+    <div class="card">
+      <h2>Your numbers</h2>
+      <p class="muted" style="margin:0">From every job you log below. These are the three metrics we aim at.</p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="card" id="resultsCard" hidden>
+      <h2>Before and after</h2>
+      <p class="muted">Your scorecard (before) next to the jobs you've logged since Day 1 (now).</p>
+      <div class="tw"><table class="t" id="results"></table></div>
+      <div id="pay"></div>
+    </div>
+    <div class="card">
+      <h2 id="logTitle">Log a job</h2>
+      <p class="muted">Log every job you inspect. Takes under a minute. Come back to mark it approved or lost.</p>
+      <form id="logForm" novalidate>
+        <input type="hidden" name="id">
+        <div class="row"><label>Job name or number<input name="name" required placeholder="e.g. Smith water loss"></label><label>Status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="lost">Lost</option></select></label></div>
+        <div class="row3"><label>Loss type<select name="lossType"><option value="">Pick one</option><option>Water</option><option>Fire</option><option>Mold</option><option>Storm</option><option>Other</option></select></label><label>Inspection (date and time)<input name="inspectedAt" type="datetime-local"></label><label>Estimate sent (date and time)<input name="sentAt" type="datetime-local"></label><label>Approved or lost on<input name="decidedAt" type="date"></label></div>
+        <div class="row"><label>Job price ($)<input name="price" type="number" min="0" step="1" inputmode="decimal"></label><label>Margin (%)<input name="margin" type="number" min="-100" max="100" step="0.1" inputmode="decimal"></label></div>
+        <div class="row"><label>Supplements<input name="supplements" type="number" min="0" step="1" inputmode="numeric"></label><label>Rooms<input name="rooms" type="number" min="0" step="1" inputmode="numeric"></label></div>
+        <label>Notes<textarea name="notes" style="min-height:60px"></textarea></label>
+        <div class="inline"><button class="btn sm" type="submit" id="logSave">Save job</button><button class="btn sm ghost" type="button" id="logCancel" hidden>Cancel edit</button></div>
+        <div class="err" id="logErr" role="alert"></div>
+      </form>
+    </div>
+    <div class="card"><h2>Logged jobs</h2><div class="tw"><table class="t" id="logTable"></table></div></div>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section data-panel="account" hidden>
+    <div class="card">
+      <h2>Your account</h2>
+      <form id="acct" novalidate>
+        <div class="row"><label>Your name<input name="name" autocomplete="name"></label><label>Company<input name="company" autocomplete="organization"></label></div>
+        <div class="row"><label>Sign-in email<input name="email" disabled></label><label>Cell phone<input name="phone" type="tel" autocomplete="tel"></label></div>
+        <label>Team members who can sign in <small>Estimator emails, one per line. They'll see the same portal.</small><textarea name="team"></textarea></label>
+        <div class="inline"><button class="btn sm" type="submit">Save</button></div>
+        <div class="err" id="acctErr" role="alert"></div>
+      </form>
+    </div>
+  </section>
+</div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AS=new URLSearchParams(location.search).get('client');
+const api=async(path,opts={})=>{if(AS)path+=(path.includes('?')?'&':'?')+'client='+encodeURIComponent(AS);const r=await fetch('/api/portal/'+path,{credentials:'same-origin',...opts,headers:{'x-edify':'1',...(opts.body&&!(opts.body instanceof ArrayBuffer||opts.body instanceof Blob)?{'content-type':'application/json'}:{}),...(opts.headers||{})}});let d={};try{d=await r.json()}catch{};if(!r.ok){const e=new Error(d.error||'Something went wrong. Please try again.');e.status=r.status;throw e}return d};
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)};
+const fmt=(v,d=1)=>v===null||v===undefined?'–':Number(v).toLocaleString('en-US',{maximumFractionDigits:d});
+const money=v=>v===null||v===undefined||v===''?'–':'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const when=s=>{if(!s)return '';const d=new Date(s.length<=10?s+'T12:00':s);return d.toLocaleString('en-US',s.length<=10?{weekday:'short',month:'short',day:'numeric'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
+let S=null;
+
+// ---------- sign in ----------
+const q=new URLSearchParams(location.search);
+if(q.get('expired')){$('#expired').hidden=false;history.replaceState(null,'',location.pathname)}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginErr').textContent='';const b=e.target.querySelector('button');b.disabled=true;
+  try{await post('login',{email:$('#loginEmail').value});$('#loginOk').hidden=false}catch(x){$('#loginErr').textContent=x.message}b.disabled=false});
+$('#out').addEventListener('click',async()=>{await post('logout');location.href='/portal/'});
+
+async function load(){
+  try{S=await api('me')}catch(e){
+    if(e.status===404&&e.message.includes('Pick a client')){location.href='/portal/admin/';return}
+    $('#login').hidden=false;$('#app').hidden=true;if(e.status!==401)$('#loginErr').textContent=e.message;return}
+  $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=S.client.company||S.you;$('#adminLink').hidden=!S.admin;$('#asBar').hidden=!(S.admin&&AS);
+  render();
+}
+
+// ---------- render ----------
+function render(){
+  const c=S.client,t=S.tasks,first=(c.name||'').split(' ')[0];
+  $('#hi').textContent=first?`Welcome, ${first}`:'Welcome';
+  const done=t.onboarding.filter(x=>x.done).length;
+  if(S.programDay&&S.programDay>=1){$('#sub').textContent=S.programDay<=30?`Day ${S.programDay} of 30. Keep logging every job.`:'Your 30 days are complete. Great work.';$('#meterLabel').textContent=`Day ${Math.min(30,S.programDay)} of 30`;$('#meterBar').style.width=Math.min(100,S.programDay/30*100)+'%'}
+  else{$('#sub').textContent=t.onboardingLeft?`${t.onboardingLeft} step${t.onboardingLeft>1?'s':''} left before Day 1.`:'You\'re all set for Day 1.';$('#meterLabel').textContent=`Setup: ${done} of ${t.onboarding.length} done`;$('#meterBar').style.width=done/t.onboarding.length*100+'%'}
+  $('#taskDot').hidden=!t.onboardingLeft;$('#taskDot').textContent=t.onboardingLeft;
+  const go={jobs:['Upload jobs','#jobs'],scorecard:['Open scorecard','#scorecard'],day1:['Schedule','#day1Card']};
+  $('#onboard').innerHTML=t.onboarding.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(x.detail)}</span>${x.progress!==undefined&&!x.done?`<div class="mini"><i style="width:${x.progress*100}%"></i></div>`:''}</div><div class="act">${!x.done&&go[x.id]?`<a class="btn sm" href="${go[x.id][1]}">${go[x.id][0]}</a>`:''}</div></div>`).join('');
+  $('#program').innerHTML=t.program.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div class="act">${x.id==='log'?'<a class="btn sm ghost" href="#log">Log a job</a>':''}${/^review/.test(x.id)&&!x.done?`<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(bookUrl(S.config.reviewUrl))}">${x.scheduled?'Reschedule':'Book'}</a><button class="btn sm ghost" type="button" data-review="${x.id.slice(6)}">${x.scheduled?'Change date':'I booked it'}</button>`:''}</div></div>`).join('');
+  $$('[data-review]').forEach(b=>b.onclick=()=>reviewPrompt(+b.dataset.review));
+  // day 1
+  $('#day1Book').href=bookUrl(S.config.day1Url);
+  if(c.day1.at){$('#day1At').value=c.day1.at.slice(0,16)}
+  $('#trainDays').textContent=S.trainingDays.length?'Your training days: '+S.trainingDays.map((d,i)=>`Day ${i+1} ${when(d)}`).join(' · '):'';
+  $('#planCard').hidden=!c.plan;$('#plan').textContent=c.plan||'';
+  renderJobs();renderScore();renderLog();
+  const f=$('#acct');f.name.value=c.name||'';f.company.value=c.company||'';f.email.value=c.email;f.phone.value=c.phone||'';f.team.value=(c.team||[]).join('\n');
+}
+const bookUrl=u=>{try{const x=new URL(u);x.searchParams.set('name',S.client.name||'');x.searchParams.set('email',S.client.email);return x.toString()}catch{return u}};
+
+async function reviewPrompt(n){
+  const card=document.querySelector(`[data-review="${n}"]`).closest('.task');
+  if(card.querySelector('form'))return;
+  const f=document.createElement('form');f.className='inline';f.style.gridColumn='2/-1';
+  f.innerHTML=`<label>Week ${n} review date and time<input type="datetime-local" required></label><button class="btn sm dark">Save</button>`;
+  card.appendChild(f);f.querySelector('input').focus();
+  f.onsubmit=async e=>{e.preventDefault();try{S={...S,...await post('review',{n,at:f.querySelector('input').value})};render();toast('Review saved')}catch(x){toast(x.message)}};
+}
+$('#day1Form').addEventListener('submit',async e=>{e.preventDefault();if(!$('#day1At').value){$('#day1At').reportValidity();return}
+  try{S={...S,...await post('day1',{at:$('#day1At').value})};render();toast('Day 1 saved. See you there.')}catch(x){toast(x.message)}});
+
+// ---------- jobs upload ----------
+function fileRow(f,kind){return `<li data-id="${f.id}"><span class="nm">${esc(f.name)}</span><span><span class="muted">${kb(f.size)}</span> <button class="x" type="button" data-del="${f.id}">Remove</button></span></li>`}
+function renderJobs(){
+  const jobs=S.client.files.filter(f=>f.kind==='job');
+  $('#jobList').innerHTML=jobs.map(f=>fileRow(f)).join('');
+  $('#jobsCount').textContent=`${jobs.length} of ${S.config.jobsGoal} uploaded${S.client.jobsDone?' · marked complete':''}`;
+  $('#jobsDone').textContent=S.client.jobsDone?'I have more to add':'That\'s all my jobs';
+  $('#scoreList').innerHTML=S.client.files.filter(f=>f.kind==='scorecard').map(f=>fileRow(f)).join('');
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this file?'))return;try{S={...S,...await post('files/delete',{fileId:b.dataset.del})};render()}catch(x){toast(x.message)}});
+}
+$('#jobsDone').onclick=async()=>{try{S={...S,...await post('jobs-done',{done:!S.client.jobsDone})};render();toast('Saved')}catch(x){toast(x.message)}};
+async function uploadFiles(list,kind,ul,errEl){
+  errEl.textContent='';
+  for(const file of list){
+    const li=document.createElement('li');li.innerHTML=`<span class="nm">${esc(file.name)}</span><span class="muted">Uploading…</span><div class="pg"><i></i></div>`;ul.appendChild(li);
+    try{
+      const st=await post('upload/start',{name:file.name,size:file.size,kind});
+      const n=Math.ceil(file.size/st.chunkSize);
+      for(let i=0;i<n;i++){
+        const part=await file.slice(i*st.chunkSize,(i+1)*st.chunkSize).arrayBuffer();
+        let tries=0;for(;;){try{await api(`upload/chunk?f=${st.fileId}&i=${i}`,{method:'PUT',body:part,headers:{'content-type':'application/octet-stream'}});break}catch(e){if(++tries>3)throw e;await new Promise(r=>setTimeout(r,800*tries))}}
+        li.querySelector('.pg i').style.width=((i+1)/n*100)+'%';
+      }
+      S={...S,...await post('upload/finish',{fileId:st.fileId})};
+    }catch(x){errEl.textContent=`${file.name}: ${x.message}`;li.remove()}
+  }
+  render();toast('Upload complete');
+}
+function wireDrop(drop,input,kind,ul,err){
+  input.onchange=()=>{uploadFiles([...input.files],kind,ul,err);input.value=''};
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+  drop.addEventListener('drop',e=>uploadFiles([...e.dataTransfer.files],kind,ul,err));
+}
+wireDrop($('#drop'),$('#jobInput'),'job',$('#jobList'),$('#jobErr'));
+wireDrop($('#scoreDrop'),$('#scoreInput'),'scorecard',$('#scoreList'),$('#scoreErr'));
+
+// ---------- scorecard ----------
+const SC=[['name','text',''],['lossType','loss','s'],['rooms','number','s'],['inspected','date',''],['hours','number','s'],['days','number','s'],['supplements','number','s'],['price','number',''],['margin','number','s'],['notes','text','']];
+function renderScore(){
+  const sc=S.client.scorecard,locked=sc.status==='submitted';
+  $('#tplLink').href=S.config.scorecardTemplateUrl;
+  $('#scoreDone').hidden=!locked;
+  $('#scoreState').textContent=locked?`Submitted ${when(sc.submittedAt)}`:sc.status==='draft'?'Draft saved':'';
+  const tb=$('#scoreTable tbody');if(tb.dataset.ready&&!locked&&tb.dataset.locked!=='1')return;
+  tb.innerHTML=Array.from({length:S.config.scorecardRows},(_,i)=>{const r=sc.rows[i]||{};return `<tr><td>${i+1}</td>${SC.map(([k,ty,cl])=>ty==='loss'?`<td><select data-k="${k}" ${locked?'disabled':''} aria-label="Job ${i+1} loss type" style="min-height:36px;padding:4px 8px;font-size:14px;border-radius:8px;min-width:96px"><option value=""></option>${S.config.lossTypes.map(o=>`<option ${r[k]===o?'selected':''}>${o}</option>`).join('')}</select></td>`:`<td><input class="${cl}" data-k="${k}" type="${ty}" ${ty==='number'?'step="any" min="0" inputmode="decimal"':''} value="${esc(r[k]??'')}" ${locked?'disabled':''} aria-label="Job ${i+1} ${k}"></td>`).join('')}</tr>`}).join('');
+  tb.dataset.ready='1';tb.dataset.locked=locked?'1':'0';
+  $$('#figs input').forEach(i=>{i.value=(S.client.figures||{})[i.dataset.f]??'';i.disabled=locked});
+  $('#scoreSave').hidden=$('#scoreSubmit').hidden=locked;
+}
+const figs=()=>Object.fromEntries($$('#figs input').map(i=>[i.dataset.f,i.value]));
+const scoreRows=()=>$$('#scoreTable tbody tr').map(tr=>Object.fromEntries($$('input,select',tr).map(i=>[i.dataset.k,i.value])));
+$('#scoreSave').onclick=async()=>{try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs()})};render();toast('Draft saved')}catch(x){toast(x.message)}};
+$('#scoreSubmit').onclick=async()=>{const n=scoreRows().filter(r=>Object.values(r).some(v=>v!=='')).length;
+  if(!n&&!S.client.files.some(f=>f.kind==='scorecard')){toast('Add at least one job, or upload your scorecard file.');return}
+  if(!confirm(`Submit your scorecard with ${n} job${n===1?'':'s'}? You can't edit it after.`))return;
+  try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs(),submit:true})};$('#scoreTable tbody').dataset.ready='';render();toast('Scorecard submitted')}catch(x){toast(x.message)}};
+
+// ---------- metric log ----------
+function kpi(label,val,unit,target,lowGood){const hit=val!==null&&target!==undefined?(lowGood?val<=target:val>=target):null;
+  return `<div class="kpi ${hit===null?'':hit?'hit':'miss'}"><small>${label}</small><strong>${val===null?'–':fmt(val)+unit}</strong><em>${target!==undefined?`Target ${lowGood?'≤ ':''}${target}${unit}`:'&nbsp;'}</em></div>`}
+function renderLog(){
+  const s=S.stats,T=S.config.targets;
+  $('#kpis').innerHTML=kpi('Inspection to estimate sent',s.turnaroundHours,' hrs',T.turnaroundHours,true)+kpi('Close rate',s.closeRate,'%',T.closeRate)+kpi('Average margin (approved)',s.margin,'%',T.margin)+kpi('Sent within 2 hours',s.within2h,'%')+`<div class="kpi"><small>Jobs logged</small><strong>${s.jobs}</strong><em>${money(s.approvedValue)} approved</em></div>`;
+  $('#resultsCard').hidden=!S.baseline;
+  const P=S.payback;$('#pay').innerHTML=P?`<h3>Your 30-Day Payback Score</h3><div class="kpis"><div class="kpi"><small>Hours saved × $${P.rate}/hr</small><strong>${money(P.hoursValue)}</strong><em>${fmt(P.hoursSaved)} hours</em></div><div class="kpi"><small>Profit found</small><strong>${money(P.profitFound)}</strong><em>Verified added items × your margin</em></div><div class="kpi"><small>Added gross profit from closes</small><strong>${money(P.closeGP)}</strong><em>Above your monthly baseline</em></div><div class="kpi ${P.passes===null?'':P.passes?'hit':'miss'}"><small>Payback Score</small><strong>${money(P.score)}</strong><em>Goal $${P.target.toLocaleString()}</em></div></div>`:'';
+  if(S.baseline){const b=S.baseline,rows=[['Inspection to estimate sent','turnaroundHours',' hrs'],['Sent within 2 hours','within2h','%'],['Average margin','margin','%'],['Days from sent to approval','daysToApproval',' days'],['Supplements per job','supplements',''],['Average job price','avgPrice','$']];
+    $('#results').innerHTML='<thead><tr><th>Metric</th><th class="num">Before</th><th class="num">Now</th></tr></thead><tbody>'+rows.map(([l,k,u])=>`<tr><td>${l}</td><td class="num">${u==='$'?money(b[k]):fmt(b[k])+(b[k]===null?'':u)}</td><td class="num"><b>${u==='$'?money(s[k]):fmt(s[k])+(s[k]===null?'':u)}</b></td></tr>`).join('')+'</tbody>'}
+  const st={pending:'<span class="pill">Pending</span>',approved:'<span class="pill green">Approved</span>',lost:'<span class="pill red">Lost</span>'};
+  $('#logTable').innerHTML=S.jobs.length?'<thead><tr><th>Job</th><th>Inspected</th><th class="num">Hours to send</th><th>Status</th><th class="num">Price</th><th class="num">Margin</th><th class="num">Supps</th><th class="num">Rooms</th><th></th></tr></thead><tbody>'+S.jobs.map(j=>{const h=j.inspectedAt&&j.sentAt?(new Date(j.sentAt)-new Date(j.inspectedAt))/36e5:null;
+    return `<tr><td>${esc(j.name)}</td><td>${when(j.inspectedAt)}</td><td class="num">${h===null?'–':fmt(h)}</td><td>${st[j.status]}</td><td class="num">${money(j.price)}</td><td class="num">${j.margin===''?'–':fmt(j.margin)+'%'}</td><td class="num">${j.supplements===''?'–':j.supplements}</td><td class="num">${j.rooms===''?'–':j.rooms}</td><td><button class="x" data-edit="${j.id}">Edit</button> <button class="x" data-rm="${j.id}">Delete</button></td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="muted">No jobs logged yet. Your first one goes in the form above.</td></tr></tbody>';
+  $$('[data-edit]').forEach(b=>b.onclick=()=>editJob(S.jobs.find(j=>j.id===b.dataset.edit)));
+  $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this job from your log?'))return;try{S={...S,...await post('log/delete',{id:b.dataset.rm})};render()}catch(x){toast(x.message)}});
+}
+function editJob(j){const f=$('#logForm');for(const k of ['id','name','lossType','status','inspectedAt','sentAt','decidedAt','price','margin','supplements','rooms','notes'])f[k].value=k.endsWith('At')&&j[k]?String(j[k]).slice(0,k==='decidedAt'?10:16):(j[k]??'');
+  $('#logTitle').textContent='Edit job';$('#logCancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'})}
+function resetLog(){const f=$('#logForm');f.reset();f.id.value='';$('#logTitle').textContent='Log a job';$('#logCancel').hidden=true}
+$('#logCancel').onclick=resetLog;
+$('#logForm').addEventListener('submit',async e=>{e.preventDefault();$('#logErr').textContent='';const f=e.target;
+  if(!f.name.value.trim()){$('#logErr').textContent='Add a job name or number.';return}
+  const body=Object.fromEntries(new FormData(f));
+  try{S={...S,...await post('log',body)};resetLog();render();toast('Job saved')}catch(x){$('#logErr').textContent=x.message}});
+
+// ---------- account ----------
+$('#acct').addEventListener('submit',async e=>{e.preventDefault();$('#acctErr').textContent='';const f=e.target;
+  try{S={...S,...await post('profile',{name:f.name.value,company:f.company.value,phone:f.phone.value,team:f.team.value.split(/[\s,;]+/).filter(Boolean)})};render();toast('Account saved')}catch(x){$('#acctErr').textContent=x.message}});
+
+// ---------- tabs ----------
+function route(){let h=location.hash.slice(1)||'tasks';let anchor=null;if(!$(`[data-panel="${h}"]`)){anchor=h;h='tasks'}
+  $$('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==h);
+  $$('.tabs a').forEach(a=>{if(a.dataset.tab===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(anchor){const el=document.getElementById(anchor);if(el)el.scrollIntoView({behavior:'smooth'})}else window.scrollTo({top:0})}
+addEventListener('hashchange',route);route();
+load();
+}
+</script>
+</body></html>
