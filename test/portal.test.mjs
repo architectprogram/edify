@@ -31,8 +31,8 @@ test("log stats and grades", () => {
   assert.equal(s.jobs, 3); assert.equal(s.turnaroundHours, 2.75); assert.equal(s.within2h, 50);
   assert.equal(s.closeRate, 50); assert.equal(s.margin, 45); assert.equal(s.approvedValue, 20000);
   assert.equal(L.grade("margin", 45), "A"); assert.equal(L.grade("turnaroundHours", 30), "C"); assert.equal(L.grade("closeRate", 10), "F");
-  const b = L.scorecardStats([{ name: "x", inspected: "2026-11-01", sent: "2026-11-03", approved: "2026-11-10", margin: 30 }, {}]);
-  assert.equal(b.jobs, 1); assert.equal(b.turnaroundHours, 48); assert.equal(b.daysToApproval, 7);
+  const b = L.scorecardStats([{ name: "x", hours: 48, days: 7, margin: 30 }, { name: "y", hours: 20 }, { name: "z", hours: 72 }, { name: "only a name" }]);
+  assert.equal(b.jobs, 3); assert.equal(b.turnaroundHours, 48); assert.equal(b.daysToApproval, 7);
 });
 
 const call = async (path, { method = "GET", body, cookie } = {}) => {
@@ -60,8 +60,8 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   const back = new Uint8Array(await (await call(`files/${f.id}/1`, { cookie: ck })).arrayBuffer());
   assert.deepEqual(back, big.slice(st.chunkSize));
 
-  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", inspected: "2026-11-01", sent: "2026-11-02", margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x", grossMargin: "41" }, submit: true } })).json();
-  assert.deepEqual(me.client.figures, { monthlyGrossProfit: "", estimatesPerMonth: "", grossMargin: 41, hoursToSubmit: "" });
+  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", lossType: "Water", hours: 30, days: 5, margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x", grossMargin: "41" }, submit: true } })).json();
+  assert.deepEqual(me.client.figures, { grossMargin: 41, monthlyGrossProfit: "" }); // never stores payroll
   assert.equal(me.client.scorecard.status, "submitted"); assert.equal(me.baseline, null);
   me = await (await call("day1", { method: "POST", cookie: ck, body: { at: "2026-12-18T08:00" } })).json();
   assert.deepEqual(me.trainingDays, ["2026-12-18", "2026-12-21", "2026-12-22"]);
@@ -85,4 +85,31 @@ test("mutations need the x-edify header; login never reveals accounts", async ()
   assert.equal(r.status, 400);
   const a = await (await call("login", { method: "POST", body: { email: "nobody@x.test" } })).json();
   assert.deepEqual(a, { ok: true });
+});
+
+test("Payback Score follows agreement v1.2 section 6", () => {
+  // Baseline: median 24 h from the 20 jobs, 40% margin, $20,000 monthly gross profit.
+  const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { grossMargin: 40, monthlyGrossProfit: 20000 },
+    scorecard: { rows: [{ hours: 20 }, { hours: 24 }, { hours: 30 }] }, baseline: { sentAt: "2026-12-18T10:00:00Z" } };
+  const job = (d, h, extra = {}) => ({ inspectedAt: `${d}T08:00`, sentAt: `${d}T${String(8 + h).padStart(2, "0")}:00`, createdAt: `${d}T${String(8 + h).padStart(2, "0")}:30`, price: 20000, lossType: "Water", status: "pending", ...extra });
+  const jobs = [
+    job("2026-12-22", 2), job("2026-12-23", 2), job("2026-12-28", 4, { status: "approved", signedOnFile: true, price: 60000, verifiedAdded: 1500 }),
+    job("2026-12-29", 2, { status: "approved", signedOnFile: false }),           // approved but no contract on file: not counted as signed
+    job("2026-12-30", 2, { price: 150000 }),                                      // over $100K: not qualifying
+    job("2026-12-30", 2, { lossType: "Storm" }),                                  // not water/fire/mold
+    job("2026-12-31", 2, { excluded: true }),                                     // excluded by EDIFY
+    job("2027-02-01", 2),                                                         // after Day 30
+  ];
+  const p = L.payback(c, jobs);
+  assert.equal(p.window.start, "2026-12-21"); assert.equal(p.window.end, "2027-01-19");
+  assert.equal(p.counts.qualifying, 4); assert.equal(p.counts.sent, 4); assert.equal(p.counts.signed, 1);
+  assert.equal(p.baseline.hours, 24); assert.equal(p.day30Hours, 2);
+  assert.equal(p.hoursSaved, 88); assert.equal(p.hoursValue, 4400);          // (24 - 2) x 4 x $50
+  assert.equal(p.profitFound, 600);                                            // $1,500 x 40%
+  assert.equal(p.closeGP, 4000);                                               // $60,000 x 40% - $20,000
+  assert.equal(p.score, 9000); assert.equal(p.passes, true);
+  assert.equal(p.conditions.find((x) => x.id === "jobs").ok, false);           // only 4 of 8 qualifying jobs
+  assert.equal(p.deadlines.refundBy, "2027-02-02");                            // Day 44
+  // close GP never goes below zero
+  assert.equal(L.payback({ ...c, figures: { grossMargin: 40, monthlyGrossProfit: 999999 } }, jobs).closeGP, 0);
 });

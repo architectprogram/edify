@@ -86,7 +86,7 @@ table.grid td{padding:4px 6px}
 .toast.on{transform:translate(-50%,0);opacity:1}
 .login{max-width:440px;margin:8vh auto;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:30px}
 .login h1{font-size:30px}
-.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--pan);color:var(--mute)}
+.pill{display:inline-block;white-space:nowrap;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--pan);color:var(--mute)}
 .pill.red{background:#fde8e9;color:var(--r)}
 .pill.green{background:#e6f4ea;color:#1f7a3a}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}

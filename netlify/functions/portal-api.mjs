@@ -7,6 +7,7 @@ import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdmin
 import {
   getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, indexEmail, unindexEmail, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
+  payback, proposedBaseline, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
 import { brevo, sender } from "./lib/brevo.mjs";
 import { loginEmail, inviteEmail, SITE } from "./lib/onboarding.mjs";
@@ -27,7 +28,7 @@ const config_ = () => ({
   day1Url: process.env.DAY1_BOOK_URL || process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min",
   reviewUrl: process.env.REVIEW_BOOK_URL || process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min",
   scorecardTemplateUrl: process.env.SCORECARD_TEMPLATE_URL || "/portal/docs/EDIFY_Scorecard_Submittal.pdf",
-  targets: TARGETS, jobsGoal: JOBS_GOAL, scorecardRows: SCORECARD_ROWS, chunkSize: CHUNK, maxFile: MAX_FILE,
+  targets: TARGETS, jobsGoal: JOBS_GOAL, scorecardRows: SCORECARD_ROWS, chunkSize: CHUNK, maxFile: MAX_FILE, lossTypes: LOSS_TYPES, payback: PAYBACK,
 });
 
 export function loginLink(email, role, base = siteUrl()) {
@@ -62,6 +63,7 @@ async function clientView(c) {
     client: out, jobs, stats: logStats(jobs), tasks: tasksFor(c, jobs.length),
     trainingDays: trainingDays(c), programDay: programDay(c),
     baseline: c.revealed ? scorecardStats(c.scorecard.rows) : null,
+    payback: c.revealed ? payback(c, jobs) : null,
     config: config_(),
   };
 }
@@ -72,20 +74,22 @@ async function adminView(c) {
   return {
     client: c, jobs, tasks: tasksFor(c, jobs.length), trainingDays: trainingDays(c), programDay: programDay(c),
     current, currentGrades: gradeAll(current), baseline, baselineGrades: gradeAll(baseline), config: config_(),
+    payback: payback(c, jobs), proposedBaseline: proposedBaseline(c),
   };
 }
 
-const FIGURES = ["monthlyGrossProfit", "estimatesPerMonth", "grossMargin", "hoursToSubmit"];
+const FIGURES = ["grossMargin", "monthlyGrossProfit"]; // agreement 6(b) items the client enters; never payroll
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
 const numOrBlank = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
 const isoOrBlank = (v) => { const s = str(v, 30); return !s || Number.isNaN(Date.parse(s)) ? "" : s; };
 
+const loss = (v) => (LOSS_TYPES.includes(v) ? v : "");
 function cleanScoreRow(r = {}) {
-  return { name: str(r.name, 120), inspected: isoOrBlank(r.inspected), sent: isoOrBlank(r.sent), hours: numOrBlank(r.hours), approved: isoOrBlank(r.approved),
-    supplements: numOrBlank(r.supplements), price: numOrBlank(r.price), margin: numOrBlank(r.margin), rooms: numOrBlank(r.rooms) };
+  return { name: str(r.name, 120), lossType: loss(r.lossType), rooms: numOrBlank(r.rooms), inspected: isoOrBlank(r.inspected), hours: numOrBlank(r.hours),
+    days: numOrBlank(r.days), supplements: numOrBlank(r.supplements), price: numOrBlank(r.price), margin: numOrBlank(r.margin), notes: str(r.notes, 200) };
 }
 function cleanJob(j = {}) {
-  return { name: str(j.name, 120), inspectedAt: isoOrBlank(j.inspectedAt), sentAt: isoOrBlank(j.sentAt),
+  return { name: str(j.name, 120), lossType: loss(j.lossType), inspectedAt: isoOrBlank(j.inspectedAt), sentAt: isoOrBlank(j.sentAt),
     status: ["pending", "approved", "lost"].includes(j.status) ? j.status : "pending", decidedAt: isoOrBlank(j.decidedAt),
     price: numOrBlank(j.price), margin: numOrBlank(j.margin), supplements: numOrBlank(j.supplements), rooms: numOrBlank(j.rooms), notes: str(j.notes, 1000) };
 }
@@ -145,7 +149,7 @@ export default async (req) => {
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
           onboardingLeft: t.onboardingLeft, nextTask: t.onboarding.find((x) => !x.done)?.title || null,
           jobFiles: c.files.filter((f) => f.kind === "job").length, scorecard: c.scorecard.status, day1: c.day1.at, programDay: programDay(c),
-          logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid };
+          logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, payback: payback(c, jobs).score };
       }));
       return json({ clients: rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))), admin: who.email });
     }
@@ -182,7 +186,29 @@ export default async (req) => {
       if ("archived" in p) c.archived = !!p.archived;
       if ("scorecardStatus" in p) c.scorecard.status = ["not started", "draft", "submitted"].includes(p.scorecardStatus) ? p.scorecardStatus : c.scorecard.status;
       if ("jobsDone" in p) c.jobsDone = !!p.jobsDone;
+      if ("balancePaid" in p) c.balancePaid = !!p.balancePaid;
+      if ("trainingAttended" in p) c.trainingAttended = p.trainingAttended === null ? null : !!p.trainingAttended;
+      if (p.baseline && typeof p.baseline === "object") {
+        const nb = c.baseline || {};
+        for (const k of ["hours", "margin", "monthlyGP", "qc"]) if (k in p.baseline) nb[k] = numOrBlank(p.baseline[k]);
+        if ("sent" in p.baseline) nb.sentAt = p.baseline.sent ? nb.sentAt || new Date().toISOString() : null;
+        if ("confirmed" in p.baseline) nb.confirmedAt = p.baseline.confirmed ? nb.confirmedAt || new Date().toISOString() : null;
+        c.baseline = nb;
+      }
       await saveClient(c);
+      return json(await adminView(c));
+    }
+    if (r === "job" && method === "POST") {
+      // EDIFY-only fields used by the Payback Score (agreement 6(c)-(d)): verified added line items, signed contract on file, excluded
+      const b = await readJson(req);
+      const c = await getClient(b.clientId); if (!c) return err("Not found", 404);
+      const key = `jobs/${c.id}/${b.id}`;
+      const j = await store().get(key, { type: "json" }); if (!j) return err("Job not found", 404);
+      if ("verifiedAdded" in b) j.verifiedAdded = numOrBlank(b.verifiedAdded);
+      if ("signedOnFile" in b) j.signedOnFile = !!b.signedOnFile;
+      if ("excluded" in b) j.excluded = !!b.excluded;
+      if ("lossType" in b) j.lossType = loss(b.lossType);
+      await store().setJSON(key, j);
       return json(await adminView(c));
     }
     if (r === "export" && method === "GET") {

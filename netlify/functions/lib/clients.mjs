@@ -20,7 +20,9 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
     files: [],                                  // { id, name, size, kind: "job"|"scorecard", chunks, uploadedAt }
     jobsDone: false,                            // client says "that's all my jobs"
     scorecard: { status: "not started", rows: [], fileIds: [], submittedAt: null },
-    figures: {},  // guarantee baseline inputs (estimator time valued at a fixed $50/hr, never asked): monthlyGrossProfit, estimatesPerMonth, grossMargin, hoursToSubmit
+    figures: {},  // client-entered baseline figures (agreement 6(b)): grossMargin, monthlyGrossProfit. Estimator time is a fixed $50/hr; never ask payroll.
+    baseline: {}, // EDIFY overrides + lock: { hours, margin, monthlyGP, qc, sentAt, confirmedAt }
+    balancePaid: false, trainingAttended: null,
     day1: { at: null, setBy: null },
     reviews: Array.from({ length: REVIEWS }, (_, i) => ({ n: i + 1, at: null, done: false })),
     plan: "",       // personal plan shown to the client
@@ -100,20 +102,36 @@ export function tasksFor(c, jobCount = 0) {
 }
 
 // ---------- metrics ----------
+// Terms below follow Client Services Agreement v1.2, Section 6 (see /legal/agreement/#s6).
+export const PAYBACK = {
+  target: 3000,            // "Make your $3,000 back in 30 days, or you don't pay."
+  hourRate: 50,            // 6(c): fixed $50 per estimator hour, never the client's payroll
+  minJobs: 8,              // 6(e)(3): at least 8 qualifying jobs logged Day 1 to Day 30
+  logWithinHours: 24,      // 6(e)(3): every qualifying job logged within 24 h of sending
+  qualifyingMin: 5000, qualifyingMax: 100000,   // 6(h): $5K to $100K
+  qualifyingLoss: ["Water", "Fire", "Mold"],     // 6(h): residential water, fire or mold
+  refundRequestDay: 44, extensionRequestDay: 65, // 6(g)
+};
+export const LOSS_TYPES = ["Water", "Fire", "Mold", "Storm", "Other"];
+
 const num = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
-const avg = (xs) => { const v = xs.filter((x) => x !== null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const clean = (xs) => xs.filter((x) => x !== null && Number.isFinite(x));
+const avg = (xs) => { const v = clean(xs); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+export const median = (xs) => { const v = clean(xs).sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 const hoursBetween = (a, b) => (a && b ? (new Date(b) - new Date(a)) / 3600000 : null);
 const daysBetween = (a, b) => (a && b ? (new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 86400000 : null);
+export const jobHours = (j) => { const h = hoursBetween(j.inspectedAt, j.sentAt); return h !== null && h >= 0 ? h : null; };
 
-// Metric-log entries: { inspectedAt, sentAt (datetime), status pending|approved|lost, decidedAt (date), price, margin, supplements, rooms }
+// Metric-log entries: { name, lossType, inspectedAt, sentAt (datetime), status pending|approved|lost, decidedAt (date),
+//   price, margin, supplements, rooms, notes } plus EDIFY-only { verifiedAdded, signedOnFile, excluded }.
 export function logStats(jobs) {
-  const t = jobs.map((j) => { const h = hoursBetween(j.inspectedAt, j.sentAt); return h !== null && h >= 0 ? h : null; });
+  const t = jobs.map(jobHours);
   const approved = jobs.filter((j) => j.status === "approved");
   const decided = jobs.filter((j) => j.status === "approved" || j.status === "lost");
-  const within = t.filter((h) => h !== null);
+  const within = clean(t);
   return {
     jobs: jobs.length,
-    turnaroundHours: avg(t),
+    turnaroundHours: median(t),
     within2h: within.length ? (100 * within.filter((h) => h <= TARGETS.turnaroundHours).length) / within.length : null,
     closeRate: decided.length ? (100 * approved.length) / decided.length : null,
     margin: avg(approved.map((j) => num(j.margin))),
@@ -125,29 +143,93 @@ export function logStats(jobs) {
   };
 }
 
-// Scorecard rows: { name, inspected (date), sent (date), hours (optional), approved (date), supplements, price, margin, rooms }
+// Scorecard Submittal rows (same columns as EDIFY_Scorecard_Submittal.pdf), one per uploaded .esx job:
+// { name, lossType, rooms, inspected (date), hours (inspection to estimate sent), days (estimate sent to approval),
+//   supplements, price, margin, notes }
+export const SCORE_FIELDS = ["lossType", "rooms", "inspected", "hours", "days", "supplements", "price", "margin"];
 export function scorecardStats(rows) {
-  const filled = rows.filter((r) => r && Object.entries(r).some(([k, v]) => k !== "name" && v !== "" && v !== null && v !== undefined));
-  const turn = filled.map((r) => {
-    const h = num(r.hours); if (h !== null) return h;
-    const d = daysBetween(r.inspected, r.sent); if (d === null || d < 0) return null;
-    return d === 0 ? 8 : d * 24; // same day without hours counts as a full workday
-  });
-  const within = turn.filter((h) => h !== null);
+  const filled = rows.filter((r) => r && SCORE_FIELDS.some((k) => r[k] !== "" && r[k] !== null && r[k] !== undefined));
+  const turn = filled.map((r) => num(r.hours));
+  const within = clean(turn);
   return {
     jobs: filled.length,
-    turnaroundHours: avg(turn),
+    turnaroundHours: median(turn),
     within2h: within.length ? (100 * within.filter((h) => h <= TARGETS.turnaroundHours).length) / within.length : null,
     closeRate: null,
     margin: avg(filled.map((r) => num(r.margin))),
-    daysToApproval: avg(filled.map((r) => { const d = daysBetween(r.sent, r.approved); return d !== null && d >= 0 ? d : null; })),
+    daysToApproval: avg(filled.map((r) => num(r.days))),
     supplements: avg(filled.map((r) => num(r.supplements))),
     avgPrice: avg(filled.map((r) => num(r.price))),
     approvedValue: filled.reduce((s, r) => s + (num(r.price) || 0), 0),
     rooms: avg(filled.map((r) => num(r.rooms))),
-    completeness: filled.length ? (100 * filled.reduce((s, r) => s + ["inspected", "sent", "approved", "supplements", "price", "margin", "rooms"].filter((k) => r[k] !== "" && r[k] != null).length, 0)) / (filled.length * 7) : 0,
+    completeness: filled.length ? (100 * filled.reduce((s, r) => s + SCORE_FIELDS.filter((k) => r[k] !== "" && r[k] != null).length, 0)) / (filled.length * SCORE_FIELDS.length) : 0,
   };
 }
+
+// 6(b): the four baseline items. Hours come from the 20 scorecard jobs; margin and monthly gross profit from the
+// figures the client enters; the QC Checklist score is set by EDIFY. EDIFY can override any value before locking.
+export function proposedBaseline(c) {
+  const s = scorecardStats(c.scorecard?.rows || []);
+  const f = c.figures || {};
+  return { hours: s.turnaroundHours, margin: num(f.grossMargin) ?? s.margin, monthlyGP: num(f.monthlyGrossProfit), qc: null };
+}
+export function baselineFor(c) {
+  const p = proposedBaseline(c), b = c.baseline || {};
+  const pick = (k) => (num(b[k]) !== null ? num(b[k]) : p[k]);
+  return { hours: pick("hours"), margin: pick("margin"), monthlyGP: pick("monthlyGP"), qc: pick("qc"), sentAt: b.sentAt || null, confirmedAt: b.confirmedAt || null, locked: !!(b.sentAt) };
+}
+
+export const isQualifying = (j) => {
+  if (j.excluded) return false;
+  const p = num(j.price);
+  if (p !== null && (p < PAYBACK.qualifyingMin || p > PAYBACK.qualifyingMax)) return false;
+  if (j.lossType && !PAYBACK.qualifyingLoss.includes(j.lossType)) return false;
+  return true;
+};
+
+// 6(c)-(e): the Payback Score for the window bootcamp Day 1 through Day 30.
+export function payback(c, jobs, today = new Date()) {
+  const B = baselineFor(c);
+  const days = c.day1?.at ? businessDaysFrom(c.day1.at, 1) : [];
+  const start = days[0] || null;
+  const end = start ? new Date(new Date(start + "T12:00:00Z").getTime() + 29 * 86400000).toISOString().slice(0, 10) : null;
+  const inWindow = (j) => { const d = String(j.sentAt || "").slice(0, 10); return start && d && d >= start && d <= end; };
+  const q = jobs.filter((j) => inWindow(j) && isQualifying(j));
+  const sent = q.filter((j) => j.sentAt);
+  const day30Hours = median(sent.map(jobHours));
+  const hoursPerEstimate = B.hours !== null && day30Hours !== null ? B.hours - day30Hours : null;
+  const hoursSaved = hoursPerEstimate !== null ? hoursPerEstimate * sent.length : null;
+  const hoursValue = hoursSaved !== null ? hoursSaved * PAYBACK.hourRate : null;
+  const marginPct = B.margin !== null ? B.margin / 100 : null;
+  const added = q.reduce((s, j) => s + (num(j.verifiedAdded) || 0), 0);
+  const profitFound = marginPct !== null ? added * marginPct : null;
+  const signed = q.filter((j) => j.status === "approved" && j.signedOnFile);
+  const signedValue = signed.reduce((s, j) => s + (num(j.price) || 0), 0);
+  const closeGP = marginPct !== null && B.monthlyGP !== null ? Math.max(0, signedValue * marginPct - B.monthlyGP) : null;
+  const parts = [hoursValue, profitFound, closeGP];
+  const score = parts.every((x) => x !== null) ? parts.reduce((a, b) => a + b, 0) : null;
+  const late = q.filter((j) => j.sentAt && j.createdAt && hoursBetween(j.sentAt, j.createdAt) > PAYBACK.logWithinHours);
+  const reviewsDone = (c.reviews || []).filter((r) => r.done).length;
+  const dayN = start ? Math.floor((new Date(today.toISOString().slice(0, 10)) - new Date(start)) / 86400000) + 1 : null;
+  const conditions = [
+    { id: "paid", label: "Fee paid in full", ok: c.balancePaid === true ? true : null, note: "Mark when the $1,500 balance is paid" },
+    { id: "training", label: "Estimators attended all three bootcamp hours", ok: c.trainingAttended === true ? true : c.trainingAttended === false ? false : null },
+    { id: "jobs", label: `At least ${PAYBACK.minJobs} qualifying jobs logged, Day 1 to Day 30`, ok: q.length >= PAYBACK.minJobs, note: `${q.length} logged` },
+    { id: "late", label: `Every qualifying job logged within ${PAYBACK.logWithinHours} hours of sending`, ok: late.length === 0, note: late.length ? `${late.length} late` : "none late" },
+    { id: "reviews", label: "Every weekly review attended (or rescheduled 24 h ahead)", ok: reviewsDone >= (c.reviews || []).length ? true : null, note: `${reviewsDone} of ${(c.reviews || []).length} marked done` },
+    { id: "baseline", label: "Baseline sent in writing before Day 1", ok: B.locked && (!start || String(B.sentAt).slice(0, 10) <= start) ? true : B.locked ? false : null },
+  ];
+  return {
+    baseline: B, window: { start, end, day: dayN },
+    counts: { qualifying: q.length, sent: sent.length, signed: signed.length, late: late.length },
+    day30Hours, hoursPerEstimate, hoursSaved, hoursValue, verifiedAdded: added, profitFound, signedValue, closeGP,
+    score, target: PAYBACK.target, passes: score !== null ? score >= PAYBACK.target : null,
+    capacityHours: hoursSaved, conditions,
+    deadlines: start ? { refundBy: addDays(start, PAYBACK.refundRequestDay - 1), extensionRefundBy: addDays(start, PAYBACK.extensionRequestDay - 1) } : null,
+    rate: PAYBACK.hourRate,
+  };
+}
+const addDays = (iso, n) => new Date(new Date(iso + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 
 // Internal grades (A best). Lower-is-better metrics use ascending cut-offs.
 const CUTS = {

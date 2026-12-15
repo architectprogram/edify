@@ -81,19 +81,17 @@
   <section data-panel="scorecard" hidden>
     <div class="card">
       <h2>Key Metric Scorecard</h2>
-      <div class="note"><b>How to fill this in.</b> List the <b>20 best written jobs you upload as .esx files</b>, one row per job. These 20 jobs set your baseline and build your macros. For each job, give us what you can: the inspection date, the date you sent the estimate, the date it was approved, the number of supplements, the final price, your margin and the number of rooms. Some of this may be hard to find. Do your best: the more you give us, the sharper your personal plan will be. Blank cells are fine.</div>
+      <div class="note"><b>How to fill this in.</b> List the <b>20 best written jobs you upload as .esx files</b>, one row per job. These 20 jobs set your baseline and build your macros. For each job, give us what you can: loss type, rooms, inspection date, hours from arriving on site to sending the estimate, days from sending to approval, supplements, final price and margin. Some of this may be hard to find. Do your best: the more you give us, the sharper your personal plan will be. Blank cells are fine.</div>
       <p class="muted">Prefer a file? <a id="tplLink" href="/portal/docs/EDIFY_Scorecard_Submittal.pdf" download>Download the fillable PDF</a> (or the <a href="/portal/EDIFY_Key_Metric_Scorecard.csv" download>spreadsheet version</a>), fill it in, and upload it below. Otherwise fill in the table here. Your scorecard results stay with us until your final review, where we put them side by side with your new numbers.</p>
       <div id="scoreDone" class="okmsg" hidden>Scorecard received. Thank you. We'll walk through it with you at your final review.</div>
       <h3>Your baseline figures</h3>
-      <p class="muted" style="margin-top:0">These lock in your 30-Day Payback Guarantee baseline. Best figures you have.</p>
-      <div class="row3" id="figs">
-        <label>Monthly gross profit, $5K to $100K jobs ($) <small>Average of the last 3 months</small><input data-f="monthlyGrossProfit" type="number" min="0" inputmode="numeric"></label>
-        <label>Estimates written per month<input data-f="estimatesPerMonth" type="number" min="0" inputmode="numeric"></label>
-        <label>Gross margin on $5K to $100K jobs (%)<input data-f="grossMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
-        <label>Hours from arriving on site to sending the estimate<input data-f="hoursToSubmit" type="number" min="0" step="0.5" inputmode="decimal"></label>
+      <p class="muted" style="margin-top:0">Two numbers for your 30-Day Payback Guarantee baseline. Your hours per estimate come from the 20 jobs below. We never ask for wages or payroll.</p>
+      <div class="row" id="figs">
+        <label>Gross margin on $5K to $100K water, fire and mold jobs (%)<input data-f="grossMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
+        <label>Average monthly gross profit on those jobs ($) <small>Jobs signed over the last 3 months</small><input data-f="monthlyGrossProfit" type="number" min="0" inputmode="numeric"></label>
       </div>
       <h3>Your 20 uploaded jobs</h3>
-      <div class="tw"><table class="t grid" id="scoreTable"><thead><tr><th>#</th><th>Job name or number</th><th>Inspection date</th><th>Estimate sent</th><th>Hours inspection to sent (if known)</th><th>Approved date</th><th>Supplements</th><th>Final price ($)</th><th>Margin (%)</th><th>Rooms</th></tr></thead><tbody></tbody></table></div>
+      <div class="tw"><table class="t grid" id="scoreTable"><thead><tr><th>#</th><th>Job ref (your job # only)</th><th>Loss type</th><th>Rooms</th><th>Inspection date</th><th>Inspection to estimate sent (hrs)</th><th>Estimate sent to approval (days)</th><th>Supplements (#)</th><th>Final job price ($)</th><th>Job margin (%)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
       <div class="inline"><button class="btn sm ghost" type="button" id="scoreSave">Save draft</button><button class="btn sm" type="button" id="scoreSubmit">Submit scorecard</button><span class="muted" id="scoreState"></span></div>
       <h3>Or upload a completed scorecard file</h3>
       <label class="drop" for="scoreInput" id="scoreDrop"><b>Drop your scorecard file</b><span class="muted">PDF, Excel, CSV or a photo</span><input id="scoreInput" type="file" accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.png,.jpg,.jpeg" hidden></label>
@@ -113,6 +111,7 @@
       <h2>Before and after</h2>
       <p class="muted">Your scorecard (before) next to the jobs you've logged since Day 1 (now).</p>
       <div class="tw"><table class="t" id="results"></table></div>
+      <div id="pay"></div>
     </div>
     <div class="card">
       <h2 id="logTitle">Log a job</h2>
@@ -120,7 +119,7 @@
       <form id="logForm" novalidate>
         <input type="hidden" name="id">
         <div class="row"><label>Job name or number<input name="name" required placeholder="e.g. Smith water loss"></label><label>Status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="lost">Lost</option></select></label></div>
-        <div class="row3"><label>Inspection (date and time)<input name="inspectedAt" type="datetime-local"></label><label>Estimate sent (date and time)<input name="sentAt" type="datetime-local"></label><label>Approved or lost on<input name="decidedAt" type="date"></label></div>
+        <div class="row3"><label>Loss type<select name="lossType"><option value="">Pick one</option><option>Water</option><option>Fire</option><option>Mold</option><option>Storm</option><option>Other</option></select></label><label>Inspection (date and time)<input name="inspectedAt" type="datetime-local"></label><label>Estimate sent (date and time)<input name="sentAt" type="datetime-local"></label><label>Approved or lost on<input name="decidedAt" type="date"></label></div>
         <div class="row"><label>Job price ($)<input name="price" type="number" min="0" step="1" inputmode="decimal"></label><label>Margin (%)<input name="margin" type="number" min="-100" max="100" step="0.1" inputmode="decimal"></label></div>
         <div class="row"><label>Supplements<input name="supplements" type="number" min="0" step="1" inputmode="numeric"></label><label>Rooms<input name="rooms" type="number" min="0" step="1" inputmode="numeric"></label></div>
         <label>Notes<textarea name="notes" style="min-height:60px"></textarea></label>
@@ -248,20 +247,20 @@ wireDrop($('#drop'),$('#jobInput'),'job',$('#jobList'),$('#jobErr'));
 wireDrop($('#scoreDrop'),$('#scoreInput'),'scorecard',$('#scoreList'),$('#scoreErr'));
 
 // ---------- scorecard ----------
-const SC=[['name','text',''],['inspected','date',''],['sent','date',''],['hours','number','s'],['approved','date',''],['supplements','number','s'],['price','number',''],['margin','number','s'],['rooms','number','s']];
+const SC=[['name','text',''],['lossType','loss','s'],['rooms','number','s'],['inspected','date',''],['hours','number','s'],['days','number','s'],['supplements','number','s'],['price','number',''],['margin','number','s'],['notes','text','']];
 function renderScore(){
   const sc=S.client.scorecard,locked=sc.status==='submitted';
   $('#tplLink').href=S.config.scorecardTemplateUrl;
   $('#scoreDone').hidden=!locked;
   $('#scoreState').textContent=locked?`Submitted ${when(sc.submittedAt)}`:sc.status==='draft'?'Draft saved':'';
   const tb=$('#scoreTable tbody');if(tb.dataset.ready&&!locked&&tb.dataset.locked!=='1')return;
-  tb.innerHTML=Array.from({length:S.config.scorecardRows},(_,i)=>{const r=sc.rows[i]||{};return `<tr><td>${i+1}</td>${SC.map(([k,ty,cl])=>`<td><input class="${cl}" data-k="${k}" type="${ty}" ${ty==='number'?'step="any" min="0" inputmode="decimal"':''} value="${esc(r[k]??'')}" ${locked?'disabled':''} aria-label="Job ${i+1} ${k}"></td>`).join('')}</tr>`}).join('');
+  tb.innerHTML=Array.from({length:S.config.scorecardRows},(_,i)=>{const r=sc.rows[i]||{};return `<tr><td>${i+1}</td>${SC.map(([k,ty,cl])=>ty==='loss'?`<td><select data-k="${k}" ${locked?'disabled':''} aria-label="Job ${i+1} loss type" style="min-height:36px;padding:4px 8px;font-size:14px;border-radius:8px;min-width:96px"><option value=""></option>${S.config.lossTypes.map(o=>`<option ${r[k]===o?'selected':''}>${o}</option>`).join('')}</select></td>`:`<td><input class="${cl}" data-k="${k}" type="${ty}" ${ty==='number'?'step="any" min="0" inputmode="decimal"':''} value="${esc(r[k]??'')}" ${locked?'disabled':''} aria-label="Job ${i+1} ${k}"></td>`).join('')}</tr>`}).join('');
   tb.dataset.ready='1';tb.dataset.locked=locked?'1':'0';
   $$('#figs input').forEach(i=>{i.value=(S.client.figures||{})[i.dataset.f]??'';i.disabled=locked});
   $('#scoreSave').hidden=$('#scoreSubmit').hidden=locked;
 }
 const figs=()=>Object.fromEntries($$('#figs input').map(i=>[i.dataset.f,i.value]));
-const scoreRows=()=>$$('#scoreTable tbody tr').map(tr=>Object.fromEntries($$('input',tr).map(i=>[i.dataset.k,i.value])));
+const scoreRows=()=>$$('#scoreTable tbody tr').map(tr=>Object.fromEntries($$('input,select',tr).map(i=>[i.dataset.k,i.value])));
 $('#scoreSave').onclick=async()=>{try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs()})};render();toast('Draft saved')}catch(x){toast(x.message)}};
 $('#scoreSubmit').onclick=async()=>{const n=scoreRows().filter(r=>Object.values(r).some(v=>v!=='')).length;
   if(!n&&!S.client.files.some(f=>f.kind==='scorecard')){toast('Add at least one job, or upload your scorecard file.');return}
@@ -275,6 +274,7 @@ function renderLog(){
   const s=S.stats,T=S.config.targets;
   $('#kpis').innerHTML=kpi('Inspection to estimate sent',s.turnaroundHours,' hrs',T.turnaroundHours,true)+kpi('Close rate',s.closeRate,'%',T.closeRate)+kpi('Average margin (approved)',s.margin,'%',T.margin)+kpi('Sent within 2 hours',s.within2h,'%')+`<div class="kpi"><small>Jobs logged</small><strong>${s.jobs}</strong><em>${money(s.approvedValue)} approved</em></div>`;
   $('#resultsCard').hidden=!S.baseline;
+  const P=S.payback;$('#pay').innerHTML=P?`<h3>Your 30-Day Payback Score</h3><div class="kpis"><div class="kpi"><small>Hours saved × $${P.rate}/hr</small><strong>${money(P.hoursValue)}</strong><em>${fmt(P.hoursSaved)} hours</em></div><div class="kpi"><small>Profit found</small><strong>${money(P.profitFound)}</strong><em>Verified added items × your margin</em></div><div class="kpi"><small>Added gross profit from closes</small><strong>${money(P.closeGP)}</strong><em>Above your monthly baseline</em></div><div class="kpi ${P.passes===null?'':P.passes?'hit':'miss'}"><small>Payback Score</small><strong>${money(P.score)}</strong><em>Goal $${P.target.toLocaleString()}</em></div></div>`:'';
   if(S.baseline){const b=S.baseline,rows=[['Inspection to estimate sent','turnaroundHours',' hrs'],['Sent within 2 hours','within2h','%'],['Average margin','margin','%'],['Days from sent to approval','daysToApproval',' days'],['Supplements per job','supplements',''],['Average job price','avgPrice','$']];
     $('#results').innerHTML='<thead><tr><th>Metric</th><th class="num">Before</th><th class="num">Now</th></tr></thead><tbody>'+rows.map(([l,k,u])=>`<tr><td>${l}</td><td class="num">${u==='$'?money(b[k]):fmt(b[k])+(b[k]===null?'':u)}</td><td class="num"><b>${u==='$'?money(s[k]):fmt(s[k])+(s[k]===null?'':u)}</b></td></tr>`).join('')+'</tbody>'}
   const st={pending:'<span class="pill">Pending</span>',approved:'<span class="pill green">Approved</span>',lost:'<span class="pill red">Lost</span>'};
@@ -283,7 +283,7 @@ function renderLog(){
   $$('[data-edit]').forEach(b=>b.onclick=()=>editJob(S.jobs.find(j=>j.id===b.dataset.edit)));
   $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this job from your log?'))return;try{S={...S,...await post('log/delete',{id:b.dataset.rm})};render()}catch(x){toast(x.message)}});
 }
-function editJob(j){const f=$('#logForm');for(const k of ['id','name','status','inspectedAt','sentAt','decidedAt','price','margin','supplements','rooms','notes'])f[k].value=k.endsWith('At')&&j[k]?String(j[k]).slice(0,k==='decidedAt'?10:16):(j[k]??'');
+function editJob(j){const f=$('#logForm');for(const k of ['id','name','lossType','status','inspectedAt','sentAt','decidedAt','price','margin','supplements','rooms','notes'])f[k].value=k.endsWith('At')&&j[k]?String(j[k]).slice(0,k==='decidedAt'?10:16):(j[k]??'');
   $('#logTitle').textContent='Edit job';$('#logCancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'})}
 function resetLog(){const f=$('#logForm');f.reset();f.id.value='';$('#logTitle').textContent='Log a job';$('#logCancel').hidden=true}
 $('#logCancel').onclick=resetLog;

@@ -48,3 +48,7 @@ Clients sign in with an emailed link (no passwords). Inside: onboarding tasks (a
 | `DAY1_BOOK_URL` | no | Calendly link for the 3-day training start (defaults to `BOOK_URL`) |
 | `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
 | `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/docs/EDIFY_Scorecard_Submittal.pdf`; CSV version at `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
+
+## Agreement page
+
+`site/legal/agreement/` must say exactly what the DocuSign PDF says. After any change to the agreement source, run `python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source` (needs reportlab). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
