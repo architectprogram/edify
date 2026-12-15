@@ -125,7 +125,7 @@ $('#showArch').onchange=renderList;
 $('#addBtn').onclick=()=>{$('#addCard').hidden=!$('#addCard').hidden;if(!$('#addCard').hidden)$('#addForm').email.focus()};
 $('#addForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#addErr').textContent='';
   try{const r=await post('admin/create',{email:f.email.value,name:f.name.value,company:f.company.value,phone:f.phone.value,depositPaid:f.depositPaid.checked,invite:f.invite.checked});
-    toast(r.created?(r.invited?'Client added and invited':'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
+    toast(r.created?(r.invited?'Client added and invited':r.mailError?'Client added, but the invite email failed: '+r.mailError:'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
 
 async function loadDetail(id){try{D=await api('admin/client?id='+encodeURIComponent(id))}catch(e){toast(e.message);location.hash='';return}renderDetail()}
 function renderDetail(){
@@ -184,7 +184,7 @@ $('#savePlan').onclick=()=>update({plan:$('#plan').value},'Plan saved. The clien
 $('#saveStrat').onclick=()=>update({strategy:$('#strategy').value},'Notes saved');
 $('#scReopen').onclick=()=>update({scorecardStatus:'draft'},'Scorecard reopened');
 $('#setupLink').onclick=async()=>{try{const r=await post('admin/setup-link',{id:D.client.id});try{await navigator.clipboard.writeText(r.link);toast('Link copied. Text it to them; it works once, for 7 days.')}catch{prompt('Copy this link and send it to the client:',r.link)}}catch(x){toast(x.message)}};
-$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
+$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed'+(r.mailError?': '+r.mailError:'')+'. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
 
 async function download(f,li){
   const bar=li.querySelector('.pg i');const parts=[];

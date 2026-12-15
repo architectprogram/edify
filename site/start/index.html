@@ -93,7 +93,7 @@ f.addEventListener('submit',async(ev)=>{
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
     b.hidden=true;const ok=$('#ok');ok.classList.add('on');
-    ok.innerHTML=`Signed. ${d.emailed?'Your signed copy is on its way to your inbox. ':''}Taking you to secure Stripe checkout for your $1,500 deposit… <br><a class="btn" style="margin-top:12px" href="${d.pay.replace(/"/g,'&quot;')}">Pay my $1,500 deposit</a>`;
+    ok.innerHTML=`Signed. ${d.emailed?'Your signed copy is on its way to your inbox. ':'We couldn\'t email your signed copy just now; it\'s saved, and you\'ll find it in your client portal under Documents. '}Taking you to secure Stripe checkout for your $1,500 deposit… <br><a class="btn" style="margin-top:12px" href="${d.pay.replace(/"/g,'&quot;')}">Pay my $1,500 deposit</a>`;
     document.querySelectorAll('.progress span').forEach((s,i)=>s.classList.toggle('on',i===1));
     setTimeout(()=>{location.href=d.pay},1800);
   }catch(e){b.disabled=false;b.textContent='Sign and continue to the deposit';fail(e.message)}

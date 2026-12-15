@@ -9,7 +9,8 @@ import {
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
   payback, proposedBaseline, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
-import { brevo, sender } from "./lib/brevo.mjs";
+import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
+import { backend } from "./lib/store.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
 
@@ -61,11 +62,15 @@ function signedIn(email, role, body = {}) {
   return json({ ok: true, go: role === "admin" ? "/portal/admin/" : "/portal/", ...body }, 200, { "set-cookie": sessionCookie(tok, secureCookie()) });
 }
 
+// Returns true when Brevo accepted the email. The reason for the last failure is kept in lastMailError.
+let lastMailError = "";
 async function sendMail(to, msg, tag) {
+  lastMailError = "";
   if (process.env.PORTAL_DEV_LINKS === "1") { console.log(`[dev mail] to ${to}: ${msg.subject}\n${msg.link || ""}`); return true; }
-  if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Portal mail not configured"); return false; }
+  const missing = !process.env.BREVO_API_KEY ? "BREVO_API_KEY" : !process.env.SENDER_EMAIL ? "SENDER_EMAIL" : "";
+  if (missing) { lastMailError = brevoReason({ missing }); console.error("Portal mail:", lastMailError); return false; }
   const r = await brevo("/smtp/email", { sender: sender(), replyTo: sender(), to: [{ email: to }], subject: msg.subject, htmlContent: msg.html, tags: [tag] });
-  if (!r.ok) console.error("Portal mail failed", r.status, r.text);
+  if (!r.ok) { lastMailError = brevoReason(r); console.error("Portal mail failed", r.status, r.text); }
   return r.ok;
 }
 
@@ -127,6 +132,21 @@ export default async (req) => {
   const origin = /(^|\.)edifyconstructionservices\.com$|\.netlify\.app$|^localhost$/.test(url.hostname) ? url.origin : siteUrl();
   const route = url.pathname.replace(/^\/api\/portal\/?/, "").replace(/\/$/, "");
   const method = req.method;
+  // Setup check, open to anyone: shows only what is set, never values. https://<site>/api/portal/health
+  if (route === "health" && method === "GET") {
+    const mail = await brevoCheck();
+    const admins = (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean).length;
+    const checks = {
+      PORTAL_SECRET: process.env.PORTAL_SECRET ? "set" : "MISSING",
+      ADMIN_EMAILS: admins ? `${admins} admin email${admins > 1 ? "s" : ""}` : "MISSING",
+      BREVO_API_KEY: process.env.BREVO_API_KEY ? "set" : "MISSING",
+      SENDER_EMAIL: process.env.SENDER_EMAIL ? "set" : "MISSING",
+      email: mail.ok ? `working (sends from ${mail.sender})` : `NOT WORKING: ${mail.reason}`,
+      storage: backend(),
+      context: process.env.CONTEXT || "unknown",
+    };
+    return json({ ok: !!process.env.PORTAL_SECRET && admins > 0 && mail.ok, checks });
+  }
   if (!process.env.PORTAL_SECRET) return err("Portal is not configured yet (PORTAL_SECRET).", 500);
 
   // Mutations must come from our own pages (custom header can't be sent cross-site without CORS).
@@ -153,13 +173,17 @@ export default async (req) => {
     return signedIn(e, role);
   }
   if (route === "password/forgot" && method === "POST") {
-    const e = normEmail((await readJson(req)).email);
+    const fb = await readJson(req);
+    const e = normEmail(fb.email);
     if (!validEmail(e)) return err("Enter a valid email.");
     const role = await roleFor(e);
+    // On the admin page, say plainly when the email isn't an admin (the list is EDIFY's own setting).
+    if (fb.admin && role !== "admin") return err("That email isn't on the EDIFY admin list. Use the email in ADMIN_EMAILS (Netlify > Site configuration > Environment variables).", 403);
     let sent = false;
     if (role) {
       const link = await setupLink(e, role, origin, (await getPw(e)) ? RESET_TTL : SETUP_TTL);
       sent = await sendMail(e, { ...resetEmail({ link, admin: role === "admin" }), link }, "portal-password");
+      if (!sent) return err(`We couldn't send the email${role === "admin" ? ` (${lastMailError})` : ""}. Please email edifyconstructionservices@gmail.com and we'll get you in right away.`, 502);
     }
     // Same answer either way so nobody can probe which emails are clients.
     return json({ ok: true, ...(process.env.PORTAL_DEV_LINKS === "1" && sent ? { dev: true } : {}) });
@@ -219,7 +243,7 @@ export default async (req) => {
       const { client, created } = await createClient({ email: b.email, name: str(b.name), company: str(b.company), phone: str(b.phone) });
       if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 150000, session: "manual" }; await saveClient(client); }
       const invited = b.invite ? await sendInvite(client, origin) : false;
-      return json({ id: client.id, created, invited });
+      return json({ id: client.id, created, invited, mailError: b.invite && !invited ? lastMailError : "" });
     }
     if (r === "setup-link" && method === "POST") {
       // A set-password link EDIFY can text or paste to the client directly.
@@ -228,7 +252,7 @@ export default async (req) => {
     }
     if (r === "invite" && method === "POST") {
       const c = await getClient((await readJson(req)).id);
-      return c ? json({ invited: await sendInvite(c, origin) }) : err("Not found", 404);
+      return c ? json({ invited: await sendInvite(c, origin), mailError: lastMailError }) : err("Not found", 404);
     }
     if (r === "update" && method === "POST") {
       const b = await readJson(req);

@@ -52,6 +52,10 @@ Clients sign in with email + password. The welcome email (and admin invite) carr
 | `REVIEW_BOOK_URL` | no | Calendly link for weekly reviews (defaults to `BOOK_URL`) |
 | `SCORECARD_TEMPLATE_URL` | no | Scorecard template to download (defaults to `/portal/docs/EDIFY_Scorecard_Submittal.pdf`; CSV version at `/portal/EDIFY_Key_Metric_Scorecard.csv`) |
 
+## Is email working?
+
+Open `https://edifyconstructionservices.com/api/portal/health` (or the same path on a deploy preview). It lists which settings are set (never their values) and does a live Brevo check that names the problem in plain English: missing variable, wrong or revoked API key, Brevo's Authorized IPs blocking Netlify, or a SENDER_EMAIL that isn't a verified Brevo sender. Netlify variables must include the Functions scope and the deploy context you're testing (Production and Deploy Previews). Failed sends now show the reason in the admin view and on the admin sign-in page instead of a silent "check your inbox".
+
 ## Agreement signing
 
 `/start/` shows the agreement, takes company, address, signer name, title, email and phone, an "I agree" box and the typed name as signature, then `POST /api/sign` (`netlify/functions/sign-agreement.mjs`):

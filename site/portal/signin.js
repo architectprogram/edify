@@ -25,7 +25,7 @@
   forgot.addEventListener('submit', async (e) => {
     e.preventDefault(); $('#forgotErr').textContent = ''; $('#forgotOk').hidden = true;
     const b = forgot.querySelector('button[type=submit]'); busy(b, true);
-    try { await call('password/forgot', { email: $('#forgotEmail').value }); $('#forgotOk').hidden = false; }
+    try { await call('password/forgot', { email: $('#forgotEmail').value, admin: location.pathname.startsWith('/portal/admin') }); $('#forgotOk').hidden = false; }
     catch (x) { $('#forgotErr').textContent = x.message; }
     busy(b, false);
   });

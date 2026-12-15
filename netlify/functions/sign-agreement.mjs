@@ -9,7 +9,7 @@
 import { store } from "./lib/store.mjs";
 import { createClient, saveClient, newId, normEmail } from "./lib/clients.mjs";
 import { AGREEMENT, consentText, initialsOf, sameName, signedPdf, pdfName, EDIFY_SIGNER, fmtDate } from "./lib/agreement.mjs";
-import { brevo, sender, esc, rowsTable, upsertContact } from "./lib/brevo.mjs";
+import { brevo, brevoReason, sender, esc, rowsTable, upsertContact } from "./lib/brevo.mjs";
 import { shell, SITE } from "./lib/onboarding.mjs";
 
 export const config = { path: "/api/sign" };
@@ -47,7 +47,7 @@ export function checkSignature(b) {
 
 async function mailSigned(sig, pdf) {
   if (process.env.PORTAL_DEV_LINKS === "1") { console.log(`[dev mail] signed agreement ${sig.id} to ${sig.email} + EDIFY (${pdf.length} bytes)`); return { client: true, edify: true }; }
-  if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Signing mail not configured"); return { client: false, edify: false }; }
+  if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Signing mail:", brevoReason({ missing: !process.env.BREVO_API_KEY ? "BREVO_API_KEY" : "SENDER_EMAIL" })); return { client: false, edify: false }; }
   const attachment = [{ name: pdfName(sig), content: Buffer.from(pdf).toString("base64") }];
   const first = sig.name.split(/\s+/)[0];
   const toClient = await brevo("/smtp/email", {
@@ -61,7 +61,7 @@ async function mailSigned(sig, pdf) {
 <p style="color:#5d6169;font-size:14px">Signed ${esc(fmtDate(sig.signedAt, true))} by ${esc(sig.name)} (${esc(sig.title)}) for ${esc(sig.company)}. Didn't sign this? Reply to this email right away.</p>`),
     attachment, tags: ["agreement-signed"],
   });
-  if (!toClient.ok) console.error("Signed agreement mail (client) failed", toClient.status, toClient.text);
+  if (!toClient.ok) console.error("Signed agreement mail (client) failed:", brevoReason(toClient), toClient.text);
   const toEdify = await brevo("/smtp/email", {
     sender: sender(), replyTo: { email: sig.email, name: sig.name }, to: [{ email: process.env.NOTIFY_EMAIL || EDIFY_INBOX }],
     subject: `SIGNED: ${sig.company} signed the agreement (deposit next)`,
@@ -70,7 +70,7 @@ ${rowsTable({ Company: sig.company, Address: sig.address, Signer: `${sig.name}, 
 <p>Portal: ${SITE}/portal/admin/</p>`,
     attachment, tags: ["agreement-signed-edify"],
   });
-  if (!toEdify.ok) console.error("Signed agreement mail (EDIFY) failed", toEdify.status, toEdify.text);
+  if (!toEdify.ok) console.error("Signed agreement mail (EDIFY) failed:", brevoReason(toEdify), toEdify.text);
   return { client: toClient.ok, edify: toEdify.ok };
 }
 
