@@ -39,6 +39,35 @@ export async function upsertContact(email, attrs, listIds, numeric) {
   return r;
 }
 
+// Plain-English reason from a failed Brevo call (shown to EDIFY, and to the user when a send fails).
+export function brevoReason(r) {
+  if (!r) return "unknown error";
+  if (r.missing) return `${r.missing} is not set for Netlify Functions`;
+  let msg = ""; try { msg = JSON.parse(r.text || "{}").message || ""; } catch { msg = String(r.text || ""); }
+  if (/unrecogni[sz]ed IP|authori[sz]ed IP/i.test(msg)) return "Brevo blocked the request because Netlify's IP address isn't authorized (Brevo > Security > Authorized IPs: turn blocking off)";
+  if (r.status === 401) return "Brevo rejected the API key (BREVO_API_KEY is wrong, revoked, or an SMTP key instead of an API key)";
+  if (/sender/i.test(msg)) return `Brevo rejected the sender (SENDER_EMAIL must be a verified sender): ${msg}`;
+  return `Brevo error ${r.status || ""}: ${msg || "no details"}`.trim();
+}
+
+// Live check of the Brevo setup, for /api/portal/health.
+export async function brevoCheck() {
+  if (!process.env.BREVO_API_KEY) return { ok: false, reason: brevoReason({ missing: "BREVO_API_KEY" }) };
+  if (!process.env.SENDER_EMAIL) return { ok: false, reason: brevoReason({ missing: "SENDER_EMAIL" }) };
+  try {
+    const res = await fetch(BREVO + "/account", { headers: { "api-key": process.env.BREVO_API_KEY, accept: "application/json" } });
+    const text = await res.text();
+    if (!res.ok) return { ok: false, reason: brevoReason({ status: res.status, text }) };
+    const s = await fetch(BREVO + "/senders", { headers: { "api-key": process.env.BREVO_API_KEY, accept: "application/json" } });
+    const senders = s.ok ? (await s.json()).senders || [] : [];
+    const want = process.env.SENDER_EMAIL.trim().toLowerCase();
+    const match = senders.find((x) => String(x.email).toLowerCase() === want);
+    if (s.ok && !match) return { ok: false, reason: `SENDER_EMAIL (${want}) is not a sender in this Brevo account` };
+    if (match && match.active === false) return { ok: false, reason: `Sender ${want} is not active in Brevo` };
+    return { ok: true, sender: want };
+  } catch (e) { return { ok: false, reason: `Couldn't reach Brevo: ${e.message}` }; }
+}
+
 export const sender = () => ({ email: process.env.SENDER_EMAIL, name: process.env.SENDER_NAME || "EDIFY" });
 export const listIds = (envName) => (process.env[envName] ? [parseInt(process.env[envName], 10)] : undefined);
 export const rowsTable = (obj) => "<table cellpadding=\"4\">" + Object.entries(obj).map(([k, v]) => `<tr><td valign="top"><b>${esc(k)}</b></td><td>${esc(v).replace(/\n/g, "<br>")}</td></tr>`).join("") + "</table>";

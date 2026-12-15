@@ -68,7 +68,7 @@
         <li><a class="nm" href="/portal/docs/EDIFY_QC_Checklist.pdf" target="_blank" rel="noopener">Estimator QC Checklist</a><span class="muted">Hour 2 of every estimate</span></li>
         <li><a class="nm" href="/portal/docs/EDIFY_PM_Job_Handoff.pdf" target="_blank" rel="noopener">PM Job Handoff</a><span class="muted">Estimator to project manager, every signed job</span></li>
         <li><a class="nm" href="/portal/docs/EDIFY_Scorecard_Submittal.pdf" target="_blank" rel="noopener">Key Metric Scorecard (PDF)</a><span class="muted">The numbers for your 20 uploaded jobs</span></li>
-        <li><a class="nm" href="/legal/agreement/" target="_blank" rel="noopener">Client Services Agreement</a><span class="muted">Your signed copy comes from DocuSign</span></li>
+        <li><a class="nm" id="agrLink" href="/legal/agreement/" target="_blank" rel="noopener">Client Services Agreement</a><span class="muted" id="agrNote">The terms you agreed to</span></li>
       </ul>
     </div>
     <div class="card" id="planCard" hidden><h2>Your personal plan</h2><div class="plan" id="plan"></div></div>
@@ -191,7 +191,8 @@ function render(){
   if(S.programDay&&S.programDay>=1){$('#sub').textContent=S.programDay<=30?`Day ${S.programDay} of 30. Keep logging every job.`:'Your 30 days are complete. Great work.';$('#meterLabel').textContent=`Day ${Math.min(30,S.programDay)} of 30`;$('#meterBar').style.width=Math.min(100,S.programDay/30*100)+'%'}
   else{$('#sub').textContent=t.onboardingLeft?`${t.onboardingLeft} step${t.onboardingLeft>1?'s':''} left before Day 1.`:'You\'re all set for Day 1.';$('#meterLabel').textContent=`Setup: ${done} of ${t.onboarding.length} done`;$('#meterBar').style.width=done/t.onboarding.length*100+'%'}
   $('#taskDot').hidden=!t.onboardingLeft;$('#taskDot').textContent=t.onboardingLeft;
-  const go={jobs:['Upload jobs','#jobs'],scorecard:['Open scorecard','#scorecard'],day1:['Schedule','#day1Card']};
+  if(c.agreement&&c.agreement.signatureId){$('#agrLink').href='/api/portal/agreement.pdf'+(AS?'?client='+encodeURIComponent(AS):'');$('#agrLink').textContent='Your signed Client Services Agreement';$('#agrNote').textContent='Signed '+String(c.agreement.at||'').slice(0,10)+' (PDF)'}
+  const go={agreement:['Sign now','/start/'],jobs:['Upload jobs','#jobs'],scorecard:['Open scorecard','#scorecard'],day1:['Schedule','#day1Card']};
   $('#onboard').innerHTML=t.onboarding.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(x.detail)}</span>${x.progress!==undefined&&!x.done?`<div class="mini"><i style="width:${x.progress*100}%"></i></div>`:''}</div><div class="act">${!x.done&&go[x.id]?`<a class="btn sm" href="${go[x.id][1]}">${go[x.id][0]}</a>`:''}</div></div>`).join('');
   $('#program').innerHTML=t.program.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div class="act">${x.id==='log'?'<a class="btn sm ghost" href="#log">Log a job</a>':''}${/^review/.test(x.id)&&!x.done?`<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(bookUrl(S.config.reviewUrl))}">${x.scheduled?'Reschedule':'Book'}</a><button class="btn sm ghost" type="button" data-review="${x.id.slice(6)}">${x.scheduled?'Change date':'I booked it'}</button>`:''}</div></div>`).join('');
   $$('[data-review]').forEach(b=>b.onclick=()=>reviewPrompt(+b.dataset.review));

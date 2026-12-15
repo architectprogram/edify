@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign your agreement · EDIFY</title>
+<meta name="description" content="Sign the EDIFY Client Services Agreement, then pay your $1,500 deposit to start The 30-Day Estimating Transformation.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1E2024">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&family=Allura&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css">
+<style>
+.progress{display:flex;gap:10px;margin:18px 0 6px;flex-wrap:wrap}
+.progress span{font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:999px;background:var(--pan);color:var(--mute)}
+.progress span.on{background:var(--r);color:#fff}
+.doc{border:1px solid var(--ln);border-radius:14px;height:min(62vh,560px);overflow:auto;padding:6px 22px 18px;background:#fff;font-size:15px}
+.doc h2{font-size:19px;margin-top:1.4em}.doc .toc{display:none}.doc table{font-size:14px!important}
+.docbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 0;font-size:14px}
+.sig{font:400 34px/1.1 Allura,cursive;color:#12266f;min-height:44px;padding:4px 2px;border-bottom:1px solid var(--ln)}
+.err{display:none;background:#fdecec;border:1px solid var(--r);border-radius:10px;padding:12px 14px;font-weight:600}
+.err.on,.ok.on{display:block}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+button[disabled]{opacity:.6;cursor:wait;transform:none!important;box-shadow:none!important}
+</style>
+</head><body>
+<nav><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="30" height="30" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</a><a class="l" href="/portal/">Client sign in</a></nav>
+<main>
+<section class="band"><div class="w">
+<div class="kick">The 30-Day Estimating Transformation · $3,000</div>
+<h1>Sign your agreement</h1>
+<p>Two quick steps to reserve your spot: sign the Client Services Agreement here, then pay your $1,500 deposit at secure Stripe checkout. The $1,500 balance is invoiced by Stripe and due within 14 days, before your first training day.</p>
+<div class="progress" aria-label="Steps"><span class="on">1. Sign the agreement</span><span>2. Pay the $1,500 deposit</span><span>3. Set up your portal</span></div>
+
+<h2>Read the agreement</h2>
+<div class="doc" id="doc" tabindex="0" aria-label="Client Services Agreement"><p class="muted">Loading the agreement…</p></div>
+<div class="docbar"><span class="muted" id="ver">Version 1.2</span><span><a href="/legal/agreement/EDIFY_Client_Agreement_v1.2.pdf" target="_blank" rel="noopener" id="pdfLink">Download the PDF</a> · <a href="/legal/agreement/" target="_blank" rel="noopener">Open in a new tab</a></span></div>
+
+<h2>Sign</h2>
+<form id="f" novalidate>
+  <fieldset><legend>Your company</legend>
+    <div class="row"><label>Company legal name<input name="company" autocomplete="organization" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" required></label></div>
+    <label>Business address<input name="address" autocomplete="street-address" placeholder="Street, city, state, ZIP" required></label>
+  </fieldset>
+  <fieldset><legend>Who is signing</legend>
+    <div class="row"><label>Full name<input name="name" autocomplete="name" required></label><label>Title<input name="title" autocomplete="organization-title" placeholder="Owner, President…" required></label></div>
+    <label>Email <small>Your signed copy and portal login go here</small><input name="email" type="email" autocomplete="email" required></label>
+  </fieldset>
+  <fieldset><legend>Signature</legend>
+    <label class="check"><input type="checkbox" name="agree"><span id="consent">I have read the EDIFY Client Services Agreement (version 1.2). I am authorized to sign it for my company, and I agree to it, including the 30-Day Payback Guarantee and its conditions in Section 6. I agree to sign electronically, and the name I type below is my signature.</span></label>
+    <label>Type your full name to sign<input name="signature" autocomplete="off" spellcheck="false"></label>
+    <div class="sig" id="sigPreview" aria-hidden="true"></div>
+    <p class="muted" style="margin:0;font-size:14px">We record your name, the time and your IP address with your signature, and email a signed PDF to you and to EDIFY.</p>
+  </fieldset>
+  <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+  <div class="err" id="err" role="alert"></div>
+  <button class="btn" id="go" type="submit">Sign and continue to the deposit</button>
+  <div class="ok" id="ok" role="status"></div>
+</form>
+<p class="muted" style="margin-top:24px">Questions before you sign? Email edifyconstructionservices@gmail.com and we'll answer the same business day.</p>
+</div></section>
+</main>
+<footer class="band" style="padding-block:36px">
+  <div class="w">
+    <div><b>EDIFY</b> · Edify Construction Services<br>edifyconstructionservices@gmail.com</div>
+    <nav class="fl" aria-label="Legal"><a href="/legal/terms/">Terms</a><a href="/legal/privacy/">Privacy</a><a href="/legal/agreement/">Client Agreement</a></nav>
+    <div>Xactimate is a registered trademark of Verisk. EDIFY is independent and not affiliated with Verisk.<br>© 2026 Edify Construction Services</div>
+  </div>
+</footer>
+<script>
+const $=(s)=>document.querySelector(s);
+const f=$('#f');let VERSION='1.2';
+// Show the live agreement text from /legal/agreement/ so there is one source.
+fetch('/legal/agreement/').then(r=>r.text()).then(html=>{
+  const d=new DOMParser().parseFromString(html,'text/html');const w=d.querySelector('main .w');if(!w)throw 0;
+  const h1=w.querySelector('h1');if(h1)h1.remove();w.querySelector('.kick')?.remove();
+  const m=(w.querySelector('p.muted')?.textContent||'').match(/Version\s+([\d.]+)/);if(m){VERSION=m[1];$('#ver').textContent=w.querySelector('p.muted').textContent;$('#pdfLink').href=`/legal/agreement/EDIFY_Client_Agreement_v${VERSION}.pdf`;$('#consent').textContent=$('#consent').textContent.replace(/version [\d.]+/,'version '+VERSION)}
+  $('#doc').innerHTML=w.innerHTML;
+}).catch(()=>{$('#doc').innerHTML='<p>Couldn\'t load the agreement here. <a href="/legal/agreement/" target="_blank" rel="noopener">Open it in a new tab</a> to read it before you sign.</p>'});
+// Prefill from ?email=&name=&company= (handy when EDIFY sends someone this link)
+{const q=new URLSearchParams(location.search);for(const k of ['email','name','company','phone','title'])if(q.get(k))f[k].value=q.get(k)}
+f.signature.addEventListener('input',()=>{$('#sigPreview').textContent=f.signature.value});
+const norm=(s)=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+function fail(m,el){const e=$('#err');e.textContent=m;e.classList.add('on');if(el)el.focus();}
+f.addEventListener('submit',async(ev)=>{
+  ev.preventDefault();$('#err').classList.remove('on');
+  for(const [k,m] of [['company','Enter your company\'s legal name.'],['phone','Enter a phone number.'],['address','Enter your business address.'],['name','Enter your full name.'],['title','Enter your title.']])if(!f[k].value.trim())return fail(m,f[k]);
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim()))return fail('Enter a valid email.',f.email);
+  if(!f.agree.checked)return fail('Check the box to agree to the Client Services Agreement.',f.agree);
+  if(!norm(f.signature.value)||norm(f.signature.value)!==norm(f.name.value))return fail('Type your full name exactly as above to sign.',f.signature);
+  const b=$('#go');b.disabled=true;b.textContent='Signing…';
+  const body={version:VERSION,agree:true,website:f.website.value};for(const k of ['company','phone','address','name','title','email','signature'])body[k]=f[k].value;
+  try{
+    const r=await fetch('/api/sign',{method:'POST',headers:{'content-type':'application/json','x-edify':'1'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
+    b.hidden=true;const ok=$('#ok');ok.classList.add('on');
+    ok.innerHTML=`Signed. ${d.emailed?'Your signed copy is on its way to your inbox. ':'We couldn\'t email your signed copy just now; it\'s saved, and you\'ll find it in your client portal under Documents. '}Taking you to secure Stripe checkout for your $1,500 deposit… <br><a class="btn" style="margin-top:12px" href="${d.pay.replace(/"/g,'&quot;')}">Pay my $1,500 deposit</a>`;
+    document.querySelectorAll('.progress span').forEach((s,i)=>s.classList.toggle('on',i===1));
+    setTimeout(()=>{location.href=d.pay},1800);
+  }catch(e){b.disabled=false;b.textContent='Sign and continue to the deposit';fail(e.message)}
+});
+</script>
+</body></html>

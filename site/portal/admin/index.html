@@ -58,7 +58,8 @@
       <div class="card"><h2>Onboarding</h2><div id="dTasks"></div>
         <h3>Controls</h3>
         <form id="ctl" novalidate>
-          <div class="row"><label>Agreement (DocuSign)<select name="agreement"><option value="sent">Sent, not signed</option><option value="signed">Signed</option></select></label><label>Deposit<select name="depositPaid"><option value="1">Paid</option><option value="">Not paid</option></select></label></div>
+          <div class="row"><label>Agreement<select name="agreement"><option value="sent">Sent, not signed</option><option value="signed">Signed</option></select></label><label>Deposit<select name="depositPaid"><option value="1">Paid</option><option value="">Not paid</option></select></label></div>
+          <p class="muted" id="agrInfo" style="margin-top:-4px"></p>
           <label>Day 1 (date and time)<input name="day1" type="datetime-local"></label>
           <div id="revInputs"></div>
           <label class="check"><input type="checkbox" name="revealed"> Show before-and-after results to the client (final review)</label>
@@ -124,7 +125,7 @@ $('#showArch').onchange=renderList;
 $('#addBtn').onclick=()=>{$('#addCard').hidden=!$('#addCard').hidden;if(!$('#addCard').hidden)$('#addForm').email.focus()};
 $('#addForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#addErr').textContent='';
   try{const r=await post('admin/create',{email:f.email.value,name:f.name.value,company:f.company.value,phone:f.phone.value,depositPaid:f.depositPaid.checked,invite:f.invite.checked});
-    toast(r.created?(r.invited?'Client added and invited':'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
+    toast(r.created?(r.invited?'Client added and invited':r.mailError?'Client added, but the invite email failed: '+r.mailError:'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
 
 async function loadDetail(id){try{D=await api('admin/client?id='+encodeURIComponent(id))}catch(e){toast(e.message);location.hash='';return}renderDetail()}
 function renderDetail(){
@@ -133,6 +134,7 @@ function renderDetail(){
   $('#dSub').textContent=`${c.name||''} · ${c.email}${c.phone?' · '+c.phone:''}${c.team.length?' · team: '+c.team.join(', '):''}${D.programDay&&D.programDay>0?` · Day ${D.programDay} of 30`:''}`;
   $('#export').href='/api/portal/admin/export?id='+c.id;$('#asClient').href='/portal/?client='+c.id;
   $('#dTasks').innerHTML=[...D.tasks.onboarding,...D.tasks.program].map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div></div></div>`).join('');
+  $('#agrInfo').innerHTML=c.agreement.signatureId?`Signed online by ${esc(c.agreement.by||'')} on ${when(c.agreement.at)} · <a href="/api/portal/agreement.pdf?client=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Signed PDF</a>`:c.agreement.status==='signed'?'Marked signed by EDIFY (no online signature on file).':'Not signed yet. Send them <a href="/start/" target="_blank" rel="noopener">edifyconstructionservices.com/start/</a> to sign online.';
   const f=$('#ctl');f.agreement.value=c.agreement.status;f.depositPaid.value=c.deposit.paid?'1':'';f.day1.value=c.day1.at?c.day1.at.slice(0,16):'';f.revealed.checked=c.revealed;f.archived.checked=c.archived;
   $('#revInputs').innerHTML=c.reviews.map(r=>`<div class="row"><label>Week ${r.n} review${r.n===c.reviews.length?' (final)':''}<input type="datetime-local" data-rev="${r.n}" value="${r.at?r.at.slice(0,16):''}"></label><label class="check" style="align-self:end"><input type="checkbox" data-revdone="${r.n}" ${r.done?'checked':''}> Done</label></div>`).join('');
   const files=c.files;$('#fCount').textContent=`${files.filter(x=>x.kind==='job').length} job files · ${files.filter(x=>x.kind==='scorecard').length} scorecard files`;
@@ -182,7 +184,7 @@ $('#savePlan').onclick=()=>update({plan:$('#plan').value},'Plan saved. The clien
 $('#saveStrat').onclick=()=>update({strategy:$('#strategy').value},'Notes saved');
 $('#scReopen').onclick=()=>update({scorecardStatus:'draft'},'Scorecard reopened');
 $('#setupLink').onclick=async()=>{try{const r=await post('admin/setup-link',{id:D.client.id});try{await navigator.clipboard.writeText(r.link);toast('Link copied. Text it to them; it works once, for 7 days.')}catch{prompt('Copy this link and send it to the client:',r.link)}}catch(x){toast(x.message)}};
-$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
+$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed'+(r.mailError?': '+r.mailError:'')+'. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
 
 async function download(f,li){
   const bar=li.querySelector('.pg i');const parts=[];
