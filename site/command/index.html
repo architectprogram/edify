@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDIFY Command</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-title" content="EDIFY">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/command/manifest.webmanifest"><meta name="theme-color" content="#1E2024">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1E2024;color:#fff;font:16px/1.55 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{max-width:420px;text-align:center}
+h1{font:700 30px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:22px 0 8px}
+p{color:#c9ccd2;margin:0 0 22px}
+ol{text-align:left;color:#c9ccd2;padding-left:20px;margin:0 0 26px}li{margin:6px 0}b{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:16px 26px;border-radius:12px;background:#E3262F;color:#fff;font:600 17px/1 Inter,sans-serif;text-decoration:none;border:0;cursor:pointer;width:100%}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go{display:none}html.going .go{display:block}html.going .setup{display:none}
+</style>
+<script>
+{const CC="https://claude.ai/artifact/MWpsUdGFf6xi4zGAicXefz";let ready=false;
+try{if(location.search.includes("setup"))localStorage.removeItem("edifyCmdReady");ready=localStorage.getItem("edifyCmdReady")==="1"}catch(e){}
+if(ready){document.documentElement.className="going";location.replace(CC)}
+window.EDIFY_CC=CC}
+</script>
+</head><body>
+<main>
+<svg width="96" height="96" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="80 80 352 352"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>
+<div class="go"><h1>Opening command center…</h1></div>
+<div class="setup">
+<h1>EDIFY Command Center</h1>
+<p>Put the command center on your home screen with the EDIFY icon.</p>
+<ol>
+<li><b>iPhone:</b> tap Share, then <b>Add to Home Screen</b>.</li>
+<li><b>Android:</b> tap the ⋮ menu, then <b>Add to Home screen</b>.</li>
+<li>Then tap the button below once. After that the icon opens the command center straight away.</li>
+</ol>
+<a class="btn" id="open" href="https://claude.ai/artifact/MWpsUdGFf6xi4zGAicXefz">Open command center</a>
+</div>
+</main>
+<script>
+{document.getElementById("open").addEventListener("click",()=>{try{localStorage.setItem("edifyCmdReady","1")}catch(e){}})}
+</script>
+</body></html>
