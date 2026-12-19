@@ -132,7 +132,7 @@ nav .btn{min-height:42px;padding:10px 18px;font-size:15px}
 .audit p{color:#c9ccd2;margin:0}
 @media(max-width:760px){.audit{grid-template-columns:minmax(0,1fr)}}
 /* reserve */
-.reserve{background:var(--pan)}
+.reserve{background:#fff}
 .rv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,56px);align-items:start}
 @media(max-width:820px){.rv{grid-template-columns:minmax(0,1fr)}}
 form{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:14px}
@@ -154,14 +154,104 @@ footer b{color:#fff}
 @keyframes sweep{to{transform:translateX(100%)}}
 @keyframes shine{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @keyframes pulse{50%{opacity:.35}}
+
+/* nav anchors (desktop) */
+nav .l.d{display:none}
+@media(min-width:900px){nav .l.d{display:inline}}
+/* trust strip */
+.trust{padding-block:clamp(26px,3.6vw,40px);border-bottom:1px solid var(--ln)}
+.tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
+@media(max-width:900px){.tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.tr{grid-template-columns:minmax(0,1fr)}}
+.ti{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;text-decoration:none}
+.ti .ib{width:40px;height:40px;border-radius:10px;background:#fdecec;color:var(--r);display:grid;place-items:center}
+.ti b{display:block;font-size:15px;line-height:1.3;margin-bottom:2px}
+.ti span{display:block;font-size:14px;color:var(--mute);line-height:1.4}
+a.ti:hover b{color:var(--r)}
+/* portal preview */
+.pv{background:var(--pan)}
+.pvg{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,5vw,60px);align-items:center}
+@media(max-width:900px){.pvg{grid-template-columns:minmax(0,1fr)}}
+.pvl ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
+.pvl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;color:var(--mute)}
+.pvl li svg{color:var(--r);margin-top:2px}
+.pvl li b{color:var(--ink)}
+.win{background:#fff;border:1px solid var(--ln);border-radius:16px;box-shadow:0 30px 70px rgba(30,32,36,.16),0 2px 6px rgba(30,32,36,.06);overflow:hidden;transition:transform .8s var(--ease),opacity .8s var(--ease)}
+.wbar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#fafafb;border-bottom:1px solid var(--ln)}
+.wbar i{width:10px;height:10px;border-radius:50%;background:#dcdee2}
+.url{margin-left:10px;flex:1;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);background:#fff;border:1px solid var(--ln);border-radius:99px;padding:4px 12px;max-width:320px;white-space:nowrap;overflow:hidden}
+.wb{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;padding:18px}
+@media(max-width:560px){.wb{grid-template-columns:minmax(0,1fr)}}
+.wh{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.task{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:14px;border:1px solid var(--ln);margin-bottom:7px}
+.task .c{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #c7cad0;display:grid;place-items:center}
+.task.done .c{background:#1f7a3a;border-color:#1f7a3a;color:#fff}
+.task.done span{color:var(--mute);text-decoration:line-through;text-decoration-color:#b9bdc4}
+.task.now{border-color:var(--r);background:#fff7f7}
+.task.now .c{border-color:var(--r)}
+.task em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--r)}
+.bar{height:6px;border-radius:3px;background:#eceef1;margin:-2px 10px 9px;overflow:hidden}
+.bar b{display:block;height:100%;width:60%;background:var(--r);border-radius:3px}
+.mt{width:100%;border-collapse:collapse;font-size:13px}
+.mt th{text-align:left;font-weight:600;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:0 6px 6px}
+.mt td{padding:9px 6px;border-top:1px solid var(--ln)}
+.mt td:last-child,.mt th:last-child{text-align:right}
+.mt .tg{font-weight:700;color:var(--r)}
+.mt .lk{color:var(--mute);font-size:12px}
+.pay{margin-top:12px;background:var(--g);color:#fff;border-radius:12px;padding:14px}
+.pay small{display:block;color:#a3a8b0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.pay .f{font-size:13px;color:#c9ccd2;margin:6px 0 10px;line-height:1.45}
+.pay .gl{display:flex;justify-content:space-between;font-size:12px;color:#a3a8b0;margin-bottom:5px}
+.pay .gl b{color:#fff}
+.cap{font-size:13px;color:var(--mute);text-align:center;margin:12px auto 0;max-width:none}
+/* founder + standards */
+.fd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,60px);align-items:start}
+@media(max-width:860px){.fd{grid-template-columns:minmax(0,1fr)}}
+.pr{display:grid;gap:12px;margin-top:22px}
+.pr>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.pr .n{width:44px;height:44px;border-radius:12px;background:var(--g);color:#fff;display:grid;place-items:center;font:700 15px "Inter Tight",sans-serif}
+.pr b{display:block;font-size:16px}
+.pr span{font-size:15px;color:var(--mute)}
+.nots{background:var(--pan);border:1px solid var(--ln);border-radius:18px;padding:clamp(20px,3vw,30px)}
+.nots h3{margin-bottom:14px}
+.nots ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.nots li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:15px}
+.nots li svg{color:var(--mute);margin-top:2px}
+.nots li b{display:block}
+.nots li span{color:var(--mute)}
+/* faq */
+.faq{max-width:860px;margin:0 auto}
+.faq h2{text-align:center;margin-inline:auto;text-wrap:balance}
+.qs{margin-top:clamp(20px,3vw,32px);border-top:1px solid var(--ln)}
+details{border-bottom:1px solid var(--ln)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 2px;font:600 clamp(16px,1.8vw,18px)/1.35 Inter,sans-serif}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";flex:none;width:12px;height:12px;border-right:2px solid var(--r);border-bottom:2px solid var(--r);transform:rotate(45deg) translate(-3px,-3px);transition:transform .3s var(--ease)}
+details[open] summary:after{transform:rotate(-135deg) translate(-3px,-3px)}
+details p{color:var(--mute);margin:0 2px 20px;max-width:70ch}
+details a{color:var(--r)}
+/* footer */
+.ft{display:grid!important;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:28px 40px}
+@media(max-width:820px){.ft{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.ft{grid-template-columns:minmax(0,1fr)}}
+.ft h4{margin:0 0 10px;color:#fff;font:600 13px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.ft ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ft a{text-decoration:none;color:#c9ccd2}.ft a:hover{color:#fff}
+.fbrand{display:flex;align-items:center;gap:10px;color:#fff;font:700 20px "Inter Tight",sans-serif;margin-bottom:10px}
+.fbase{max-width:1140px;margin:28px auto 0;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 30px;font-size:13px}
+.sec{display:inline-flex;align-items:center;gap:6px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.js .rv-in{opacity:1;transform:none}}
 </style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Edify Construction Services","alternateName":"EDIFY","url":"https://edifyconstructionservices.com/","logo":"https://edifyconstructionservices.com/assets/brand/icon-512.png","image":"https://edifyconstructionservices.com/assets/brand/og-image.png","email":"hello@edifyconstructionservices.com","slogan":"Better systems. Stronger relationships.","description":"Estimating systems for restoration contractors: custom Xactimate macros, a two-hour turnaround process, QC checklist and live virtual training, with a 30-day payback guarantee.","areaServed":"US","makesOffer":{"@type":"Offer","name":"The 30-Day Estimating Transformation","price":"3000","priceCurrency":"USD","url":"https://edifyconstructionservices.com/start/"}}</script>
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 
 <nav>
   <a class="mark" href="#top" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="32" height="32" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg><span class="wm">EDIFY</span></a>
+  <a class="l d" href="#how">How it works</a>
+  <a class="l d" href="#offer">The offer</a>
+  <a class="l d" href="#faq">FAQ</a>
   <a class="l" href="/calculator/">Free audit</a>
   <a class="l" href="/portal/">My Portal</a>
   <a class="btn" href="/start/">Purchase now</a>
@@ -199,6 +289,15 @@ footer b{color:#fff}
   </div>
 </section>
 
+<section class="trust band" aria-label="Why you can trust EDIFY">
+  <div class="w tr">
+    <a class="ti rv-in" href="/legal/agreement/"><span class="ib"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></span><div><b>Every promise in writing</b><span>Read the full client agreement before you buy.</span></div></a>
+    <a class="ti rv-in" href="/legal/agreement/#s6"><span class="ib"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><div><b>30-Day Payback Guarantee</b><span>Make your $3,000 back, or you don't pay.</span></div></a>
+    <div class="ti rv-in"><span class="ib"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div><b>Secure Stripe checkout</b><span>Your card details never touch our servers.</span></div></div>
+    <div class="ti rv-in"><span class="ib"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><b>Works inside your Xactimate</b><span>No new software. Live video training, wherever you are.</span></div></div>
+  </div>
+</section>
+
 <main>
 <section class="band how" id="how">
   <div class="w">
@@ -212,6 +311,48 @@ footer b{color:#fff}
       <div class="box rv-in"><span class="no">Step 3 · Day 1 of 30</span><h3>Three one-hour virtual training days</h3><p>Day 1 starts with the first of three module training days, where you learn to deliver the three metrics: time, quality and close rate.</p><svg class="ic" viewBox="0 0 84 64" aria-hidden="true"><g class="c1" stroke="#1E2024" stroke-width="2.2" stroke-linejoin="round"><path d="M17 42l12-6 12 6-12 6z" fill="#fff"/><path d="M17 42v12l12 6v-12z" fill="#fff"/><path d="M41 42v12l-12 6v-12z" fill="#fff"/></g><g class="c2" stroke="#1E2024" stroke-width="2.2" stroke-linejoin="round"><path d="M43 42l12-6 12 6-12 6z" fill="#fff"/><path d="M43 42v12l12 6v-12z" fill="#fff"/><path d="M67 42v12l-12 6v-12z" fill="#fff"/></g><g class="c3" stroke="#1E2024" stroke-width="2.2" stroke-linejoin="round"><path d="M30 21l12-6 12 6-12 6z" fill="#E3262F"/><path d="M30 21v12l12 6v-12z" fill="#E3262F"/><path d="M54 21v12l-12 6v-12z" fill="#E3262F"/></g></svg></div>
       <div class="arrow" aria-hidden="true"></div>
       <div class="box rv-in"><span class="no">Step 4 · Days 4–30</span><h3>You practice, we consult</h3><p>30 days of efficient, quick and profitable restoration estimating, with our help inside your new system and a review at the end of every week.</p><svg class="ic" viewBox="0 0 84 64" aria-hidden="true" font-family="Inter Tight,Inter,sans-serif" font-weight="700" text-anchor="middle"><text class="d1" x="18" y="52" font-size="26" fill="#b9bdc4">$</text><text class="d2" x="42" y="50" font-size="40" fill="#E3262F">$</text><text class="d3" x="66" y="52" font-size="26" fill="#b9bdc4">$</text></svg></div>
+    </div>
+  </div>
+</section>
+
+
+<section class="band pv" id="portal" aria-labelledby="pvh">
+  <div class="w pvg">
+    <div class="pvl">
+      <div class="kick rv-in">Your client portal</div>
+      <h2 id="pvh" class="rv-in">Every step, every number, in one place</h2>
+      <p class="rv-in" style="color:var(--mute)">The moment you sign up you get your own portal. It tracks your onboarding, your training days, your weekly reviews and every job you log against the EDIFY standard.</p>
+      <ul class="rv-in">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Your baseline, locked in writing</b> before Day 1, built from your own 20 best jobs.</div></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>A live job log</b> that shows time, close rate and margin against the targets as you go.</div></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Your Payback Score on Day 30,</b> with the math shown line by line.</div></li>
+      </ul>
+    </div>
+    <div class="rv-in">
+      <div class="win" role="img" aria-label="Preview of the EDIFY client portal: onboarding checklist, metrics against targets, and the Day 30 Payback Score">
+        <div class="wbar"><i></i><i></i><i></i><span class="url"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>edifyconstructionservices.com/portal</span></div>
+        <div class="wb">
+          <div>
+            <div class="wh">Getting started <span>2 of 5</span></div>
+            <div class="task done"><span class="c"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Sign the client agreement</span></div>
+            <div class="task done"><span class="c"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Pay the $1,500 deposit</span></div>
+            <div class="task now"><span class="c"></span><span>Upload your 20 best jobs</span><em>.esx</em></div>
+            <div class="bar"><b></b></div>
+            <div class="task"><span class="c"></span><span>Key Metric Scorecard</span></div>
+            <div class="task"><span class="c"></span><span>Schedule training Day 1</span></div>
+          </div>
+          <div>
+            <div class="wh">Your metrics <span>vs. target</span></div>
+            <table class="mt"><thead><tr><th>Metric</th><th>Baseline</th><th>Target</th></tr></thead><tbody>
+              <tr><td>Hours per estimate</td><td class="lk">Locks Day 0</td><td class="tg">2 hrs</td></tr>
+              <tr><td>Close rate</td><td class="lk">Locks Day 0</td><td class="tg">95%</td></tr>
+              <tr><td>Gross margin</td><td class="lk">Locks Day 0</td><td class="tg">43%</td></tr>
+            </tbody></table>
+            <div class="pay"><small>Day 30 Payback Score</small><div class="f">Hours saved × $50 + profit found + added gross profit</div><div class="gl"><span>Goal</span><b>$3,000</b></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">Preview of the portal layout. Your numbers fill in from your own jobs.</p>
     </div>
   </div>
 </section>
@@ -261,6 +402,50 @@ footer b{color:#fff}
   </div>
 </section>
 
+
+<section class="band" id="about" aria-labelledby="abh">
+  <div class="w fd">
+    <div>
+      <div class="kick rv-in">Who builds your system</div>
+      <h2 id="abh" class="rv-in">Built by a working estimator, not a software company</h2>
+      <p class="rv-in" style="color:var(--mute)">EDIFY was built by a residential restoration estimator who started as a project manager and still writes insurance estimates in Xactimate every month. Every macro, checklist and step we install was practiced on real jobs first, then written down so your team can repeat it.</p>
+      <div class="pr rv-in">
+        <div><span class="n">01</span><div><b>Simple</b><span>Only the steps that move time, close rate and margin. Nothing extra to maintain.</span></div></div>
+        <div><span class="n">02</span><div><b>Repeatable</b><span>Learnable in a handful of reps, so it survives turnover and busy season.</span></div></div>
+        <div><span class="n">03</span><div><b>Excellent</b><span>Aimed at numbers most shops call impossible, and measured against your own baseline.</span></div></div>
+      </div>
+    </div>
+    <div class="nots rv-in">
+      <h3>What we don't do</h3>
+      <ul>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><div><b>We don't negotiate claims.</b><span>We never speak to your adjusters or carriers for you.</span></div></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><div><b>We don't promise approvals.</b><span>We improve how your estimates are built, checked and sent. Carriers still decide.</span></div></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><div><b>We don't sell software.</b><span>Your system runs inside the Xactimate license you already have.</span></div></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><div><b>We don't lock you in.</b><span>One $3,000 program. No subscription, no long-term contract.</span></div></li>
+        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><div><b>We don't publish your jobs.</b><span>Homeowner, claim and job-file details never appear in our marketing.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="faq" style="background:var(--pan)" aria-labelledby="fqh">
+  <div class="faq">
+    <div class="kick rv-in" style="text-align:center">Questions</div>
+    <h2 id="fqh" class="rv-in">Straight answers before you buy</h2>
+    <div class="qs rv-in">
+      <details><summary>Is this another piece of software?</summary><p>No. We build macros, a QC Checklist and a turnaround process inside the Xactimate you already license, then train your team to use them. There's nothing new to install or pay for monthly.</p></details>
+      <details><summary>How is the training delivered?</summary><p>Everything is live video. You get three one-hour training days (Quality, then Profit, then Speed), followed by a video review at the end of each of the next four weeks. The fourth review is your Final Review, where we compare your baseline to your current numbers. No travel and no service-area limits.</p></details>
+      <details><summary>What do you need from me to get started?</summary><p>Your 20 best written jobs as .esx files, plus the numbers for those same 20 jobs on the Scorecard Submittal in your portal. We never ask for estimator payroll or hourly wages.</p></details>
+      <details><summary>How is the 30-Day Payback measured?</summary><p>Before Day 1 we lock your baseline in writing from your 20 jobs. On Day 30 we add up three things: hours saved per estimate × a flat $50 an hour × estimates you actually sent, profit found (supported line items added × your baseline margin), and added gross profit from signed jobs above your baseline. The full formula is in <a href="/legal/agreement/#s6">Section 6 of the agreement</a>.</p></details>
+      <details><summary>What happens if it doesn't add up to $3,000?</summary><p>You get your money back, or you can choose extra free coaching and a rescore instead. The guarantee asks you to do your part: attend the training days, log each job within 24 hours and show up to the weekly check-ins.</p></details>
+      <details><summary>Do I keep the Leica DISTO laser?</summary><p>Yes, once you complete the program (all three training days and the weekly reviews), even if you take the guarantee refund. If you cancel early, you return it in working condition within 14 days or $200 is deducted.</p></details>
+      <details><summary>How does payment work?</summary><p>Sign the client agreement online, then pay a $1,500 deposit through Stripe's secure checkout. The $1,500 balance is due within 14 days and before your first training day. Your signed copy and portal login arrive by email right after checkout.</p></details>
+      <details><summary>Is my job data kept private?</summary><p>Yes. We ask you to strip homeowner names, addresses and claim numbers before you upload, we don't sell your information, and job files never appear in our marketing. See our <a href="/legal/privacy/">Privacy Policy</a>.</p></details>
+    </div>
+    <p class="small" style="text-align:center;margin:24px auto 0">Still have a question? <a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener">Book a 30-minute call</a> or email hello@edifyconstructionservices.com.</p>
+  </div>
+</section>
+
 <section class="band reserve" id="reserve">
   <div class="w rv">
     <div class="rv-in">
@@ -277,11 +462,16 @@ footer b{color:#fff}
 </section>
 </main>
 
-<footer class="band" style="padding-block:40px">
-  <div class="w">
-    <div><b>EDIFY</b> · Edify Construction Services<br>Better systems. Stronger relationships.</div>
-    <div>Edify Construction Services<br>hello@edifyconstructionservices.com</div>
-    <div>Xactimate is a registered trademark of Verisk. Edify Construction Services (DBA EDIFY) is independent and not affiliated with Verisk.<br>© 2026 Edify Construction Services<br><a href="/legal/terms/">Terms</a> · <a href="/legal/privacy/">Privacy</a> · <a href="/legal/agreement/">Client Agreement</a></div>
+<footer class="band" style="padding-block:48px 32px">
+  <div class="w ft">
+    <div><div class="fbrand"><svg viewBox="80 80 352 352" width="28" height="28" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</div>Edify Construction Services<br>Better systems. Stronger relationships.<p style="margin-top:12px;font-size:13px">Estimating systems for restoration contractors. Delivered live by video, anywhere.</p></div>
+    <div><h4>Program</h4><ul><li><a href="#how">How it works</a></li><li><a href="#offer">The offer</a></li><li><a href="/legal/agreement/#s6">Payback Guarantee</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+    <div><h4>Get started</h4><ul><li><a href="/calculator/">Free Estimating Health Audit</a></li><li><a href="https://calendly.com/edifyconstructionservices/30min" target="_blank" rel="noopener">Book a 30-minute call</a></li><li><a href="/start/">Purchase now</a></li><li><a href="/portal/">Client portal</a></li></ul></div>
+    <div><h4>Company</h4><ul><li><a href="mailto:hello@edifyconstructionservices.com">hello@edifyconstructionservices.com</a></li><li><a href="/legal/agreement/">Client Agreement</a></li><li><a href="/legal/terms/">Terms</a></li><li><a href="/legal/privacy/">Privacy</a></li></ul></div>
+  </div>
+  <div class="fbase">
+    <span>© 2026 Edify Construction Services (DBA EDIFY). Xactimate is a registered trademark of Verisk. EDIFY is independent and not affiliated with Verisk.</span>
+    <span class="sec"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments processed securely by Stripe</span>
   </div>
 </footer>
 
