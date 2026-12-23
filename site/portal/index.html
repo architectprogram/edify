@@ -94,8 +94,9 @@
       <p class="muted">Prefer a file? <a id="tplLink" href="/portal/docs/EDIFY_Scorecard_Submittal.pdf" download>Download the fillable PDF</a> (or the <a href="/portal/EDIFY_Key_Metric_Scorecard.csv" download>spreadsheet version</a>), fill it in, and upload it below. Otherwise fill in the table here. Your scorecard results stay with us until your final review, where we put them side by side with your new numbers.</p>
       <div id="scoreDone" class="okmsg" hidden>Scorecard received. Thank you. We'll walk through it with you at your final review.</div>
       <h3>Your baseline figures</h3>
-      <p class="muted" style="margin-top:0">Two numbers for your 30-Day Payback Guarantee baseline. Your hours per estimate come from the 20 jobs below. We never ask for wages or payroll.</p>
+      <p class="muted" style="margin-top:0">Three numbers for your 30-Day Payback Guarantee baseline. They're what your savings are measured against, so be fair to yourself. We never ask for wages or payroll.</p>
       <div class="row" id="figs">
+        <label>Hours your estimator works on one estimate <small>Time on site plus time writing. Leave out nights, driving and waiting.</small><input data-f="workHours" type="number" min="0" max="200" step="0.25" inputmode="decimal"></label>
         <label>Gross margin on $5K to $100K water, fire and mold jobs (%)<input data-f="grossMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
         <label>Average monthly gross profit on those jobs ($) <small>Jobs signed over the last 3 months</small><input data-f="monthlyGrossProfit" type="number" min="0" inputmode="numeric"></label>
       </div>
@@ -111,32 +112,45 @@
 
   <!-- METRIC LOG -->
   <section data-panel="log" hidden>
-    <div class="card">
-      <h2>Your numbers</h2>
-      <p class="muted" style="margin:0">From every job you log below. These are the three metrics we aim at.</p>
-      <div class="kpis" id="kpis"></div>
+    <div class="logtop">
+      <div class="card clockcard" id="clockCard">
+        <h2>Time a job</h2>
+        <div id="openJobs"></div>
+        <button class="btn big" type="button" id="arrive">I'm on site, start the clock</button>
+        <button class="link2" type="button" id="logHand">Log a finished job instead</button>
+        <p class="offline" id="offline" role="status" hidden></p>
+      </div>
+      <div class="card moneycard" id="moneyCard"></div>
+      <div class="card next" id="nextCard"></div>
     </div>
+    <div class="card" id="formCard" hidden>
+      <h2 id="logTitle">Log a job</h2>
+      <p class="muted" id="logLead"></p>
+      <form id="logForm" novalidate>
+        <input type="hidden" name="id">
+        <div class="row"><label>Job number<input name="name" required autocomplete="off" placeholder="24-118"></label><label>Job price ($)<input name="price" type="number" min="0" step="any" inputmode="decimal"></label></div>
+        <div class="row"><label>Minutes on site<input name="siteMin" type="number" min="0" step="1" inputmode="numeric"></label><label>Minutes writing<input name="writeMin" type="number" min="0" step="1" inputmode="numeric"></label></div>
+        <div class="row"><label>Items the checklist or macros added ($)<input name="addedItems" type="number" min="0" step="any" inputmode="decimal"></label><label>What were they?<input name="addedNote" autocomplete="off" placeholder="Floor protection, detach and reset"></label></div>
+        <div class="checks"><label class="check"><input type="checkbox" name="usedQC"> I ran the QC Checklist</label><label class="check"><input type="checkbox" name="usedMacros"> I used my macros</label></div>
+        <div class="row"><label>Loss type<select name="lossType"><option value="">Pick one</option><option>Water</option><option>Fire</option><option>Mold</option><option>Storm</option><option>Other</option></select></label><label>Where it stands<select name="status"><option value="pending">Waiting on an answer</option><option value="approved">Approved</option><option value="lost">Lost</option></select></label></div>
+        <div class="row" id="outcome" hidden><label id="decidedLabel">Approved on<input name="decidedAt" type="date"></label><label id="marginLabel">Margin (%)<input name="margin" type="number" min="-100" max="100" step="any" inputmode="decimal"></label></div>
+        <details id="moreFields"><summary>Dates, rooms and notes</summary>
+          <div class="row"><label>Arrived on site<input name="inspectedAt" type="datetime-local"></label><label>Estimate sent<input name="sentAt" type="datetime-local"></label></div>
+          <div class="row"><label>Rooms<input name="rooms" type="number" min="0" step="1" inputmode="numeric"></label><label>Supplements<input name="supplements" type="number" min="0" step="1" inputmode="numeric"></label></div>
+          <label>Notes<textarea name="notes" style="min-height:60px"></textarea></label>
+        </details>
+        <div class="err" id="logErr" role="alert"></div>
+        <div class="inline"><button class="btn sm" type="submit" id="logSave">Save job</button><button class="btn sm ghost" type="button" id="logCancel">Close</button><button class="x" type="button" id="logDelete" hidden>Delete this job</button></div>
+      </form>
+    </div>
+    <div class="card"><h2>Estimating health</h2><p class="muted" id="healthLead"></p><ul class="vitals" id="vitals"></ul></div>
+    <div class="card"><h2>Where the time goes</h2><p class="muted" id="timeLead"></p><div class="legend" id="legend"><span><i class="a"></i>On site</span><span><i class="b"></i>Writing</span><span><i class="t"></i>2-hour target</span></div><ul class="jobs" id="jobRows"></ul></div>
     <div class="card" id="resultsCard" hidden>
       <h2>Before and after</h2>
       <p class="muted">Your scorecard (before) next to the jobs you've logged since Day 1 (now).</p>
       <div class="tw"><table class="t" id="results"></table></div>
       <div id="pay"></div>
     </div>
-    <div class="card">
-      <h2 id="logTitle">Log a job</h2>
-      <p class="muted">Log every job you inspect. Takes under a minute. Come back to mark it approved or lost.</p>
-      <form id="logForm" novalidate>
-        <input type="hidden" name="id">
-        <div class="row"><label>Job name or number<input name="name" required placeholder="e.g. Smith water loss"></label><label>Status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="lost">Lost</option></select></label></div>
-        <div class="row3"><label>Loss type<select name="lossType"><option value="">Pick one</option><option>Water</option><option>Fire</option><option>Mold</option><option>Storm</option><option>Other</option></select></label><label>Inspection (date and time)<input name="inspectedAt" type="datetime-local"></label><label>Estimate sent (date and time)<input name="sentAt" type="datetime-local"></label><label>Approved or lost on<input name="decidedAt" type="date"></label></div>
-        <div class="row"><label>Job price ($)<input name="price" type="number" min="0" step="1" inputmode="decimal"></label><label>Margin (%)<input name="margin" type="number" min="-100" max="100" step="0.1" inputmode="decimal"></label></div>
-        <div class="row"><label>Supplements<input name="supplements" type="number" min="0" step="1" inputmode="numeric"></label><label>Rooms<input name="rooms" type="number" min="0" step="1" inputmode="numeric"></label></div>
-        <label>Notes<textarea name="notes" style="min-height:60px"></textarea></label>
-        <div class="inline"><button class="btn sm" type="submit" id="logSave">Save job</button><button class="btn sm ghost" type="button" id="logCancel" hidden>Cancel edit</button></div>
-        <div class="err" id="logErr" role="alert"></div>
-      </form>
-    </div>
-    <div class="card"><h2>Logged jobs</h2><div class="tw"><table class="t" id="logTable"></table></div></div>
   </section>
 
   <!-- ACCOUNT -->
@@ -156,7 +170,8 @@
 </main>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
+<script type="module">
+import {clockStep,stamp} from '/portal/clock.js';
 {
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -181,6 +196,8 @@ async function load(){
     $('#login').hidden=false;$('#app').hidden=true;if(e.status!==401)$('#loginErr').textContent=e.message;return}
   $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=S.client.company||S.you;$('#adminLink').hidden=!S.admin;$('#asBar').hidden=!(S.admin&&AS);
   render();
+  if(!location.hash&&S.programDay>=1)location.hash='log'; // once training starts, open on the numbers
+  if(queue().length)sync();
 }
 
 // ---------- render ----------
@@ -194,7 +211,7 @@ function render(){
   if(c.agreement&&c.agreement.signatureId){$('#agrLink').href='/api/portal/agreement.pdf'+(AS?'?client='+encodeURIComponent(AS):'');$('#agrLink').textContent='Your signed Client Services Agreement';$('#agrNote').textContent='Signed '+String(c.agreement.at||'').slice(0,10)+' (PDF)'}
   const go={agreement:['Sign now','/start/'],jobs:['Upload jobs','#jobs'],scorecard:['Open scorecard','#scorecard'],day1:['Schedule','#day1Card']};
   $('#onboard').innerHTML=t.onboarding.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(x.detail)}</span>${x.progress!==undefined&&!x.done?`<div class="mini"><i style="width:${x.progress*100}%"></i></div>`:''}</div><div class="act">${!x.done&&go[x.id]?`<a class="btn sm" href="${go[x.id][1]}">${go[x.id][0]}</a>`:''}</div></div>`).join('');
-  $('#program').innerHTML=t.program.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div class="act">${x.id==='log'?'<a class="btn sm ghost" href="#log">Log a job</a>':''}${/^review/.test(x.id)&&!x.done?`<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(bookUrl(S.config.reviewUrl))}">${x.scheduled?'Reschedule':'Book'}</a><button class="btn sm ghost" type="button" data-review="${x.id.slice(6)}">${x.scheduled?'Change date':'I booked it'}</button>`:''}</div></div>`).join('');
+  $('#program').innerHTML=t.program.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div class="act">${x.id==='log'?'<a class="btn sm ghost" href="#log">Time a job</a>':''}${/^review/.test(x.id)&&!x.done?`<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(bookUrl(S.config.reviewUrl))}">${x.scheduled?'Reschedule':'Book'}</a><button class="btn sm ghost" type="button" data-review="${x.id.slice(6)}">${x.scheduled?'Change date':'I booked it'}</button>`:''}</div></div>`).join('');
   $$('[data-review]').forEach(b=>b.onclick=()=>reviewPrompt(+b.dataset.review));
   // day 1
   $('#day1Book').href=bookUrl(S.config.day1Url);
@@ -276,29 +293,113 @@ $('#scoreSubmit').onclick=async()=>{const n=scoreRows().filter(r=>Object.values(
   try{S={...S,...await post('scorecard',{rows:scoreRows(),figures:figs(),submit:true})};$('#scoreTable tbody').dataset.ready='';render();toast('Scorecard submitted')}catch(x){toast(x.message)}};
 
 // ---------- metric log ----------
-function kpi(label,val,unit,target,lowGood){const hit=val!==null&&target!==undefined?(lowGood?val<=target:val>=target):null;
-  return `<div class="kpi ${hit===null?'':hit?'hit':'miss'}"><small>${label}</small><strong>${val===null?'–':fmt(val)+unit}</strong><em>${target!==undefined?`Target ${lowGood?'≤ ':''}${target}${unit}`:'&nbsp;'}</em></div>`}
+const n0=v=>v===''||v===null||v===undefined?null:+v;
+const dur=h=>{if(h===null||h===undefined)return '–';const m=Math.round(h*60);if(m<60)return m+' min';if(m<1440)return Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':'');const d=Math.round(m/144)/10;return d+(d===1?' day':' days')};
+const plural=(n,w)=>`${fmt(n)} ${w}${+n===1?'':'s'}`;
+const worked=j=>n0(j.siteMin)>0&&n0(j.writeMin)>0?(+j.siteMin+ +j.writeMin)/60:null;
+const elapsed=j=>j.inspectedAt&&j.sentAt?(new Date(j.sentAt)-new Date(j.inspectedAt))/36e5:null;
+const jobName=j=>j.name||'Job from '+when(j.inspectedAt);
+
+// Taps on the clock are kept on this device until they reach the server, so a basement with no signal loses nothing.
+const QK=()=>'edify-clock-'+S.client.id;
+const queue=()=>{try{return JSON.parse(localStorage.getItem(QK()))||[]}catch{return []}};
+const setQueue=q=>{try{localStorage.setItem(QK(),JSON.stringify(q))}catch{}};
+const withTaps=jobs=>{const m=new Map(jobs.map(j=>[j.id,j]));for(const t of queue()){const j=m.get(t.id)||(t.act==='arrive'?{id:t.id,name:'',status:'pending',createdAt:t.at}:null);if(j)m.set(t.id,clockStep(j,t.act,t.at))}return [...m.values()]};
+let syncing=null;
+function sync(){return syncing||=(async()=>{try{for(let q=queue();q.length;q=queue()){
+  try{S={...S,...await post('log/clock',q[0])}}catch(e){if(!e.status||e.status>=500||e.status===401)break;toast(e.message)}
+  setQueue(queue().slice(1))}}finally{syncing=null;renderLog()}})()}
+async function tap(id,act){const at=stamp();setQueue([...queue(),{id,act,at}]);renderLog();await sync();
+  if(act==='sent'){const j=withTaps(S.jobs).find(x=>x.id===id);if(j&&!queue().length)editJob(j,true)}}
+addEventListener('online',()=>S&&sync());
+const newJobId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+$('#arrive').onclick=()=>tap(newJobId(),'arrive');
+
+const clockText=j=>{const live=j.clock.phase==='away'?0:Math.max(0,(Date.now()-new Date(j.clock.since))/6e4),t=Math.floor(((+j.siteMin||0)+(+j.writeMin||0)+live)*60);return (t>=3600?Math.floor(t/3600)+':':'')+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+setInterval(()=>{if(S)$$('[data-clk]').forEach(e=>{const j=withTaps(S.jobs).find(x=>x.id===e.dataset.clk);if(j&&j.clock)e.textContent=clockText(j)})},1000);
+function renderClock(jobs){
+  const open=jobs.filter(j=>j.clock);
+  const step={site:['On site',[['leave','Leaving the site'],['write','Start writing here']]],away:['Clock paused',[['write','Start writing'],['sent','Estimate sent']]],writing:['Writing',[['sent','Estimate sent'],['pause','Take a break']]]};
+  $('#openJobs').innerHTML=open.map(j=>{const [label,acts]=step[j.clock.phase];if(j.clock.phase==='away'&&!(+j.writeMin>0))acts.length=1;
+    return `<div class="open ${j.clock.phase}"><div class="ophead"><b>${esc(jobName(j))}</b><span class="pill">${label}</span></div><p class="clk" data-clk="${j.id}">${clockText(j)}</p>${Date.now()-new Date(j.clock.since)>6*36e5&&j.clock.phase!=='away'?'<p class="muted">This has been running a long time. If you forgot to stop it, finish the job and fix the minutes.</p>':''}<div class="opacts">${acts.map(([a,t],i)=>`<button type="button" class="btn ${i?'ghost':''}" data-act="${a}" data-id="${j.id}">${t}</button>`).join('')}</div><button type="button" class="link2" data-drop="${j.id}">Throw this one away</button></div>`}).join('');
+  $('#arrive').className='btn big'+(open.length?' ghost':'');$('#arrive').textContent=open.length?'Start another job':"I'm on site, start the clock";
+  $$('[data-act]').forEach(b=>b.onclick=()=>tap(b.dataset.id,b.dataset.act));
+  $$('[data-drop]').forEach(b=>b.onclick=async()=>{if(!confirm('Throw away this timed job?'))return;await removeJob(b.dataset.drop)});
+  const q=queue().length;$('#offline').hidden=!q;$('#offline').textContent=q?'No signal. Your taps are saved on this device and will send when you\'re back online.':'';
+}
+async function removeJob(id){const kept=queue();setQueue(kept.filter(t=>t.id!==id));try{S={...S,...await post('log/delete',{id})};closeForm();render();toast('Deleted')}catch(x){setQueue(kept);renderLog();toast(x.message)}}
+
+function renderMoney(){
+  const M=S.money,el=$('#moneyCard'),row=(t,v,how)=>`<li><div><b>${t}</b><span>${how}</span></div><strong>${v}</strong></li>`;
+  if(!M.started){el.innerHTML=`<h2>Money back in your business</h2><p class="muted">${M.start?`This starts counting ${when(M.start)}, your Day 1.`:'This starts counting on your Day 1.'} Until then, use the clock to see how long estimates take you today.</p>`;return}
+  const neg=M.hoursValue!==null&&M.hoursValue<0,ready=M.hoursValue!==null||M.profitFound!==null;
+  el.innerHTML=`<h2>Money back in your business</h2><p class="total ${M.total>=M.target?'hit':''}">${ready?(M.total<0?'-':'')+money(Math.abs(M.total)):'–'}</p>
+  <div class="mbar" role="img" aria-label="${money(Math.max(0,M.total))} of ${money(M.target)}"><i style="width:${Math.max(0,Math.min(100,M.total/M.target*100))}%"></i></div>
+  <p class="muted">of the ${money(M.target)} you invested, ${when(M.start)} to ${when(M.end)}</p>
+  <ul class="split">${row('Hours saved',M.hoursValue===null?'–':(neg?'-':'')+money(Math.abs(M.hoursValue)),M.hoursBefore===null?'Needs your hours before EDIFY':M.hoursNow===null?'Needs a job with minutes on site and writing':`${dur(M.hoursBefore)} before, ${dur(M.hoursNow)} now, over ${plural(M.estimates,'estimate')} at $${M.rate} an hour`)}
+  ${row('Missed items caught',money(M.profitFound),M.margin===null?'Needs your usual margin':`${money(M.confirmedItems)} confirmed at your ${fmt(M.margin)}% margin${M.waitingItems?`. ${money(M.waitingItems)} more is waiting for EDIFY to confirm`:''}`)}
+  ${row('Extra profit from signed jobs',money(M.closeGP),M.closeGP===null?'Needs your margin and usual monthly profit':M.closeGP>0?`${money(M.signedGP)} signed, above your usual ${money(M.monthlyGP)}`:`${money(M.signedGP)} so far. Counts once you pass your usual ${money(M.monthlyGP)}`)}</ul>
+  ${M.extraEstimates?`<p class="room">You've freed up enough time to write ${plural(M.extraEstimates,'more estimate')}.</p>`:''}
+  <details class="how"><summary>How this is counted</summary><p>Only water, fire and mold jobs from $5,000 to $100,000 count. Hours are time on site plus time writing, never nights or waiting. Added items and signed jobs count after EDIFY checks them against your job file. This is a running total. Your official Payback Score comes from the same records after Day 30.</p></details>`;
+}
+function renderNext(){
+  const N=S.next,el=$('#nextCard'),W={
+    baseline:()=>['Add your starting numbers',`We need ${[N.hours&&'the hours one estimate takes you',N.margin&&'your usual margin'].filter(Boolean).join(' and ')||'your starting numbers'} to show what you're saving.`,N.locked?'':'<a class="btn sm" href="#scorecard">Add them</a>'],
+    follow:()=>[`Follow up on ${money(N.value)}`,`${plural(N.count,'estimate')} ${N.count===1?'has':'have'} waited more than a week for an answer. The oldest is at ${N.days} days.`,'<button class="btn sm" type="button" id="goJobs">See the jobs</button>'],
+    first:()=>['Time your next estimate','Tap the clock when you pull up to the job. Everything on this page fills in from there.',''],
+    minutes:()=>[`Add the minutes for ${plural(N.count,'job')}`,'Without time on site and time writing, a job can\'t show what you saved.',`<button class="btn sm" type="button" id="fixMin">Add minutes</button>`],
+    sitting:()=>['Write it the same day',`A typical estimate takes ${dur(N.work)} of work, then waits ${dur(N.sit)} before it goes out. Block an hour right after the site visit.`,''],
+    writing:()=>['Cut your writing time',`Writing takes ${dur(N.min/60)} on a typical job. Start the template from the intake call and load your macros before you sketch.`,''],
+    site:()=>['Tighten the site visit',`You spend ${dur(N.min/60)} on site for a typical job. Hear their story first, then measure room by room.`,''],
+    qc:()=>['Run the checklist every time',`${N.count} of your last ${plural(N.of,'estimate')} went out without it. That's where missed items get caught.`,'<a class="btn sm" href="/portal/docs/EDIFY_QC_Checklist.pdf" target="_blank" rel="noopener">Open the checklist</a>'],
+    margin:()=>['Look at your trade buckets',`Approved jobs average ${fmt(N.margin)}%, and the target is ${S.config.targets.margin}%. Bring one job to your next review and we'll find the gap.`,''],
+    good:()=>['Keep doing this','Your estimates are fast, checked and on margin. Log the next one.','']};
+  const [h,t,b]=W[N.kind]();el.innerHTML=`<small>Do this next</small><h2>${h}</h2><p>${t}</p>${b}`;
+  if($('#goJobs'))$('#goJobs').onclick=()=>$('#jobRows').scrollIntoView({behavior:'smooth',block:'center'});
+  if($('#fixMin'))$('#fixMin').onclick=()=>editJob(S.jobs.find(j=>j.id===N.id));
+}
+function renderHealth(){
+  const H=S.health,T=S.config.targets,word={good:'On target',watch:'Improving',bad:'Needs work',none:'No data yet'};
+  $('#healthLead').textContent=H.count?`${plural(H.count,'estimate')} sent in the last 30 days.`:'Fills in as you send estimates.';
+  const v=(t,why,x,val,goal)=>`<li class="${x.state}"><div><b>${t}</b><span>${why}</span></div><div class="vv"><strong>${val}</strong><span>${goal}</span></div><em>${word[x.state]}</em></li>`,pc=x=>x===null?'–':fmt(x,0)+'%';
+  $('#vitals').innerHTML=v('Speed','Arriving on site to estimate sent',H.speed,dur(H.speed.value),`Target ${T.turnaroundHours} hours`)+v('Quality','Estimates checked before sending',H.quality,pc(H.quality.value),'Target every one')+v('Profit','Average margin on approved jobs',H.margin,H.margin.value===null?'–':fmt(H.margin.value)+'%',`Target ${T.margin}%`)+v('Close rate','Approved, out of jobs decided',H.close,pc(H.close.value),`Target ${T.closeRate}%`);
+}
+function renderJobRows(jobs){
+  const R=jobs.filter(j=>!j.clock),timed=R.filter(j=>worked(j)!==null),max=Math.max(2.5,...timed.map(worked)),P=m=>m/60/max*100;
+  $('#legend').hidden=!timed.length;$('#timeLead').textContent=R.length?'Tap a job to update it.':'No jobs yet. Your first one shows up here.';
+  const st={pending:'<span class="pill">Waiting</span>',approved:'<span class="pill green">Approved</span>',lost:'<span class="pill red">Lost</span>'};
+  $('#jobRows').innerHTML=R.map(j=>{const w=worked(j),e=elapsed(j),sit=w!==null&&e!==null?e-w:null;
+    return `<li><button type="button" data-edit="${j.id}"><span class="jl"><b>${esc(jobName(j))}</b><span>${[j.sentAt?'Sent '+when(j.sentAt.slice(0,10)):'Not sent yet',j.price!==''&&j.price!=null?money(j.price):''].filter(Boolean).join(', ')}</span></span><span class="jr"><strong>${w===null?'Add minutes':dur(w)}</strong>${st[j.status]||''}</span>${w===null?'':`<span class="jb"><i class="a" style="width:${P(+j.siteMin)}%"></i><i class="b" style="width:${P(+j.writeMin)}%"></i><i class="t" style="left:${P(120)}%"></i></span>`}${sit>.5?`<span class="sit">Sat ${dur(sit)} before it went out</span>`:''}</button></li>`}).join('');
+  $$('[data-edit]').forEach(b=>b.onclick=()=>editJob(S.jobs.find(j=>j.id===b.dataset.edit)));
+}
 function renderLog(){
-  const s=S.stats,T=S.config.targets;
-  $('#kpis').innerHTML=kpi('Inspection to estimate sent',s.turnaroundHours,' hrs',T.turnaroundHours,true)+kpi('Close rate',s.closeRate,'%',T.closeRate)+kpi('Average margin (approved)',s.margin,'%',T.margin)+kpi('Sent within 2 hours',s.within2h,'%')+`<div class="kpi"><small>Jobs logged</small><strong>${s.jobs}</strong><em>${money(s.approvedValue)} approved</em></div>`;
+  const s=S.stats,jobs=withTaps(S.jobs).sort((a,b)=>new Date(b.inspectedAt||b.createdAt)-new Date(a.inspectedAt||a.createdAt));
+  renderClock(jobs);renderMoney();renderNext();renderHealth();renderJobRows(jobs);
   $('#resultsCard').hidden=!S.baseline;
   const P=S.payback;$('#pay').innerHTML=P?`<h3>Your 30-Day Payback Score</h3><div class="kpis"><div class="kpi"><small>Hours saved × $${P.rate}/hr</small><strong>${money(P.hoursValue)}</strong><em>${fmt(P.hoursSaved)} hours</em></div><div class="kpi"><small>Profit found</small><strong>${money(P.profitFound)}</strong><em>Verified added items × your margin</em></div><div class="kpi"><small>Added gross profit from closes</small><strong>${money(P.closeGP)}</strong><em>Above your monthly baseline</em></div><div class="kpi ${P.passes===null?'':P.passes?'hit':'miss'}"><small>Payback Score</small><strong>${money(P.score)}</strong><em>Goal $${P.target.toLocaleString()}</em></div></div>`:'';
   if(S.baseline){const b=S.baseline,rows=[['Inspection to estimate sent','turnaroundHours',' hrs'],['Sent within 2 hours','within2h','%'],['Average margin','margin','%'],['Days from sent to approval','daysToApproval',' days'],['Supplements per job','supplements',''],['Average job price','avgPrice','$']];
     $('#results').innerHTML='<thead><tr><th>Metric</th><th class="num">Before</th><th class="num">Now</th></tr></thead><tbody>'+rows.map(([l,k,u])=>`<tr><td>${l}</td><td class="num">${u==='$'?money(b[k]):fmt(b[k])+(b[k]===null?'':u)}</td><td class="num"><b>${u==='$'?money(s[k]):fmt(s[k])+(s[k]===null?'':u)}</b></td></tr>`).join('')+'</tbody>'}
-  const st={pending:'<span class="pill">Pending</span>',approved:'<span class="pill green">Approved</span>',lost:'<span class="pill red">Lost</span>'};
-  $('#logTable').innerHTML=S.jobs.length?'<thead><tr><th>Job</th><th>Inspected</th><th class="num">Hours to send</th><th>Status</th><th class="num">Price</th><th class="num">Margin</th><th class="num">Supps</th><th class="num">Rooms</th><th></th></tr></thead><tbody>'+S.jobs.map(j=>{const h=j.inspectedAt&&j.sentAt?(new Date(j.sentAt)-new Date(j.inspectedAt))/36e5:null;
-    return `<tr><td>${esc(j.name)}</td><td>${when(j.inspectedAt)}</td><td class="num">${h===null?'–':fmt(h)}</td><td>${st[j.status]}</td><td class="num">${money(j.price)}</td><td class="num">${j.margin===''?'–':fmt(j.margin)+'%'}</td><td class="num">${j.supplements===''?'–':j.supplements}</td><td class="num">${j.rooms===''?'–':j.rooms}</td><td><button class="x" data-edit="${j.id}">Edit</button> <button class="x" data-rm="${j.id}">Delete</button></td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="muted">No jobs logged yet. Your first one goes in the form above.</td></tr></tbody>';
-  $$('[data-edit]').forEach(b=>b.onclick=()=>editJob(S.jobs.find(j=>j.id===b.dataset.edit)));
-  $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this job from your log?'))return;try{S={...S,...await post('log/delete',{id:b.dataset.rm})};render()}catch(x){toast(x.message)}});
 }
-function editJob(j){const f=$('#logForm');for(const k of ['id','name','lossType','status','inspectedAt','sentAt','decidedAt','price','margin','supplements','rooms','notes'])f[k].value=k.endsWith('At')&&j[k]?String(j[k]).slice(0,k==='decidedAt'?10:16):(j[k]??'');
-  $('#logTitle').textContent='Edit job';$('#logCancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'})}
-function resetLog(){const f=$('#logForm');f.reset();f.id.value='';$('#logTitle').textContent='Log a job';$('#logCancel').hidden=true}
-$('#logCancel').onclick=resetLog;
-$('#logForm').addEventListener('submit',async e=>{e.preventDefault();$('#logErr').textContent='';const f=e.target;
-  if(!f.name.value.trim()){$('#logErr').textContent='Add a job name or number.';return}
-  const body=Object.fromEntries(new FormData(f));
-  try{S={...S,...await post('log',body)};resetLog();render();toast('Job saved')}catch(x){$('#logErr').textContent=x.message}});
+const JF=['id','name','lossType','status','decidedAt','price','margin','supplements','rooms','notes','siteMin','writeMin','addedItems','addedNote'];
+const localInput=v=>v?stamp(new Date(v)).slice(0,16):'';
+let editing=null;
+function outcome(){const f=$('#logForm'),v=f.status.value;$('#outcome').hidden=v==='pending';$('#marginLabel').hidden=v!=='approved';$('#decidedLabel').firstChild.textContent=v==='lost'?'Lost on':'Approved on'}
+$('#logForm').status.onchange=outcome;
+function openForm(title,lead){$('#logTitle').textContent=title;$('#logLead').textContent=lead;$('#logErr').textContent='';$('#formCard').hidden=false;outcome();$('#formCard').scrollIntoView({behavior:'smooth',block:'start'})}
+function editJob(j,justSent){if(!j)return;const f=$('#logForm');f.reset();editing=j;for(const k of JF)f[k].value=k==='decidedAt'?String(j[k]||'').slice(0,10):/Min$/.test(k)?(+j[k]||''):(j[k]??'');
+  f.inspectedAt.value=localInput(j.inspectedAt);f.sentAt.value=localInput(j.sentAt);f.usedQC.checked=!!j.usedQC;f.usedMacros.checked=!!j.usedMacros;if(!f.status.value)f.status.value='pending';
+  $('#moreFields').open=false;$('#logDelete').hidden=false;openForm(justSent?(worked(j)===null?'Estimate sent':`Sent. ${dur(worked(j))} of work.`):'Update this job',justSent?'Fill in what you know now. You can finish the rest later.':'Use your job number, not the homeowner\'s name.')}
+function closeForm(){editing=null;$('#logForm').reset();$('#logForm').id.value='';$('#formCard').hidden=true}
+$('#logHand').onclick=()=>{closeForm();$('#moreFields').open=true;$('#logDelete').hidden=true;openForm('Log a finished job','Use your job number, not the homeowner\'s name.')};
+$('#logCancel').onclick=closeForm;
+$('#logDelete').onclick=()=>{if(editing&&confirm('Delete this job from your log?'))removeJob(editing.id)};
+$('#logForm').addEventListener('submit',async e=>{e.preventDefault();$('#logErr').textContent='';const f=e.target,bad=m=>{$('#logErr').textContent=m};
+  if(!f.name.value.trim())return bad('Add a job number.');
+  if(!f.sentAt.value||!f.inspectedAt.value){$('#moreFields').open=true;return bad('Add when you arrived on site and when the estimate was sent.')}
+  const body=Object.fromEntries(new FormData(f));body.usedQC=f.usedQC.checked;body.usedMacros=f.usedMacros.checked;
+  // Keep the exact clock time unless they changed it.
+  for(const k of ['inspectedAt','sentAt'])body[k]=editing&&localInput(editing[k])===body[k]?editing[k]:stamp(new Date(body[k]));
+  try{S={...S,...await post('log',body)};closeForm();render();toast('Job saved')}catch(x){bad(x.message)}});
 
 // ---------- account ----------
 $('#acct').addEventListener('submit',async e=>{e.preventDefault();$('#acctErr').textContent='';const f=e.target;

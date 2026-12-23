@@ -20,7 +20,7 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
     files: [],                                  // { id, name, size, kind: "job"|"scorecard", chunks, uploadedAt }
     jobsDone: false,                            // client says "that's all my jobs"
     scorecard: { status: "not started", rows: [], fileIds: [], submittedAt: null },
-    figures: {},  // client-entered baseline figures (agreement 6(b)): grossMargin, monthlyGrossProfit. Estimator time is a fixed $50/hr; never ask payroll.
+    figures: {},  // client-entered baseline figures (agreement 6(b)): workHours, grossMargin, monthlyGrossProfit. Estimator time is a fixed $50/hr; never ask payroll.
     baseline: {}, // EDIFY overrides + lock: { hours, margin, monthlyGP, qc, sentAt, confirmedAt }
     balancePaid: false, trainingAttended: null,
     day1: { at: null, setBy: null },
@@ -120,10 +120,13 @@ const avg = (xs) => { const v = clean(xs); return v.length ? v.reduce((a, b) => 
 export const median = (xs) => { const v = clean(xs).sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 const hoursBetween = (a, b) => (a && b ? (new Date(b) - new Date(a)) / 3600000 : null);
 const daysBetween = (a, b) => (a && b ? (new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 86400000 : null);
+// Two different clocks. jobHours = arrival to sent, including nights and waiting: how fast the customer gets an estimate.
+// workHours = minutes on site + minutes writing: the only hours that may be valued at $50.
 export const jobHours = (j) => { const h = hoursBetween(j.inspectedAt, j.sentAt); return h !== null && h >= 0 ? h : null; };
+export const workHours = (j) => (num(j.siteMin) > 0 && num(j.writeMin) > 0 ? (num(j.siteMin) + num(j.writeMin)) / 60 : null);
 
 // Metric-log entries: { name, lossType, inspectedAt, sentAt (datetime), status pending|approved|lost, decidedAt (date),
-//   price, margin, supplements, rooms, notes } plus EDIFY-only { verifiedAdded, signedOnFile, excluded }.
+//   price, margin, supplements, rooms, notes, siteMin, writeMin, addedItems ($), addedNote, usedQC, usedMacros, clock } plus EDIFY-only { verifiedAdded, signedOnFile, excluded }.
 export function logStats(jobs) {
   const t = jobs.map(jobHours);
   const approved = jobs.filter((j) => j.status === "approved");
@@ -132,6 +135,7 @@ export function logStats(jobs) {
   return {
     jobs: jobs.length,
     turnaroundHours: median(t),
+    workHours: median(jobs.map(workHours)),
     within2h: within.length ? (100 * within.filter((h) => h <= TARGETS.turnaroundHours).length) / within.length : null,
     closeRate: decided.length ? (100 * approved.length) / decided.length : null,
     margin: avg(approved.map((j) => num(j.margin))),
@@ -166,12 +170,12 @@ export function scorecardStats(rows) {
   };
 }
 
-// 6(b): the four baseline items. Hours come from the 20 scorecard jobs; margin and monthly gross profit from the
-// figures the client enters; the QC Checklist score is set by EDIFY. EDIFY can override any value before locking.
+// 6(b): the four baseline items. Hours worked per estimate, margin and monthly gross profit are figures the client
+// enters (the scorecard's "inspection to sent" hours include nights and waiting, so they measure speed, not labor); the QC Checklist score is set by EDIFY. EDIFY can override any value before locking.
 export function proposedBaseline(c) {
   const s = scorecardStats(c.scorecard?.rows || []);
   const f = c.figures || {};
-  return { hours: s.turnaroundHours, margin: num(f.grossMargin) ?? s.margin, monthlyGP: num(f.monthlyGrossProfit), qc: null };
+  return { hours: num(f.workHours), margin: num(f.grossMargin) ?? s.margin, monthlyGP: num(f.monthlyGrossProfit), qc: null };
 }
 export function baselineFor(c) {
   const p = proposedBaseline(c), b = c.baseline || {};
@@ -196,7 +200,7 @@ export function payback(c, jobs, today = new Date()) {
   const inWindow = (j) => { const d = String(j.sentAt || "").slice(0, 10); return start && d && d >= start && d <= end; };
   const q = jobs.filter((j) => inWindow(j) && isQualifying(j));
   const sent = q.filter((j) => j.sentAt);
-  const day30Hours = median(sent.map(jobHours));
+  const day30Hours = median(sent.map(workHours));
   const hoursPerEstimate = B.hours !== null && day30Hours !== null ? B.hours - day30Hours : null;
   const hoursSaved = hoursPerEstimate !== null ? hoursPerEstimate * sent.length : null;
   const hoursValue = hoursSaved !== null ? hoursSaved * PAYBACK.hourRate : null;
@@ -228,6 +232,69 @@ export function payback(c, jobs, today = new Date()) {
     deadlines: start ? { refundBy: addDays(start, PAYBACK.refundRequestDay - 1), extensionRefundBy: addDays(start, PAYBACK.extensionRequestDay - 1) } : null,
     rate: PAYBACK.hourRate,
   };
+}
+// ---------- what the client sees every day ----------
+// A running total, kept separate from the Payback Score: EDIFY confirms the score from the job files on Day 30 (6(d)).
+export function moneyBack(c, jobs, today = new Date()) {
+  const p = payback(c, jobs, today), B = p.baseline;
+  const { start, end } = p.window;
+  const inWindow = (j) => { const d = String(j.sentAt || "").slice(0, 10); return start && d >= start && d <= end && isQualifying(j); };
+  const waiting = jobs.filter((j) => inWindow(j) && num(j.addedItems) > 0 && num(j.verifiedAdded) === null);
+  const waitingValue = waiting.reduce((s, j) => s + num(j.addedItems), 0);
+  const signedGP = B.margin !== null ? (p.signedValue * B.margin) / 100 : null;
+  const now = p.day30Hours;
+  return {
+    started: !!start && p.window.day >= 1, start, end, target: p.target, rate: p.rate,
+    total: (p.hoursValue || 0) + (p.profitFound || 0) + (p.closeGP || 0),
+    hoursValue: p.hoursValue, hoursSaved: p.hoursSaved, hoursBefore: B.hours, hoursNow: now, estimates: p.counts.sent,
+    profitFound: p.profitFound, confirmedItems: p.verifiedAdded, margin: B.margin,
+    waitingItems: waitingValue, waitingProfit: B.margin !== null ? (waitingValue * B.margin) / 100 : null,
+    closeGP: p.closeGP, signedGP, monthlyGP: B.monthlyGP,
+    extraEstimates: p.hoursSaved > 0 && now ? Math.floor(p.hoursSaved / now) : 0, // capacity: shown, never counted
+    qualifying: p.counts.qualifying, minJobs: PAYBACK.minJobs,
+  };
+}
+
+const DAY = 86400000;
+const share = (xs, f) => (xs.length ? (100 * xs.filter(f).length) / xs.length : null);
+// The four vital signs over the last 30 days. state: good | watch | bad | none. "watch" = better than where they started.
+export function health(c, jobs, today = new Date()) {
+  const recent = jobs.filter((j) => j.sentAt && today - new Date(j.sentAt) <= 30 * DAY);
+  const s = logStats(recent), B = baselineFor(c);
+  const state = (v, target, low, before) => {
+    if (v === null) return "none";
+    if (low ? v <= target : v >= target) return "good";
+    return before !== null && before !== undefined && (low ? v < before : v > before) ? "watch" : "bad";
+  };
+  const qc = share(recent, (j) => j.usedQC);
+  return {
+    count: recent.length, workHours: s.workHours,
+    speed: { value: s.turnaroundHours, target: TARGETS.turnaroundHours, state: state(s.turnaroundHours, TARGETS.turnaroundHours, true) },
+    margin: { value: s.margin, target: TARGETS.margin, before: B.margin, state: state(s.margin, TARGETS.margin, false, B.margin) },
+    quality: { value: qc, target: 100, state: state(qc, 100, false) },
+    close: { value: s.closeRate, target: TARGETS.closeRate, state: state(s.closeRate, TARGETS.closeRate, false) },
+  };
+}
+
+// The one thing worth doing next, most money first. kind tells the page which words to use.
+export function nextMove(c, jobs, today = new Date()) {
+  const f = c.figures || {}, B = baselineFor(c);
+  if (B.hours === null || B.margin === null) return { kind: "baseline", locked: c.scorecard?.status === "submitted", hours: num(f.workHours) === null, margin: B.margin === null };
+  const open = jobs.filter((j) => j.sentAt && j.status === "pending" && today - new Date(j.sentAt) > 7 * DAY);
+  if (open.length) return { kind: "follow", count: open.length, value: open.reduce((s, j) => s + (num(j.price) || 0), 0), days: Math.floor(Math.max(...open.map((j) => today - new Date(j.sentAt))) / DAY) };
+  const recent = jobs.filter((j) => j.sentAt && today - new Date(j.sentAt) <= 30 * DAY);
+  if (!recent.length) return { kind: "first" };
+  const untimed = recent.filter((j) => workHours(j) === null);
+  if (untimed.length) return { kind: "minutes", count: untimed.length, id: untimed[0].id };
+  const work = median(recent.map(workHours)), sit = median(recent.map((j) => (jobHours(j) === null ? null : Math.max(0, jobHours(j) - workHours(j)))));
+  if (sit !== null && sit > work && sit + work > TARGETS.turnaroundHours) return { kind: "sitting", sit, work };
+  const site = median(recent.map((j) => num(j.siteMin))), write = median(recent.map((j) => num(j.writeMin)));
+  if (work > TARGETS.turnaroundHours) return write >= site ? { kind: "writing", min: write } : { kind: "site", min: site };
+  const noQC = recent.filter((j) => !j.usedQC).length;
+  if (noQC) return { kind: "qc", count: noQC, of: recent.length };
+  const margin = logStats(recent).margin;
+  if (margin !== null && margin < TARGETS.margin) return { kind: "margin", margin };
+  return { kind: "good" };
 }
 const addDays = (iso, n) => new Date(new Date(iso + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 

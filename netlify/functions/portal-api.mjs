@@ -7,11 +7,12 @@ import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdmin
 import {
   getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, indexEmail, unindexEmail, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
-  payback, proposedBaseline, LOSS_TYPES, PAYBACK,
+  payback, proposedBaseline, moneyBack, health, nextMove, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
 import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
 import { backend } from "./lib/store.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
+import { clockStep, ACTS } from "../../site/portal/clock.js";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
 
 export const config = { path: "/api/portal/*" };
@@ -84,7 +85,8 @@ function session(req) {
   try { return verifyToken(readCookie(req), "session"); } catch (e) { console.error(e.message); return null; }
 }
 
-// What a client may see: no internal notes, no grades, baseline only once revealed.
+// What a client may see: no internal notes, no grades, scorecard results and the official score only once revealed.
+// The running total uses only figures the client typed in themselves or was sent in writing.
 async function clientView(c) {
   const jobs = await jobsFor(c.id);
   const out = structuredClone(c);
@@ -94,6 +96,7 @@ async function clientView(c) {
     trainingDays: trainingDays(c), programDay: programDay(c),
     baseline: c.revealed ? scorecardStats(c.scorecard.rows) : null,
     payback: c.revealed ? payback(c, jobs) : null,
+    money: moneyBack(c, jobs), health: health(c, jobs), next: nextMove(c, jobs),
     config: config_(),
   };
 }
@@ -108,7 +111,7 @@ async function adminView(c) {
   };
 }
 
-const FIGURES = ["grossMargin", "monthlyGrossProfit"]; // agreement 6(b) items the client enters; never payroll
+const FIGURES = ["workHours", "grossMargin", "monthlyGrossProfit"]; // agreement 6(b) items the client enters; never payroll
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
 const numOrBlank = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
 const isoOrBlank = (v) => { const s = str(v, 30); return !s || Number.isNaN(Date.parse(s)) ? "" : s; };
@@ -121,7 +124,8 @@ function cleanScoreRow(r = {}) {
 function cleanJob(j = {}) {
   return { name: str(j.name, 120), lossType: loss(j.lossType), inspectedAt: isoOrBlank(j.inspectedAt), sentAt: isoOrBlank(j.sentAt),
     status: ["pending", "approved", "lost"].includes(j.status) ? j.status : "pending", decidedAt: isoOrBlank(j.decidedAt),
-    price: numOrBlank(j.price), margin: numOrBlank(j.margin), supplements: numOrBlank(j.supplements), rooms: numOrBlank(j.rooms), notes: str(j.notes, 1000) };
+    price: numOrBlank(j.price), margin: numOrBlank(j.margin), supplements: numOrBlank(j.supplements), rooms: numOrBlank(j.rooms), notes: str(j.notes, 1000),
+    siteMin: numOrBlank(j.siteMin), writeMin: numOrBlank(j.writeMin), addedItems: numOrBlank(j.addedItems), addedNote: str(j.addedNote, 300), usedQC: !!j.usedQC, usedMacros: !!j.usedMacros };
 }
 
 async function readJson(req) { try { return await req.json(); } catch { return {}; } }
@@ -317,7 +321,7 @@ export default async (req) => {
     if (r === "export" && method === "GET") {
       const c = await getClient(url.searchParams.get("id")); if (!c) return err("Not found", 404);
       const jobs = await jobsFor(c.id);
-      const cols = ["name", "inspectedAt", "sentAt", "status", "decidedAt", "price", "margin", "supplements", "rooms", "notes"];
+      const cols = ["name", "inspectedAt", "sentAt", "status", "decidedAt", "price", "margin", "supplements", "rooms", "siteMin", "writeMin", "addedItems", "addedNote", "verifiedAdded", "usedQC", "usedMacros", "notes"];
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const csv = [cols.join(","), ...jobs.map((j) => cols.map((k) => q(j[k])).join(","))].join("\n");
       return new Response(csv, { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${(c.company || c.email).replace(/[^\w.-]+/g, "_")}_metric_log.csv"` } });
@@ -452,7 +456,21 @@ export default async (req) => {
     const old = (await store().get(key, { type: "json" })) || { id, createdAt: new Date().toISOString(), by: who.email };
     const j = { ...old, ...cleanJob(b), id, updatedAt: new Date().toISOString() };
     if (!j.name && !j.inspectedAt) return err("Add a job name or the inspection time.");
+    if (j.sentAt && j.inspectedAt && new Date(j.sentAt) < new Date(j.inspectedAt)) return err("The estimate can't be sent before you arrived. Check the two times.");
+    if (j.sentAt) j.clock = null;
     await store().setJSON(key, j);
+    return json(await clientView(c));
+  }
+  // One tap on the job clock. The page sends the time of the tap, so a tap made with no signal still counts from when it happened.
+  if (route === "log/clock" && method === "POST") {
+    const b = await readJson(req);
+    const at = isoOrBlank(b.at);
+    if (!/^[\w]{6,20}$/.test(b.id || "") || !ACTS.includes(b.act) || !at || new Date(at) > Date.now() + 5 * 60000) return err("Bad clock entry");
+    const key = `jobs/${c.id}/${b.id}`;
+    const old = await store().get(key, { type: "json" });
+    if (!old && b.act !== "arrive") return err("That job is no longer in your log.", 404);
+    const j = clockStep(old || { ...cleanJob({ name: b.name }), id: b.id, createdAt: new Date().toISOString(), by: who.email }, b.act, at);
+    if (j !== old) await store().setJSON(key, { ...j, updatedAt: new Date().toISOString() });
     return json(await clientView(c));
   }
   if (route === "log/delete" && method === "POST") {

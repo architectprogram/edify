@@ -1,6 +1,7 @@
 // node --test test/*.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { clockStep } from "../site/portal/clock.js";
 process.env.PORTAL_LOCAL_STORE = "1";
 process.env.PORTAL_DEV_LINKS = "1";
 process.env.PORTAL_SECRET = "test-secret-test-secret-test";
@@ -60,8 +61,8 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   const back = new Uint8Array(await (await call(`files/${f.id}/1`, { cookie: ck })).arrayBuffer());
   assert.deepEqual(back, big.slice(st.chunkSize));
 
-  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", lossType: "Water", hours: 30, days: 5, margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x", grossMargin: "41" }, submit: true } })).json();
-  assert.deepEqual(me.client.figures, { grossMargin: 41, monthlyGrossProfit: "" }); // never stores payroll
+  me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", lossType: "Water", hours: 30, days: 5, margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x", grossMargin: "41", workHours: "6" }, submit: true } })).json();
+  assert.deepEqual(me.client.figures, { workHours: 6, grossMargin: 41, monthlyGrossProfit: "" }); // never stores payroll
   assert.equal(me.client.scorecard.status, "submitted"); assert.equal(me.baseline, null);
   me = await (await call("day1", { method: "POST", cookie: ck, body: { at: "2026-12-18T08:00" } })).json();
   assert.deepEqual(me.trainingDays, ["2026-12-18", "2026-12-21", "2026-12-22"]);
@@ -134,10 +135,10 @@ test("passwords: set from a one-time link, sign in, wrong password, lockout, adm
 });
 
 test("Payback Score follows agreement v1.2 section 6", () => {
-  // Baseline: median 24 h from the 20 jobs, 40% margin, $20,000 monthly gross profit.
-  const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { grossMargin: 40, monthlyGrossProfit: 20000 },
+  // Baseline: 24 hours worked per estimate, 40% margin, $20,000 monthly gross profit.
+  const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { workHours: 24, grossMargin: 40, monthlyGrossProfit: 20000 },
     scorecard: { rows: [{ hours: 20 }, { hours: 24 }, { hours: 30 }] }, baseline: { sentAt: "2026-12-18T10:00:00Z" } };
-  const job = (d, h, extra = {}) => ({ inspectedAt: `${d}T08:00`, sentAt: `${d}T${String(8 + h).padStart(2, "0")}:00`, createdAt: `${d}T${String(8 + h).padStart(2, "0")}:30`, price: 20000, lossType: "Water", status: "pending", ...extra });
+  const job = (d, h, extra = {}) => ({ inspectedAt: `${d}T08:00`, sentAt: `${d}T${String(8 + h).padStart(2, "0")}:00`, createdAt: `${d}T${String(8 + h).padStart(2, "0")}:30`, siteMin: 60, writeMin: h * 60 - 60, price: 20000, lossType: "Water", status: "pending", ...extra });
   const jobs = [
     job("2026-12-22", 2), job("2026-12-23", 2), job("2026-12-28", 4, { status: "approved", signedOnFile: true, price: 60000, verifiedAdded: 1500 }),
     job("2026-12-29", 2, { status: "approved", signedOnFile: false }),           // approved but no contract on file: not counted as signed
@@ -158,4 +159,64 @@ test("Payback Score follows agreement v1.2 section 6", () => {
   assert.equal(p.deadlines.refundBy, "2027-02-02");                            // Day 44
   // close GP never goes below zero
   assert.equal(L.payback({ ...c, figures: { grossMargin: 40, monthlyGrossProfit: 999999 } }, jobs).closeGP, 0);
+});
+
+test("job clock: only time on the job counts, repeats and bad order change nothing", () => {
+  const at = (h, m = 0) => `2026-12-22T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00-06:00`;
+  let j = clockStep({ id: "a" }, "arrive", at(9));
+  assert.equal(clockStep(j, "arrive", at(10)), j);          // already running
+  assert.equal(clockStep(j, "pause", at(10)), j);           // not writing yet
+  j = clockStep(j, "leave", at(9, 20));
+  j = clockStep(j, "write", at(13));
+  j = clockStep(j, "pause", at(13, 20));
+  j = clockStep(j, "write", at(14));
+  j = clockStep(j, "sent", at(14, 15));
+  assert.equal(j.siteMin, 20); assert.equal(j.writeMin, 35); assert.equal(j.clock, null);
+  assert.equal(clockStep(j, "sent", at(16)), j); assert.equal(clockStep(j, "arrive", at(16)), j);
+  assert.equal(L.jobHours(j), 5.25);                         // arrival to sent
+  assert.equal(L.workHours(j), 55 / 60);                     // work only
+});
+
+test("nights and waiting are never valued as hours saved", () => {
+  const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { workHours: 5, grossMargin: 40, monthlyGrossProfit: 20000 }, scorecard: { rows: [{ hours: 96 }] } };
+  const job = { inspectedAt: "2026-12-22T09:00:00-06:00", sentAt: "2026-12-24T09:00:00-06:00", createdAt: "2026-12-22T15:00:00Z", siteMin: 60, writeMin: 60, price: 20000, lossType: "Water", status: "pending", addedItems: 1000 };
+  const m = L.moneyBack(c, [job], new Date("2026-12-28T12:00:00Z"));
+  assert.equal(m.hoursSaved, 3); assert.equal(m.hoursValue, 150); assert.equal(m.extraEstimates, 1);
+  assert.equal(m.profitFound, 0); assert.equal(m.waitingItems, 1000); assert.equal(m.waitingProfit, 400); assert.equal(m.total, 150); // unconfirmed items don't count
+  assert.equal(L.moneyBack(c, [{ ...job, verifiedAdded: 1000 }], new Date("2026-12-28T12:00:00Z")).total, 550);
+  assert.equal(L.health(c, [job], new Date("2026-12-28T12:00:00Z")).speed.value, 48);
+  // the same job on a slower-than-before pace shows a loss, not zero
+  assert.equal(L.moneyBack({ ...c, figures: { ...c.figures, workHours: 1 } }, [job], new Date("2026-12-28T12:00:00Z")).hoursValue, -50);
+});
+
+test("next move: starting numbers, old pending money, sitting estimates, then checklist", () => {
+  const T = new Date("2027-01-04T12:00:00Z");
+  const c = { reviews: [], figures: { workHours: 5, grossMargin: 40 }, scorecard: { rows: [] } };
+  const job = (x = {}) => ({ id: "j", inspectedAt: "2027-01-02T09:00:00Z", sentAt: "2027-01-02T10:50:00Z", siteMin: 50, writeMin: 60, price: 9000, status: "approved", margin: 45, usedQC: true, ...x });
+  const kind = (jobs, cl = c) => L.nextMove(cl, jobs, T).kind;
+  assert.equal(kind([job()], { ...c, figures: {} }), "baseline");
+  assert.deepEqual(L.nextMove(c, [job({ status: "pending", sentAt: "2026-12-24T10:00:00Z", inspectedAt: "2026-12-24T09:00:00Z" })], T), { kind: "follow", count: 1, value: 9000, days: 11 });
+  assert.equal(kind([]), "first");
+  assert.equal(kind([job({ writeMin: "" })]), "minutes");
+  assert.equal(kind([job({ sentAt: "2027-01-03T10:50:00Z" })]), "sitting");
+  assert.equal(kind([job({ writeMin: 100, sentAt: "2027-01-02T11:40:00Z" })]), "writing");
+  assert.equal(kind([job({ usedQC: false })]), "qc");
+  assert.equal(kind([job({ margin: 30 })]), "margin");
+  assert.equal(kind([job()]), "good");
+});
+
+test("clock route: saves taps, survives a replay, client sees the running total but not the scorecard", async () => {
+  await L.createClient({ email: "clock@acme.test", name: "Sam" });
+  const ck = sess("clock@acme.test", "client"), id = "clockjob123";
+  const tap = (act, minsAgo, over = {}) => call("log/clock", { method: "POST", cookie: ck, body: { id, act, at: new Date(Date.now() - minsAgo * 60000).toISOString(), ...over } });
+  assert.equal((await tap("write", 100)).status, 404);
+  assert.equal((await tap("arrive", 100)).status, 200);
+  assert.equal((await tap("arrive", 100)).status, 200);      // the same tap sent twice
+  await tap("leave", 70); await tap("write", 40);
+  assert.equal((await tap("sent", -60)).status, 400);        // a time in the future
+  const me = await (await tap("sent", 5)).json();
+  assert.equal(me.jobs.length, 1); assert.equal(me.jobs[0].siteMin, 30); assert.equal(me.jobs[0].writeMin, 35);
+  assert.equal(me.next.kind, "baseline"); assert.equal(me.payback, null); assert.equal(me.baseline, null); assert.equal(me.money.started, false);
+  const bad = await call("log", { method: "POST", cookie: ck, body: { name: "x", inspectedAt: "2026-12-22T10:00:00Z", sentAt: "2026-12-22T09:00:00Z" } });
+  assert.equal(bad.status, 400);
 });
