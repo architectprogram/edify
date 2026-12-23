@@ -187,14 +187,14 @@ test("speed and close rate count from Day 1, and waiting is never valued as hour
   assert.deepEqual(p.speed, { now: 2, before: 5, target: 2, count: 3 });
   assert.deepEqual(p.close, { now: 50, before: 55, target: 95, signed: 1, decided: 2 });
   assert.equal(p.saved.hours, 9); assert.equal(p.saved.dollars, 450);          // 3 timed jobs x 3 hours, though each sat for two days
-  assert.deepEqual(p.guard, { checked: 1, sent: 4, budgets: 1, signed: 1 });
+  assert.deepEqual(p.guard, { checked: 1, sent: 4, budgets: 1, signed: 1, margin: null });
   assert.equal(L.progress({ ...c, scorecard: { rows: [{ siteMin: 30, writeMin: 30 }] } }, [job()], T).saved.hours, -1); // slower shows as a loss
   assert.equal(L.progress({ ...c, day1: { at: null } }, [job()], T).saved.hours, null);
 });
 
 test("next move: starting numbers, old pending money, checklist, then speed and the PM budget", () => {
   const T = new Date("2027-01-04T12:00:00Z");
-  const c = { reviews: [], figures: { closeRate: 55, grossMargin: 40 }, scorecard: { rows: [{ siteMin: 60, writeMin: 240, price: 17000 }] } };
+  const c = { reviews: [], figures: { closeRate: 55 }, scorecard: { rows: [{ siteMin: 60, writeMin: 240, price: 17000 }] } };
   const job = (x = {}) => ({ id: "j", inspectedAt: "2027-01-02T09:00:00Z", sentAt: "2027-01-02T10:50:00Z", siteMin: 50, writeMin: 60, price: 9000, status: "approved", pmBudget: "Y", usedQC: true, ...x });
   const kind = (jobs, cl = c) => L.nextMove(cl, jobs, T).kind;
   assert.equal(kind([job()], { ...c, figures: {} }), "baseline");
@@ -224,13 +224,12 @@ test("clock route: saves taps, survives a replay, client sees the running total 
   assert.equal(bad.status, 400);
 });
 
-test("value equation: the 6 hour, 7 of 10 month against the 2 hour, 9 of 10 month", () => {
-  const before = { hours: 6, closeRate: 70, avgPrice: 17000, margin: 40 }, after = { hours: 2, closeRate: 90, avgPrice: 17000 };
-  const v = L.valueAdded(before, after, 10);
-  assert.ok(Math.abs(v.before - 4460) < 1e-6 && Math.abs(v.now - 6020) < 1e-6 && Math.abs(v.added - 15600) < 1e-6);
-  assert.ok(Math.abs(L.valueAdded(before, { ...after, closeRate: 60 }, 10).added + 4800) < 1e-6); // a worse month shows as a loss
-  assert.ok(L.valueAdded(before, { ...after, avgPrice: 20000 }, 10, "actual").added > 15600);
-  assert.ok(Math.abs(L.valueAdded(before, { ...after, avgPrice: 20000 }, 10, "start").added - 15600) < 1e-6);
-  assert.equal(L.valueAdded({ ...before, margin: null }, after, 10).added, null);
-  assert.equal(L.valueAdded(before, { ...after, closeRate: null }, 10).added, null);               // nothing decided yet
+test("sales per estimating hour: 6 hours and 7 of 10 against 2 hours and 9 of 10", () => {
+  const before = { hours: 6, closeRate: 70, avgPrice: 17000 }, near = (a, b, d = 0.5) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
+  const s = L.score(before, { hours: 2, closeRate: 90, avgPrice: 17000 });
+  near(s.before, 1983); near(s.now, 7650); near(s.target, 8075); near(s.times, 3.86, 0.01);
+  near(L.score(before, { ...before, hours: 3 }).times, 2, 1e-9);                      // speed alone can double it
+  assert.ok(L.score(before, { hours: 6, closeRate: 50, avgPrice: 17000 }).times < 1); // a worse month shows as lower
+  assert.equal(L.score(before, { hours: 2, closeRate: null, avgPrice: 17000 }).times, null);
+  assert.equal(L.score({ ...before, closeRate: null }, before).times, null);
 });

@@ -228,24 +228,20 @@ export function payback(c, jobs, today = new Date()) {
     rate: PAYBACK.hourRate,
   };
 }
-// ---------- the value equation ----------
-// Value of one estimate = close rate x average job size x margin - hours per estimate x $50.
-// Run on the starting numbers and again on the numbers since Day 1. The difference x estimates sent is the value added.
-// Margin is the client's usual margin, locked at the start, so nothing waits on final job costs. Expected dollars, not collected dollars.
-export const VALUE = {
-  sizeBasis: "actual", // "actual": each side uses its own average job size. "start": the starting job size is used on both sides.
-};
-export const estimateValue = ({ hours, closeRate, avgPrice, margin }) =>
-  [hours, closeRate, avgPrice, margin].some((x) => x === null || x === undefined) ? null : (closeRate / 100) * avgPrice * (margin / 100) - hours * PAYBACK.hourRate;
-export function valueAdded(before, after, count, sizeBasis = VALUE.sizeBasis) {
-  const now = { ...after, margin: before.margin, avgPrice: sizeBasis === "start" ? before.avgPrice : after.avgPrice };
-  const was = estimateValue(before), is = estimateValue(now), ready = was !== null && is !== null && count > 0;
-  return { before: was, now: is, count, margin: before.margin, rate: PAYBACK.hourRate, added: ready ? (is - was) * count : null };
+// ---------- the headline score ----------
+// Sales per estimating hour = close rate x average job size / hours per estimate. Run on the starting numbers and again since Day 1.
+// The number of estimates cancels out, so a slow month for leads can't move it. Margin is a guardrail and is never part of the score.
+export const salesPerHour = ({ hours, closeRate, avgPrice }) =>
+  [hours, closeRate, avgPrice].some((x) => x === null || x === undefined) || hours <= 0 ? null : ((closeRate / 100) * avgPrice) / hours;
+export function score(before, after) {
+  const was = salesPerHour(before), now = salesPerHour(after);
+  return { before: was, now, times: was > 0 && now !== null ? now / was : null,
+    target: salesPerHour({ hours: TARGETS.turnaroundHours, closeRate: TARGETS.closeRate, avgPrice: before.avgPrice }) };
 }
 
 // ---------- what the client sees every day ----------
 const DAY = 86400000;
-// The value equation, speed, close rate and job size since Day 1 (every job so far, before that), next to where they started,
+// Sales per estimating hour, speed, close rate and job size since Day 1 (every job so far, before that), next to where they started,
 // plus the two guardrails. Only qualifying jobs count, so every number on the screen comes from the same jobs.
 export function progress(c, jobs, today = new Date()) {
   const B = baselineFor(c), day1 = trainingDays(c)[0] || null;
@@ -256,19 +252,19 @@ export function progress(c, jobs, today = new Date()) {
   const saved = started && B.hours !== null && timed.length ? timed.reduce((t, j) => t + B.hours - workHours(j), 0) : null;
   return {
     started, since: started ? day1 : null, sent: sent.length, skipped: all.length - sent.length,
-    value: valueAdded(B, { hours: s.workHours, closeRate: s.closeRate, avgPrice: s.avgPrice }, started ? sent.length : 0),
+    score: score(B, { hours: s.workHours, closeRate: s.closeRate, avgPrice: s.avgPrice }),
     size: { now: s.avgPrice, before: B.avgPrice },
     speed: { now: s.workHours, before: B.hours, target: TARGETS.turnaroundHours, count: timed.length },
     close: { now: s.closeRate, before: B.closeRate, target: TARGETS.closeRate, signed: s.signed, decided: s.decided },
     saved: { hours: saved, dollars: saved === null ? null : saved * PAYBACK.hourRate, rate: PAYBACK.hourRate },
-    guard: { checked: sent.filter((j) => j.usedQC).length, sent: sent.length, budgets: signed.filter((j) => j.pmBudget === "Y").length, signed: signed.length },
+    guard: { checked: sent.filter((j) => j.usedQC).length, sent: sent.length, budgets: signed.filter((j) => j.pmBudget === "Y").length, signed: signed.length, margin: B.margin },
   };
 }
 
 // The one thing worth doing next. kind tells the page which words to use.
 export function nextMove(c, jobs, today = new Date()) {
   const B = baselineFor(c);
-  const need = { hours: B.hours === null, close: B.closeRate === null, size: B.avgPrice === null, margin: B.margin === null };
+  const need = { hours: B.hours === null, close: B.closeRate === null, size: B.avgPrice === null };
   if (Object.values(need).some(Boolean)) return { kind: "baseline", locked: c.scorecard?.status === "submitted", ...need };
   const open = jobs.filter((j) => j.sentAt && j.status === "pending" && today - new Date(j.sentAt) > 7 * DAY);
   if (open.length) return { kind: "follow", count: open.length, value: open.reduce((s, j) => s + (num(j.price) || 0), 0), days: Math.floor(Math.max(...open.map((j) => today - new Date(j.sentAt))) / DAY) };
