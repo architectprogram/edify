@@ -1,7 +1,8 @@
 EDIFY Key Metric Scorecard,,,,,,,,,
-"List the 20 best written jobs you upload as .esx files, one row per job. These 20 jobs set your baseline and build your macros. Fill in what you can; blank cells are fine.",,,,,,,,,
-"Dates as MM/DD/YYYY. Hours = hours from inspection to estimate sent, if you know it. Margin = gross margin % on the final job.",,,,,,,,,
-#,Job name or number,Inspection date,Estimate sent date,Hours inspection to sent (if known),Approved date,Number of supplements,Final price ($),Margin (%),Number of rooms
+"List the 20 best written jobs you upload as .esx files, one row per job. A best guess is fine.",,,,,,,,,
+"Times are minutes worked. Leave out nights, driving and waiting. Use job numbers only, no homeowner names or addresses.",,,,,,,,,
+"Out of your last 20 estimates, how many were signed?",,,,,,,,,
+#,Job number,Type of job (Water/Fire/Mold/Storm/Remodel/Other),Rooms,City,Time on site (min),Time estimating (min),Trades,PM budget built (Y/N),Total price ($)
 1,,,,,,,,,
 2,,,,,,,,,
 3,,,,,,,,,

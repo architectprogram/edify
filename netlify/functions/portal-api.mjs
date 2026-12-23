@@ -7,11 +7,12 @@ import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdmin
 import {
   getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, indexEmail, unindexEmail, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
-  payback, proposedBaseline, LOSS_TYPES, PAYBACK,
+  payback, proposedBaseline, progress, nextMove, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
 import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
 import { backend } from "./lib/store.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
+import { clockStep, ACTS } from "../../site/portal/clock.js";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
 
 export const config = { path: "/api/portal/*" };
@@ -84,7 +85,8 @@ function session(req) {
   try { return verifyToken(readCookie(req), "session"); } catch (e) { console.error(e.message); return null; }
 }
 
-// What a client may see: no internal notes, no grades, baseline only once revealed.
+// What a client may see: no internal notes, no grades, scorecard results and the official score only once revealed.
+// The starting speed and close rate are the client's own entries (or the baseline EDIFY sent them in writing).
 async function clientView(c) {
   const jobs = await jobsFor(c.id);
   const out = structuredClone(c);
@@ -92,37 +94,35 @@ async function clientView(c) {
   return {
     client: out, jobs, stats: logStats(jobs), tasks: tasksFor(c, jobs.length),
     trainingDays: trainingDays(c), programDay: programDay(c),
-    baseline: c.revealed ? scorecardStats(c.scorecard.rows) : null,
+    baseline: c.revealed ? scorecardStats(c.scorecard.rows, c.figures) : null,
     payback: c.revealed ? payback(c, jobs) : null,
+    progress: progress(c, jobs), next: nextMove(c, jobs),
     config: config_(),
   };
 }
 
 async function adminView(c) {
   const jobs = await jobsFor(c.id);
-  const current = logStats(jobs), baseline = scorecardStats(c.scorecard.rows);
+  const current = logStats(jobs), baseline = scorecardStats(c.scorecard.rows, c.figures);
   return {
     client: c, jobs, tasks: tasksFor(c, jobs.length), trainingDays: trainingDays(c), programDay: programDay(c),
     current, currentGrades: gradeAll(current), baseline, baselineGrades: gradeAll(baseline), config: config_(),
-    payback: payback(c, jobs), proposedBaseline: proposedBaseline(c),
+    payback: payback(c, jobs), progress: progress(c, jobs), proposedBaseline: proposedBaseline(c),
   };
 }
 
-const FIGURES = ["grossMargin", "monthlyGrossProfit"]; // agreement 6(b) items the client enters; never payroll
+const FIGURES = ["closeRate", "grossMargin"]; // the two starting figures the client enters; never payroll or profit totals
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
 const numOrBlank = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v));
 const isoOrBlank = (v) => { const s = str(v, 30); return !s || Number.isNaN(Date.parse(s)) ? "" : s; };
 
 const loss = (v) => (LOSS_TYPES.includes(v) ? v : "");
-function cleanScoreRow(r = {}) {
-  return { name: str(r.name, 120), lossType: loss(r.lossType), rooms: numOrBlank(r.rooms), inspected: isoOrBlank(r.inspected), hours: numOrBlank(r.hours),
-    days: numOrBlank(r.days), supplements: numOrBlank(r.supplements), price: numOrBlank(r.price), margin: numOrBlank(r.margin), notes: str(r.notes, 200) };
-}
-function cleanJob(j = {}) {
-  return { name: str(j.name, 120), lossType: loss(j.lossType), inspectedAt: isoOrBlank(j.inspectedAt), sentAt: isoOrBlank(j.sentAt),
-    status: ["pending", "approved", "lost"].includes(j.status) ? j.status : "pending", decidedAt: isoOrBlank(j.decidedAt),
-    price: numOrBlank(j.price), margin: numOrBlank(j.margin), supplements: numOrBlank(j.supplements), rooms: numOrBlank(j.rooms), notes: str(j.notes, 1000) };
-}
+const yn = (v) => (v === "Y" || v === "N" ? v : "");
+const nine = (r) => ({ name: str(r.name, 120), lossType: loss(r.lossType), rooms: numOrBlank(r.rooms), location: str(r.location, 80), siteMin: numOrBlank(r.siteMin),
+  writeMin: numOrBlank(r.writeMin), trades: numOrBlank(r.trades), pmBudget: yn(r.pmBudget), price: numOrBlank(r.price) });
+const cleanScoreRow = (r = {}) => nine(r || {});
+const cleanJob = (j = {}) => ({ ...nine(j), inspectedAt: isoOrBlank(j.inspectedAt), sentAt: isoOrBlank(j.sentAt),
+  status: ["pending", "approved", "lost"].includes(j.status) ? j.status : "pending", usedQC: !!j.usedQC });
 
 async function readJson(req) { try { return await req.json(); } catch { return {}; } }
 
@@ -239,7 +239,7 @@ export default async (req) => {
     if (r === "clients" && method === "GET") {
       const list = await allClients();
       const rows = await Promise.all(list.map(async (c) => {
-        const jobs = await jobsFor(c.id); const s = logStats(jobs); const b = scorecardStats(c.scorecard.rows);
+        const jobs = await jobsFor(c.id); const s = logStats(jobs); const b = scorecardStats(c.scorecard.rows, c.figures);
         const t = tasksFor(c, jobs.length);
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
           onboardingLeft: t.onboardingLeft, nextTask: t.onboarding.find((x) => !x.done)?.title || null,
@@ -293,7 +293,7 @@ export default async (req) => {
       if ("trainingAttended" in p) c.trainingAttended = p.trainingAttended === null ? null : !!p.trainingAttended;
       if (p.baseline && typeof p.baseline === "object") {
         const nb = c.baseline || {};
-        for (const k of ["hours", "margin", "monthlyGP", "qc"]) if (k in p.baseline) nb[k] = numOrBlank(p.baseline[k]);
+        for (const k of ["hours", "closeRate", "avgPrice", "margin", "monthlyGP", "qc"]) if (k in p.baseline) nb[k] = numOrBlank(p.baseline[k]);
         if ("sent" in p.baseline) nb.sentAt = p.baseline.sent ? nb.sentAt || new Date().toISOString() : null;
         if ("confirmed" in p.baseline) nb.confirmedAt = p.baseline.confirmed ? nb.confirmedAt || new Date().toISOString() : null;
         c.baseline = nb;
@@ -317,7 +317,7 @@ export default async (req) => {
     if (r === "export" && method === "GET") {
       const c = await getClient(url.searchParams.get("id")); if (!c) return err("Not found", 404);
       const jobs = await jobsFor(c.id);
-      const cols = ["name", "inspectedAt", "sentAt", "status", "decidedAt", "price", "margin", "supplements", "rooms", "notes"];
+      const cols = ["name", "lossType", "rooms", "location", "siteMin", "writeMin", "status", "trades", "pmBudget", "price", "usedQC", "timed", "inspectedAt", "sentAt"];
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const csv = [cols.join(","), ...jobs.map((j) => cols.map((k) => q(j[k])).join(","))].join("\n");
       return new Response(csv, { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${(c.company || c.email).replace(/[^\w.-]+/g, "_")}_metric_log.csv"` } });
@@ -421,7 +421,7 @@ export default async (req) => {
     const b = await readJson(req);
     if (c.scorecard.status === "submitted" && !admin && !b.reopen) return err("Your scorecard is already submitted. Email us to change it.");
     c.scorecard.rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, SCORECARD_ROWS).map(cleanScoreRow);
-    if (b.figures && typeof b.figures === "object") c.figures = Object.fromEntries(FIGURES.map((k) => [k, numOrBlank(b.figures[k])]));
+    if (b.figures && typeof b.figures === "object") c.figures = { ...c.figures, ...Object.fromEntries(FIGURES.map((k) => [k, numOrBlank(b.figures[k])])) };
     c.scorecard.status = b.submit ? "submitted" : "draft";
     if (b.submit) c.scorecard.submittedAt = new Date().toISOString();
     await saveClient(c);
@@ -452,7 +452,22 @@ export default async (req) => {
     const old = (await store().get(key, { type: "json" })) || { id, createdAt: new Date().toISOString(), by: who.email };
     const j = { ...old, ...cleanJob(b), id, updatedAt: new Date().toISOString() };
     if (!j.name && !j.inspectedAt) return err("Add a job name or the inspection time.");
+    if (j.sentAt && j.inspectedAt && new Date(j.sentAt) < new Date(j.inspectedAt)) return err("The estimate can't be sent before you arrived. Check the two times.");
+    j.timed = !!old?.timed && String(j.siteMin) === String(old.siteMin) && String(j.writeMin) === String(old.writeMin);
+    if (j.sentAt) j.clock = null;
     await store().setJSON(key, j);
+    return json(await clientView(c));
+  }
+  // One tap on the job clock. The page sends the time of the tap, so a tap made with no signal still counts from when it happened.
+  if (route === "log/clock" && method === "POST") {
+    const b = await readJson(req);
+    const at = isoOrBlank(b.at);
+    if (!/^[\w]{6,20}$/.test(b.id || "") || !ACTS.includes(b.act) || !at || new Date(at) > Date.now() + 5 * 60000) return err("Bad clock entry");
+    const key = `jobs/${c.id}/${b.id}`;
+    const old = await store().get(key, { type: "json" });
+    if (!old && b.act !== "arrive") return err("That job is no longer in your log.", 404);
+    const j = clockStep(old || { ...cleanJob({ name: b.name }), id: b.id, createdAt: new Date().toISOString(), by: who.email }, b.act, at);
+    if (j !== old) await store().setJSON(key, { ...j, updatedAt: new Date().toISOString() });
     return json(await clientView(c));
   }
   if (route === "log/delete" && method === "POST") {
