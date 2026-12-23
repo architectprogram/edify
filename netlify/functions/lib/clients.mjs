@@ -248,13 +248,17 @@ export function progress(c, jobs, today = new Date()) {
   const started = !!day1 && programDay(c, today) >= 1;
   const all = jobs.filter((j) => j.sentAt && (!started || String(j.sentAt).slice(0, 10) >= day1)), sent = all.filter(isQualifying);
   const s = logStats(sent), timed = sent.filter((j) => workHours(j) !== null);
+  // Estimates timed by the job clock rather than typed in: before Day 1 (a measured baseline) and since.
+  const early = day1 ? jobs.filter((j) => j.sentAt && String(j.sentAt).slice(0, 10) < day1 && isQualifying(j)) : [];
+  const clocked = (xs) => { const t = xs.filter((j) => j.timed && workHours(j) !== null); return { count: t.length, hours: median(t.map(workHours)) }; };
   const signed = sent.filter((j) => j.status === "approved");
   const saved = started && B.hours !== null && timed.length ? timed.reduce((t, j) => t + B.hours - workHours(j), 0) : null;
   return {
     started, since: started ? day1 : null, sent: sent.length, skipped: all.length - sent.length,
     score: score(B, { hours: s.workHours, closeRate: s.closeRate, avgPrice: s.avgPrice }),
     size: { now: s.avgPrice, before: B.avgPrice },
-    speed: { now: s.workHours, before: B.hours, target: TARGETS.turnaroundHours, count: timed.length },
+    speed: { now: s.workHours, before: B.hours, target: TARGETS.turnaroundHours, count: timed.length,
+      faster: B.hours > 0 && s.workHours !== null ? 100 * (1 - s.workHours / B.hours) : null, clocked: { before: clocked(early), now: clocked(sent) } },
     close: { now: s.closeRate, before: B.closeRate, target: TARGETS.closeRate, signed: s.signed, decided: s.decided },
     saved: { hours: saved, dollars: saved === null ? null : saved * PAYBACK.hourRate, rate: PAYBACK.hourRate },
     guard: { checked: sent.filter((j) => j.usedQC).length, sent: sent.length, budgets: signed.filter((j) => j.pmBudget === "Y").length, signed: signed.length, margin: B.margin },

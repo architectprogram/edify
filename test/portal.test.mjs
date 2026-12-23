@@ -184,7 +184,9 @@ test("speed and close rate count from Day 1, and waiting is never valued as hour
   const job = (x = {}) => ({ inspectedAt: "2026-12-22T09:00:00-06:00", sentAt: "2026-12-24T09:00:00-06:00", siteMin: 60, writeMin: 60, price: 20000, status: "pending", ...x });
   const p = L.progress(c, [job({ status: "approved", usedQC: true, pmBudget: "Y" }), job({ status: "lost" }), job(), job({ writeMin: "" }), job({ sentAt: "2026-12-10T09:00:00-06:00", writeMin: 600 })], T);
   assert.equal(p.sent, 4);                                                     // the job before Day 1 is left out
-  assert.deepEqual(p.speed, { now: 2, before: 5, target: 2, count: 3 });
+  assert.deepEqual(p.speed, { now: 2, before: 5, target: 2, count: 3, faster: 60, clocked: { before: { count: 0, hours: null }, now: { count: 0, hours: null } } });
+  const k = L.progress(c, [job({ timed: true }), job(), job({ timed: true, sentAt: "2026-12-10T09:00:00-06:00", writeMin: 240 })], T).speed.clocked;
+  assert.deepEqual(k, { before: { count: 1, hours: 5 }, now: { count: 1, hours: 2 } });
   assert.deepEqual(p.close, { now: 50, before: 55, target: 95, signed: 1, decided: 2 });
   assert.equal(p.saved.hours, 9); assert.equal(p.saved.dollars, 450);          // 3 timed jobs x 3 hours, though each sat for two days
   assert.deepEqual(p.guard, { checked: 1, sent: 4, budgets: 1, signed: 1, margin: null });
@@ -219,6 +221,9 @@ test("clock route: saves taps, survives a replay, client sees the running total 
   assert.equal((await tap("sent", -60)).status, 400);        // a time in the future
   const me = await (await tap("sent", 5)).json();
   assert.equal(me.jobs.length, 1); assert.equal(me.jobs[0].siteMin, 30); assert.equal(me.jobs[0].writeMin, 35);
+  assert.equal(me.jobs[0].timed, true);
+  const save = async (x) => (await (await call("log", { method: "POST", cookie: ck, body: { ...me.jobs[0], name: "24-1", ...x } })).json()).jobs[0].timed;
+  assert.equal(await save({}), true); assert.equal(await save({ writeMin: 10 }), false); // typed over the clock
   assert.equal(me.next.kind, "baseline"); assert.equal(me.payback, null); assert.equal(me.baseline, null); assert.equal(me.progress.started, false); assert.equal(me.progress.speed.now, 65 / 60);
   const bad = await call("log", { method: "POST", cookie: ck, body: { name: "x", inspectedAt: "2026-12-22T10:00:00Z", sentAt: "2026-12-22T09:00:00Z" } });
   assert.equal(bad.status, 400);

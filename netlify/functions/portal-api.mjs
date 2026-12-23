@@ -317,7 +317,7 @@ export default async (req) => {
     if (r === "export" && method === "GET") {
       const c = await getClient(url.searchParams.get("id")); if (!c) return err("Not found", 404);
       const jobs = await jobsFor(c.id);
-      const cols = ["name", "lossType", "rooms", "location", "siteMin", "writeMin", "status", "trades", "pmBudget", "price", "usedQC", "inspectedAt", "sentAt"];
+      const cols = ["name", "lossType", "rooms", "location", "siteMin", "writeMin", "status", "trades", "pmBudget", "price", "usedQC", "timed", "inspectedAt", "sentAt"];
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const csv = [cols.join(","), ...jobs.map((j) => cols.map((k) => q(j[k])).join(","))].join("\n");
       return new Response(csv, { headers: { "content-type": "text/csv", "content-disposition": `attachment; filename="${(c.company || c.email).replace(/[^\w.-]+/g, "_")}_metric_log.csv"` } });
@@ -453,6 +453,7 @@ export default async (req) => {
     const j = { ...old, ...cleanJob(b), id, updatedAt: new Date().toISOString() };
     if (!j.name && !j.inspectedAt) return err("Add a job name or the inspection time.");
     if (j.sentAt && j.inspectedAt && new Date(j.sentAt) < new Date(j.inspectedAt)) return err("The estimate can't be sent before you arrived. Check the two times.");
+    j.timed = !!old?.timed && String(j.siteMin) === String(old.siteMin) && String(j.writeMin) === String(old.writeMin);
     if (j.sentAt) j.clock = null;
     await store().setJSON(key, j);
     return json(await clientView(c));
