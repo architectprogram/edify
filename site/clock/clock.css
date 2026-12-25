@@ -1,0 +1,58 @@
+/* EDIFY Clock screens. Everything sits under .ck so it can live inside the portal, the shared links and the demo. */
+.ck{--r:#E3262F;--rd:#C11D25;--g:#1E2024;--ink:#1E2024;--pan:#F4F5F7;--mute:#5d6169;--ln:#dfe1e5;--ok:#1f7a3a;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;background:#fff;container-type:inline-size}
+.ck *{box-sizing:border-box;min-width:0}
+.ck h1,.ck h2,.ck h3,.ck .big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:0}
+.ck h1{font-size:clamp(25px,7.4cqi,34px)}.ck h2{font-size:20px}.ck h3{font-size:16px;letter-spacing:0}
+.ck p{margin:6px 0 0;max-width:58ch}.ck .m{color:var(--mute);font-size:15px}
+.ck .pad{padding:22px max(18px,4cqi) 28px;max-width:640px;margin:0 auto;display:grid;gap:18px}
+.ck .top{background:var(--g);color:#fff}.ck .top .m{color:#c9ccd2}.ck .top .pad{justify-items:center;text-align:center;gap:12px}
+.ck button,.ck .b{font:600 16px/1.2 Inter,sans-serif;min-height:48px;padding:12px 18px;border-radius:12px;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.ck button:hover,.ck .b:hover{border-color:#a9adb5}
+.ck .go{background:var(--r);border-color:var(--r);color:#fff}.ck .go:hover{background:var(--rd);border-color:var(--rd)}
+.ck .wide{width:100%;min-height:58px;font-size:18px}
+.ck .txt{border:0;background:none;padding:0 4px;min-height:44px;color:var(--mute);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.ck button:disabled{opacity:.55;cursor:default}
+.ck :is(button,.b,a,input,select,textarea,summary):focus-visible{outline:3px solid var(--r);outline-offset:2px}
+.ck .top :focus-visible{outline-color:#fff}
+.ck label{display:grid;gap:6px;font-weight:600;font-size:15px}.ck label small{font-weight:400;color:var(--mute);font-size:14px}
+.ck input,.ck select,.ck textarea{font:16px Inter,sans-serif;min-height:48px;width:100%;padding:10px 12px;border:1px solid #b9bdc5;border-radius:10px;background:#fff;color:var(--ink)}
+.ck .row{display:flex;flex-wrap:wrap;gap:8px}.ck .row>.grow{flex:1 1 130px}
+.ck .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.ck [aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.ck .chips button{min-height:44px;padding:8px 14px;font-size:15px}
+.ck .err{color:var(--rd);font-weight:600;font-size:15px}.ck .err:empty{display:none}
+/* the dial: one tick per minute of the two hours */
+.ck .dial{position:relative;width:min(100%,280px);aspect-ratio:1}.ck .dial svg{width:100%;height:100%;display:block}
+.ck .dial line{stroke:#4a4e57;stroke-width:3.2;stroke-linecap:round}.ck .dial line.on{stroke:var(--r)}.ck .dial line.used{stroke:#fff}
+.ck .dial>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:2px}
+.ck .dial .big{font-size:46px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.ck .dial span{font-size:14px;color:#c9ccd2}
+.ck .dial.sm{width:92px;flex:none}.ck .dial.sm .big{font-size:18px;letter-spacing:-.02em}.ck .dial.sm span{display:none}.ck .dial.sm line{stroke-width:3.6}
+.ck .late .big{color:#ff8086}
+.ck .bar{display:flex;align-items:center;gap:14px;background:var(--g);color:#fff;padding:14px max(18px,4cqi)}.ck .bar .m{color:#c9ccd2}.ck .bar>:is(.t,div:nth-child(2)){flex:1}
+.ck .bar button{background:none;border-color:#5d6169;color:#fff;min-height:44px;padding:8px 12px;font-size:15px}
+.ck .tabs2{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ln)}
+.ck .tabs2 button{border:0;border-radius:0;border-bottom:3px solid transparent;min-height:52px;color:var(--mute)}
+.ck .tabs2 [aria-pressed=true]{background:#fff;color:var(--ink);border-bottom-color:var(--r)}
+.ck .list{display:grid;border-top:1px solid var(--ln)}
+.ck .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}.ck .item>:first-child{flex:1}
+.ck button.item{border-width:0 0 1px;border-radius:0;justify-content:flex-start;text-align:left;font-weight:400;padding:14px 0;width:100%}
+.ck .item b{display:block}.ck .item .m{font-size:14px;display:block}
+.ck .yn{display:flex;gap:6px;flex:none}.ck .yn button{min-height:44px;min-width:52px;padding:6px 10px;font-size:15px}
+.ck .yn [aria-pressed=true].y{background:var(--ok);border-color:var(--ok)}
+.ck .tag{font-size:14px;font-weight:600;white-space:nowrap}.ck .tag.ok{color:var(--ok)}.ck .tag.no{color:var(--rd)}
+.ck .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--ln);border-block:1px solid var(--ln)}
+.ck .stats div{background:#fff;padding:14px 10px 12px 0}.ck .stats div+div{padding-left:14px}.ck .stats .big{font-size:28px;font-variant-numeric:tabular-nums}.ck .stats span{font-size:14px;color:var(--mute);line-height:1.3;display:block;margin-top:4px}
+.ck .call{background:var(--pan);border-radius:14px;padding:16px 18px;display:grid;gap:10px}
+.ck pre{white-space:pre-wrap;font:15px/1.5 Inter,sans-serif;margin:0;background:#fff;border:1px solid var(--ln);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.ck ol.steps2{list-style:none;margin:0;padding:0}
+.ck ol.steps2 li{position:relative;padding:0 0 20px 34px;max-width:none}
+.ck ol.steps2 li::before{content:"";position:absolute;left:4px;top:4px;width:14px;height:14px;border-radius:50%;border:2px solid #a9adb5;background:#fff;z-index:1}
+.ck ol.steps2 li::after{content:"";position:absolute;left:12px;top:14px;bottom:-4px;width:2px;background:var(--ln)}
+.ck ol.steps2 li:last-child::after{display:none}.ck ol.steps2 li:last-child{padding-bottom:0}
+.ck ol.steps2 li.d::before{background:var(--ok);border-color:var(--ok)}.ck ol.steps2 li.n::before{background:var(--r);border-color:var(--r)}
+.ck ol.steps2 b{display:block}.ck ol.steps2 li:not(.d):not(.n) b{color:var(--mute)}
+.ck .fine{font-size:14px;color:var(--mute)}.ck details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ck table{width:100%;border-collapse:collapse;font-size:15px}.ck th,.ck td{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--ln);vertical-align:top}.ck th{font-size:14px;color:var(--mute);font-weight:600}
+.ck .badge{max-width:100%;height:auto;display:block}
+.ck [hidden]{display:none!important}
+@container (max-width:380px){.ck .dial .big{font-size:40px}.ck .dial.sm .big{font-size:18px}}

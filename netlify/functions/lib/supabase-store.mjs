@@ -33,7 +33,7 @@ const objPath = (key) => key.split("/").map(enc).join("/");
 // clients/<id>, jobs/<clientId>/<id>, uploads/<clientId>/<id>, emails/<email>
 function meta(key) {
   const [kind, a] = key.split("/");
-  return { kind, client_id: kind === "clients" ? a : kind === "jobs" || kind === "uploads" ? a : null };
+  return { kind, client_id: ["clients", "jobs", "uploads", "clock", "clockset", "open", "openset"].includes(kind) ? a : null };
 }
 
 export function supabaseStore() {
@@ -74,6 +74,16 @@ export function supabaseStore() {
     async delete(key) {
       if (isFile(key)) { await call(`/storage/v1/object/${BUCKET}/${objPath(key)}`, { method: "DELETE", ok404: true }); return; }
       await call(`/rest/v1/${TABLE}?key=eq.${enc(key)}`, { method: "DELETE", headers: { prefer: "return=minimal" } });
+    },
+    // Every JSON record under a prefix in one query per 1,000 rows (a list + one get per key is slow at scale).
+    async listJSON({ prefix }) {
+      const pat = prefix.replace(/[%*\\]/g, "") + "*", out = [];
+      for (let from = 0; ; from += 1000) {
+        const res = await call(`/rest/v1/${TABLE}?key=like.${enc(pat)}&select=key,data&order=key.asc`, { headers: { range: `${from}-${from + 999}` } });
+        const rows = await res.json();
+        out.push(...rows.filter((r) => r.key.startsWith(prefix))); // LIKE treats _ as a wildcard
+        if (rows.length < 1000) return out;
+      }
     },
     async list({ prefix = "" } = {}) {
       if (isFile(prefix)) {

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clock network · EDIFY admin</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1E2024">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css"><link rel="stylesheet" href="/portal/portal.css">
+</head><body class="portal">
+<nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="30" height="30" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</a><div class="who"><a class="l" href="/portal/admin/">Admin</a></div></nav>
+<main><div class="shell" id="app"><p class="muted">Loading…</p></div></main>
+<script type="module">
+import { liveApi } from "/clock/ui.js";
+import { esc, fmtDays, fmtMin, NETWORK_MIN } from "/clock/core.js";
+const app = document.getElementById("app"), table = (h, rows, none) => rows.length ? `<div class="tw"><table class="t"><thead><tr>${h.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">${none}</p>`;
+try {
+  const v = await liveApi()("admin");
+  app.innerHTML = `<div class="card"><h2>Companies on the clock</h2>${table(["Company", "Jobs, 90 days", "On time", "Confirmed", "Typical time", "Badge", "Public page"], v.companies.map((c) => [`<a href="/portal/clock/?client=${encodeURIComponent(c.id)}">${esc(c.name)}</a>`, c.record.jobs, c.record.onTimePct === null ? "" : c.record.onTimePct + "%", c.record.backedPct === null ? "" : c.record.backedPct + "%", c.record.medianMin === null ? "" : fmtMin(c.record.medianMin), c.record.earned ? "Earned" : esc(c.record.needs.join(", ")), c.published ? `<a href="/verified/${esc(c.slug)}">Open</a>` : "Private"]), "No clocks started yet.")}</div>
+  <div class="card"><h2>Carriers, all companies</h2><p class="muted">Members see a carrier once ${NETWORK_MIN.companies} companies and ${NETWORK_MIN.answers} answers are in. Opening this page updates what they see. Speed and requests only, never prices.</p>${table(["Carrier", "Companies", "Answers", "First answer", "Approved as sent", "Asks for most", "Shared"], v.carriers.map((c) => [esc(c.carrier), c.companies, c.answered, c.medianDays === null ? "" : fmtDays(c.medianDays), c.asSentPct === null ? "" : c.asSentPct + "%", esc(c.asks.slice(0, 3).map((a) => `${a.text} (${a.n})`).join(", ")), c.enough ? "Yes" : "Not enough yet"]), "No carrier answers yet.")}</div>
+  <div class="card"><h2>What estimators nearly walk past</h2>${table(["Item", "Section", "Checked in", "Not needed", "Skipped"], v.missed.map((m) => [esc(m.text), esc(m.group), m.in, m.no, m.open]), "Nothing sent yet.")}</div>
+  <div class="card"><h2>Look into these</h2>${table(["Date", "Company", "Why"], v.flagged.map((f) => [new Date(f.startedAt).toLocaleDateString(), esc(v.companies.find((c) => c.id === f.c)?.name || ""), esc(f.why)]), "Nothing flagged.")}</div>`;
+} catch (e) { app.textContent = e.status === 401 ? "Sign in at /portal/admin/ first." : e.message; }
+</script></body></html>

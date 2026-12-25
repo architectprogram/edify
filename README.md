@@ -71,3 +71,47 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
+
+## The EDIFY Clock
+
+A two-hour countdown from the estimator's arrival to the sent estimate, shown to the homeowner too, and a public record built from the results.
+
+| Page | Who | Sign-in |
+|---|---|---|
+| `/portal/clock/` | Estimators: start, walk checklist, send, log the adjuster's answer, public record settings | Client portal |
+| `/c/#<token>` | Homeowner: live clock, confirms the times, says if they felt listened to | Unguessable link |
+| `/a/#<token>` | Adjuster: "I have it", approved, or what they need | Unguessable link |
+| `/verified/<company>` and `/api/clock/badge/<company>.svg` | Anyone | None, only if the company turned it on |
+| `/portal/admin/clock/` | EDIFY: companies, carriers, most-missed items, flags | Admin |
+| `/clock/` | Sales page with a working demo that saves nothing (noindex for now) | None |
+
+Rules are in `site/clock/core.js`, permissions and storage in `site/clock/service.js`; the API and the demo both run them, so the demo can't drift from the product. No new env vars or tables: it uses the portal store (keys `clock/`, `clocktok/`, `clockset/`, `clockslug/`, `clocknet/`) and `PORTAL_SECRET`.
+
+Keep these true:
+- Times come from the server. No route edits or deletes a started job. Late, disputed and stopped jobs stay on the record.
+- Never store estimate content, line items, prices or an adjuster's name. (Xactware EULA; pooling prices between competitors is an antitrust problem.)
+- Carrier numbers across companies stay hidden below 3 companies and 10 answers (`NETWORK_MIN`). They refresh when an admin opens the clock page.
+- Demo data uses invented carriers only.
+- A confirmation from the same connection that sent the estimate is not counted, and is flagged. This catches careless cheating, not a determined cheat.
+
+## EDIFY Open Wall
+
+Upgrade menus for insurance rebuilds. The claim pays to put the house back; while it's open, the homeowner can buy improvements from the contractor with their own money. EDIFY earns 10% of what the contractor collects.
+
+| Page | Who | Sign-in |
+|---|---|---|
+| `/portal/open/` | Contractor: own prices, build a menu, clear the claim, send, record signed and collected | Client portal |
+| `/u/#<token>` | Homeowner: choose, ask, or say no thanks | Unguessable link |
+| `/portal/admin/open/` | EDIFY: fees, results by company, what homeowners pick, overdue follow-ups | Admin |
+| `/open/` | Sales page with a working demo that saves nothing (noindex for now) | None |
+
+Rules are in `site/open/core.js`, permissions and storage in `site/open/service.js`; the API and the demo both run them. No new env vars or tables: it uses the portal store (keys `open/`, `opentok/`, `openset/`, `opennet/`) and `PORTAL_SECRET`.
+
+Keep these true:
+- A menu can't go out until the claim is approved, the job is signed, and every item the insurer or code might owe has been ruled out.
+- No menu goes out at the example prices in the catalog. The shop sets its own first.
+- Never store claim numbers, insurers, estimate lines or addresses here. Nothing comes from Xactimate.
+- The homeowner's picks aren't a contract, and "No thanks" stays as big as "Send". The homeowner page says who pays EDIFY.
+- Pick rates are shared only after 3 companies and 30 showings. Prices and sales are never shared between companies.
+- The fee is counted from money collected, by the month it moved, and drops if money is given back.
+- EDIFY never contacts homeowners or sells to them. Some states require people who sell home improvements to register.

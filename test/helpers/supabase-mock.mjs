@@ -8,7 +8,7 @@ export const mockSupabase = () => { const rows = new Map(), objs = new Map(); re
   if (u.pathname === "/rest/v1/edify_portal_records") {
     const eq = u.searchParams.get("key")?.match(/^eq\.(.*)$/)?.[1]; const like = u.searchParams.get("key")?.match(/^like\.(.*)\*$/)?.[1];
     if (req.method === "GET" && eq != null) return send(200, rows.has(eq) ? [{ data: rows.get(eq).data }] : []);
-    if (req.method === "GET" && like != null) { const [a, b] = (req.headers.range || "0-999").split("-").map(Number); return send(200, [...rows.keys()].filter(k => k.startsWith(like)).sort().slice(a, b + 1).map(key => ({ key }))); }
+    if (req.method === "GET" && like != null) { const [a, b] = (req.headers.range || "0-999").split("-").map(Number); return send(200, [...rows.keys()].filter(k => k.startsWith(like)).sort().slice(a, b + 1).map(key => ({ key, ...(u.searchParams.get("select").includes("data") ? { data: rows.get(key).data } : {}) }))); }
     if (req.method === "POST") { const r = JSON.parse(body); if (!r.kind || !("client_id" in r)) return send(400, { m: "bad" }); rows.set(r.key, r); return send(201); }
     if (req.method === "DELETE") { rows.delete(eq); return send(204); }
   }
