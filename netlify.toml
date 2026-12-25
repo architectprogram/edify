@@ -11,3 +11,9 @@
   to = "https://edifyconstructionservices.com/:splat"
   status = 301
   force = true
+
+# EDIFY Clock: one public record per company at /verified/<company>
+[[redirects]]
+  from = "/verified/:slug"
+  to = "/verified/index.html"
+  status = 200

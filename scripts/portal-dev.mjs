@@ -15,6 +15,7 @@ Object.assign(process.env, {
 const { default: portal, loginLink } = await import("../netlify/functions/portal-api.mjs");
 const { createClient, saveClient } = await import("../netlify/functions/lib/clients.mjs");
 const { default: sign } = await import("../netlify/functions/sign-agreement.mjs");
+const { default: clock } = await import("../netlify/functions/clock-api.mjs");
 const root = path.resolve("site");
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".csv": "text/csv", ".svg": "image/svg+xml", ".png": "image/png", ".pdf": "application/pdf" };
 
@@ -27,14 +28,15 @@ http.createServer(async (req, res) => {
       if (role === "client") { const { client } = await createClient({ email, name: url.searchParams.get("name") || "Test Owner", company: url.searchParams.get("company") || "Test Restoration" }); client.deposit.paid = true; await saveClient(client); }
       res.writeHead(302, { location: loginLink(email, role) }); return res.end();
     }
-    if (url.pathname.startsWith("/api/portal/") || url.pathname === "/api/sign") {
+    if (/^\/api\/(portal|clock)\//.test(url.pathname) || url.pathname === "/api/sign") {
       const chunks = []; for await (const c of req) chunks.push(c);
       const body = chunks.length ? Buffer.concat(chunks) : undefined;
-      const fn = url.pathname === "/api/sign" ? sign : portal;
+      const fn = url.pathname === "/api/sign" ? sign : url.pathname.startsWith("/api/clock/") ? clock : portal;
       const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : body }), { ip: req.socket.remoteAddress });
       const headers = {}; r.headers.forEach((v, k) => (headers[k] = v));
       res.writeHead(r.status, headers); return res.end(Buffer.from(await r.arrayBuffer()));
     }
+    if (/^\/verified\/[a-z0-9-]+\/?$/.test(url.pathname)) url.pathname = "/verified/"; // same rewrite as netlify.toml
     let p = path.join(root, decodeURIComponent(url.pathname));
     if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
     if ((await stat(p).catch(() => null))?.isDirectory()) p = path.join(p, "index.html");

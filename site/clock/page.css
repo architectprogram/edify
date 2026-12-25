@@ -1,0 +1,26 @@
+/* The /clock/ page around the demo phones. */
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1E2024;color-scheme:light;font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+header,section,footer{padding-inline:max(5vw,18px)}
+header,.hero,.stage,footer{background:#1E2024;color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding-block:14px}
+.mark{display:flex;align-items:center;gap:10px;font:700 22px/1 "Inter Tight",sans-serif;color:#fff;text-decoration:none}
+.cta{display:inline-flex;align-items:center;min-height:48px;padding:10px 20px;border-radius:12px;background:#E3262F;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:#C11D25}
+.hero{padding-block:clamp(28px,5vw,64px) clamp(24px,3vw,40px)}.hero h1{font-size:clamp(38px,6.6vw,84px);max-width:12ch}.hero p{font-size:clamp(18px,1.9vw,21px);color:#d5d8dd;max-width:54ch;margin:18px 0 0}
+@media(min-width:901px){.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:48px;align-items:end}.hero p{margin:0 0 10px}}
+.stage{padding-bottom:clamp(36px,5vw,72px)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;padding-bottom:18px}.ctl p{margin:0;font-size:16px}.ctl span{color:#c9ccd2}.ctl div{display:flex;flex-wrap:wrap;gap:8px}
+.ctl button,.pick button{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #5d6169;background:none;color:#fff;cursor:pointer}.ctl button:hover{border-color:#fff}
+.pick{display:none;grid-template-columns:repeat(3,1fr);gap:6px;padding-bottom:14px}.pick [aria-selected=true]{background:#fff;color:#1E2024;border-color:#fff}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,30px);max-width:1280px;margin:0 auto}
+figure{margin:0;min-width:0}figcaption{font-weight:600;font-size:15px;padding:0 0 10px;color:#d5d8dd;text-align:center}
+.phone{height:min(760px,86vh);overflow-y:auto;background:#fff;color:#1E2024;border:8px solid #0d0e10;border-radius:34px;outline:1px solid #4a4e57;overscroll-behavior:contain;scrollbar-width:thin}
+:is(a,button,.phone,#rec):focus-visible{outline:3px solid #E3262F;outline-offset:3px}
+.why{padding-block:clamp(44px,6vw,88px)}.why h2,.rec>div:first-child h2,.end h2{font-size:clamp(28px,3.6vw,46px);max-width:18ch}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin-top:32px}.three h3{font-size:21px}.three p{margin:8px 0 0}
+.rec{background:#F4F5F7;padding-block:clamp(44px,6vw,88px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:clamp(24px,6vw,96px);align-items:center}.rec p{max-width:48ch}
+#rec{max-height:620px;overflow-y:auto;border-radius:20px}
+.end{background:#E3262F;color:#fff;padding-block:clamp(44px,6vw,80px);display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center}.end .cta{background:#1E2024}.end .cta:hover{background:#000}
+footer{padding-block:28px;font-size:15px;color:#c9ccd2}footer p{margin:0}
+@media(max-width:900px){.pick{display:grid}.phones{display:block;max-width:440px}figure,figcaption{display:none}.phones[data-on=app] #f-app,.phones[data-on=home] #f-home,.phones[data-on=adj] #f-adj{display:block}.three,.rec{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}

@@ -71,3 +71,25 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
+
+## The EDIFY Clock
+
+A two-hour countdown from the estimator's arrival to the sent estimate, shown to the homeowner too, and a public record built from the results.
+
+| Page | Who | Sign-in |
+|---|---|---|
+| `/portal/clock/` | Estimators: start, walk checklist, send, log the adjuster's answer, public record settings | Client portal |
+| `/c/#<token>` | Homeowner: live clock, confirms the times, says if they felt listened to | Unguessable link |
+| `/a/#<token>` | Adjuster: "I have it", approved, or what they need | Unguessable link |
+| `/verified/<company>` and `/api/clock/badge/<company>.svg` | Anyone | None, only if the company turned it on |
+| `/portal/admin/clock/` | EDIFY: companies, carriers, most-missed items, flags | Admin |
+| `/clock/` | Sales page with a working demo that saves nothing (noindex for now) | None |
+
+Rules are in `site/clock/core.js`, permissions and storage in `site/clock/service.js`; the API and the demo both run them, so the demo can't drift from the product. No new env vars or tables: it uses the portal store (keys `clock/`, `clocktok/`, `clockset/`, `clockslug/`, `clocknet/`) and `PORTAL_SECRET`.
+
+Keep these true:
+- Times come from the server. No route edits or deletes a started job. Late, disputed and stopped jobs stay on the record.
+- Never store estimate content, line items, prices or an adjuster's name. (Xactware EULA; pooling prices between competitors is an antitrust problem.)
+- Carrier numbers across companies stay hidden below 3 companies and 10 answers (`NETWORK_MIN`). They refresh when an admin opens the clock page.
+- Demo data uses invented carriers only.
+- A confirmation from the same connection that sent the estimate is not counted, and is flagged. This catches careless cheating, not a determined cheat.
