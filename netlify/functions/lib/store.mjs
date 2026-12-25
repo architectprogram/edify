@@ -6,6 +6,7 @@
 //   jobs/<clientId>/<jobId>      one metric-log entry (JSON)
 //   files/<clientId>/<fileId>/<n> one upload chunk (binary)
 //   clock/, clocktok/, clockset/, clockslug/, clocknet/   EDIFY Clock (see site/clock/service.js)
+//   open/, opentok/, openset/, opennet/   EDIFY Open Wall (see site/open/service.js)
 // PORTAL_LOCAL_STORE=1 swaps in an in-memory store for local runs and tests.
 import { getStore, connectLambda } from "@netlify/blobs";
 import { supabaseStore } from "./supabase-store.mjs";

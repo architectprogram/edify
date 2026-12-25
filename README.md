@@ -93,3 +93,25 @@ Keep these true:
 - Carrier numbers across companies stay hidden below 3 companies and 10 answers (`NETWORK_MIN`). They refresh when an admin opens the clock page.
 - Demo data uses invented carriers only.
 - A confirmation from the same connection that sent the estimate is not counted, and is flagged. This catches careless cheating, not a determined cheat.
+
+## EDIFY Open Wall
+
+Upgrade menus for insurance rebuilds. The claim pays to put the house back; while it's open, the homeowner can buy improvements from the contractor with their own money. EDIFY earns 10% of what the contractor collects.
+
+| Page | Who | Sign-in |
+|---|---|---|
+| `/portal/open/` | Contractor: own prices, build a menu, clear the claim, send, record signed and collected | Client portal |
+| `/u/#<token>` | Homeowner: choose, ask, or say no thanks | Unguessable link |
+| `/portal/admin/open/` | EDIFY: fees, results by company, what homeowners pick, overdue follow-ups | Admin |
+| `/open/` | Sales page with a working demo that saves nothing (noindex for now) | None |
+
+Rules are in `site/open/core.js`, permissions and storage in `site/open/service.js`; the API and the demo both run them. No new env vars or tables: it uses the portal store (keys `open/`, `opentok/`, `openset/`, `opennet/`) and `PORTAL_SECRET`.
+
+Keep these true:
+- A menu can't go out until the claim is approved, the job is signed, and every item the insurer or code might owe has been ruled out.
+- No menu goes out at the example prices in the catalog. The shop sets its own first.
+- Never store claim numbers, insurers, estimate lines or addresses here. Nothing comes from Xactimate.
+- The homeowner's picks aren't a contract, and "No thanks" stays as big as "Send". The homeowner page says who pays EDIFY.
+- Pick rates are shared only after 3 companies and 30 showings. Prices and sales are never shared between companies.
+- The fee is counted from money collected, by the month it moved, and drops if money is given back.
+- EDIFY never contacts homeowners or sells to them. Some states require people who sell home improvements to register.

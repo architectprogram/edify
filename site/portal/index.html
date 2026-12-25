@@ -11,7 +11,7 @@
 <script src="/portal/signin.js" defer></script>
 </head><body class="portal">
 <nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="30" height="30" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</a>
-<div class="who" id="who" hidden><span id="whoName"></span><a id="clockLink" class="l" href="/portal/clock/">Clock</a><a id="adminLink" class="l" href="/portal/admin/" hidden>Admin</a><button class="link" id="out" type="button">Sign out</button></div></nav>
+<div class="who" id="who" hidden><span id="whoName"></span><a id="openLink" class="l" href="/portal/open/">Upgrades</a><a id="clockLink" class="l" href="/portal/clock/">Clock</a><a id="adminLink" class="l" href="/portal/admin/" hidden>Admin</a><button class="link" id="out" type="button">Sign out</button></div></nav>
 <main>
 
 <!-- signed out -->
@@ -179,7 +179,7 @@ async function load(){
   try{S=await api('me')}catch(e){
     if(e.status===404&&e.message.includes('Pick a client')){location.href='/portal/admin/';return}
     $('#login').hidden=false;$('#app').hidden=true;if(e.status!==401)$('#loginErr').textContent=e.message;return}
-  $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=S.client.company||S.you;$('#adminLink').hidden=!S.admin;if(AS)$('#clockLink').href='/portal/clock/?client='+encodeURIComponent(AS);$('#asBar').hidden=!(S.admin&&AS);
+  $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=S.client.company||S.you;$('#adminLink').hidden=!S.admin;if(AS)for(const k of ['clock','open'])$('#'+k+'Link').href='/portal/'+k+'/?client='+encodeURIComponent(AS);$('#asBar').hidden=!(S.admin&&AS);
   render();
 }
 

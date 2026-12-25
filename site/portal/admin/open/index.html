@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upgrade money · EDIFY admin</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1E2024">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/page.css"><link rel="stylesheet" href="/portal/portal.css">
+</head><body class="portal">
+<nav class="pnav"><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="30" height="30" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</a><div class="who"><a class="l" href="/portal/admin/">Admin</a></div></nav>
+<main><div class="shell" id="app"><p class="muted">Loading…</p></div></main>
+<script type="module">
+import { liveApi } from "/open/ui.js";
+import { esc, usd, SHARE_MIN, FEE_PCT } from "/open/core.js";
+const app = document.getElementById("app"), table = (h, rows, none) => rows.length ? `<div class="tw"><table class="t"><thead><tr>${h.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">${none}</p>`;
+const GOAL = 50000;
+try {
+  const v = await liveApi()("admin"), t = v.totals, on = v.companies.filter((c) => c.feeThisMonth > 0), each = on.length ? t.feeThisMonth / on.length : 0;
+  app.innerHTML = `<div class="card"><h2>${usd(t.feeThisMonth)} in fees this month</h2><p class="muted">${FEE_PCT}% of the upgrade money clients recorded as collected. ${each ? `That's ${usd(Math.round(each))} for each paying company. At that rate, ${usd(GOAL)} a month takes ${Math.ceil(GOAL / each)} companies.` : "Nothing collected yet this month."}</p></div>
+  <div class="card"><h2>Companies</h2>${table(["Company", "Menus sent", "Bought", "Average sale", "Collected", "Company kept", "Fee, all time", "Fee this month"], v.companies.map((c) => [`<a href="/portal/open/?client=${encodeURIComponent(c.id)}">${esc(c.name)}</a>`, c.sent, c.sent ? `${c.bought} (${c.buyPct}%)` : "", c.average === null ? "" : usd(c.average), usd(c.collected), usd(c.kept), usd(c.fee), usd(c.feeThisMonth)]), "No menus yet.")}</div>
+  <div class="card"><h2>What homeowners pick</h2><p class="muted">This is the moat. Answered menus so far: ${v.memory.answers}. Companies: ${v.memory.companies}. Patterns strong enough to shape the next menu: ${v.memory.learned}. Clients see an item's rate once ${SHARE_MIN.companies} companies have shown it ${SHARE_MIN.shown} times. Opening this page updates what they see. Rates only, never prices.</p>${table(["Item", "Shown", "Picked", "Rate", "Shared"], v.items.map((i) => [esc(i.name), i.shown, i.picked, i.pct + "%", i.enough ? "Yes" : "Not enough yet"]), "No answers yet.")}</div>
+  <div class="card"><h2>Ask about these</h2><p class="muted">Picked or signed more than 45 days ago, with no payment recorded.</p>${table(["Company", "Where it stands", "Amount", "Since"], v.chase.map((x) => [esc(v.companies.find((c) => c.id === x.c)?.name || ""), x.state === "signed" ? "Signed" : "Picked", usd(x.amount), new Date(x.since).toLocaleDateString()]), "Nothing overdue.")}</div>`;
+} catch (e) { app.textContent = e.status === 401 ? "Sign in at /portal/admin/ first." : e.message; }
+</script></body></html>

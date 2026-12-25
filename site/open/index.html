@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Wall · EDIFY</title><meta name="robots" content="noindex">
+<meta name="description" content="The insurer pays to put the house back. While it's open, the homeowner can choose to make it better.">
+<meta name="claude:search" content="A page about upgrade menus for insurance rebuilds, for restoration contractors, with a working demo on two phones: the homeowner picks upgrades and a cutaway drawing of the open wall lights up red, and the contractor sees the sale. Includes a calculator for a shop's own numbers. Dark header, red and white. Also called upsell menu, change orders or homeowner upgrades.">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1E2024">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/open/open.css"><link rel="stylesheet" href="/open/page.css">
+</head><body>
+<header><a class="mark" href="/" aria-label="EDIFY home"><svg viewBox="80 80 352 352" width="30" height="30" aria-hidden="true"><path fill="none" stroke="#E3262F" stroke-width="18" d="M96 168V96h72M416 344v72h-72"/><path fill="#fff" d="M140 132h196v58H202v38h122v56H202v38h134v58H140z"/><circle cx="358" cy="256" r="26" fill="#E3262F"/></svg>EDIFY</a><a class="cta" href="https://calendly.com/edifyconstructionservices/30min">Book a call</a></header>
+<main>
+<section class="hero"><h1>Your walls are already open.</h1><p>Insurance pays to put the house back. While it's open, some homeowners would gladly pay to make it better. Somebody should ask them.</p></section>
+<section class="stage" data-on="home" aria-label="Working demo"><div>
+  <div class="tell"><h2>Be Maria for a minute.</h2><p>Her hall bath is open after a leak. Add something she'd want and send her picks. Then watch your side.</p><p>Made-up people and prices. Nothing is saved.</p><button type="button" id="again">Start over</button></div>
+  <div class="pick" role="tablist"><button type="button" role="tab" data-show="home" aria-selected="true">Maria's phone</button><button type="button" role="tab" data-show="shop" aria-selected="false">Your phone</button></div>
+  <figure id="f-home"><figcaption>Maria's phone</figcaption><div class="phone" tabindex="0" aria-label="Maria's phone"></div></figure>
+  <figure id="f-shop"><figcaption>Your phone</figcaption><div class="phone" tabindex="0" aria-label="Your phone"></div></figure>
+</div></section>
+<section class="why"><h2>The first sale is the insurer's. The second is yours.</h2><p>You already found the customer, earned their trust, and paid to get a crew there. The one thing left is to ask, kindly, once. Tap what's open and what they wished for on the walkthrough. We turn it into six choices at your prices, and they answer from the couch.</p></section>
+<section class="learn"><h2>Every house makes the next menu better.</h2><p>We keep count of what homeowners pick, in which room, across every shop that uses this. Once at least three shops have shown an item 30 times, that count starts deciding what goes on your menu. Prices, names and addresses are never shared, and neither are your sales.</p></section>
+<section class="math"><h2>Put your own numbers in.</h2><div><form id="calc">
+  <label>Rebuilds you start each month<output></output><input type="range" name="jobs" min="2" max="60" value="12"></label>
+  <label>Homeowners who buy something<output></output><input type="range" name="buyPct" min="5" max="60" step="5" value="20"></label>
+  <label>What they spend, on average<output></output><input type="range" name="average" min="500" max="15000" step="500" value="4000"></label>
+  <label>Your margin on upgrades<output></output><input type="range" name="marginPct" min="15" max="60" value="40"></label></form>
+  <div><dl id="out"></dl><small>These are your guesses, not a promise. We don't have client results to show you yet. Our fee is 10% of what the homeowner actually pays you, and nothing if they buy nothing.</small></div></div></section>
+<section class="rules"><h2>How we keep it honest.</h2><ul>
+  <li><b>The claim comes first.</b>If the insurer or the building code might owe it, it can't go on the menu until you've ruled that out.</li>
+  <li><b>Never in the first bad week.</b>A menu can't be sent until the claim is approved and the job is signed.</li>
+  <li><b>"No thanks" is a full-size button.</b>No countdown, no second ask. Skipping it doesn't slow the repair.</li>
+  <li><b>In writing, with time to change their mind.</b>Picks aren't a contract. They sign your agreement and get three business days to cancel.</li>
+  <li><b>They know how we're paid.</b>The page tells the homeowner that you pay EDIFY a fee when they buy.</li></ul></section>
+<section class="end"><h2>Bring the next five houses you're about to close up.</h2><a class="cta" href="https://calendly.com/edifyconstructionservices/30min">Book a call</a></section>
+</main>
+<footer><p>Edify Construction Services. EDIFY doesn't sell to homeowners, handle claims or give insurance advice.</p></footer>
+<script type="module">
+import { demoApi } from "/open/local.js";
+import { mountShop, mountHome } from "/open/ui.js";
+import { shopMath, usd } from "/open/core.js";
+const $ = (s) => document.querySelector(s), show = (k) => { $(".stage").dataset.on = k; document.querySelectorAll("[data-show]").forEach((b) => b.setAttribute("aria-selected", b.dataset.show === k)); };
+let demo;
+async function begin() {
+  demo = await demoApi(); const job = await demo.seed(), parts = {};
+  const fresh = (id) => { const old = $(`#f-${id} .phone`), box = old.cloneNode(false), root = document.createElement("div"); old.replaceWith(box); box.append(root); return [root, box]; };
+  const home = async (j) => { const [r, box] = fresh("home"); await mountHome(r, demo.api, j.tok, { scroller: box, onReady: (x) => (parts.home = x) }); $("#f-home figcaption").textContent = $('[data-show=home]').textContent = `${j.first}'s phone`; };
+  const [r, box] = fresh("shop");
+  await mountShop(r, demo.api, { scroller: box, from: "Sam", link: (t) => `https://edifyconstructionservices.com/u/#${t}`, onText: () => show("home"), onReady: (x) => (parts.shop = x) });
+  await home(job);
+  demo.onChange(async (what, r) => { if (what === "send") await home(r); else if (what === "menu") await parts.shop.sync(); else if (["signed", "cancel"].includes(what)) await parts.home.sync(); });
+}
+const calc = () => { const f = $("#calc"), v = Object.fromEntries([...f.elements].filter((e) => e.name).map((e) => [e.name, +e.value])), m = shopMath(v), o = f.querySelectorAll("output");
+  [v.jobs, v.buyPct + "%", usd(v.average), v.marginPct + "%"].forEach((x, i) => (o[i].textContent = x));
+  $("#out").innerHTML = `<dt>Upgrades sold in a year</dt><dd>${m.sold}</dd><dt>Added sales</dt><dd>${usd(m.sales)}</dd><dt>Profit before our fee</dt><dd>${usd(m.gross)}</dd><dt>Our fee</dt><dd>${usd(m.fee)}</dd><dt class="k">You keep</dt><dd class="k">${usd(m.kept)}</dd>`; };
+$("#calc").addEventListener("input", calc); calc();
+document.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.show) show(b.dataset.show); if (b.id === "again") { show("home"); begin(); } });
+begin();
+</script></body></html>

@@ -1,0 +1,28 @@
+/* The /open/ page around the demo phones. */
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1E2024;color-scheme:light;font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+header,section,footer{padding-inline:max(5vw,18px)}
+header,.hero,.stage,footer{background:#1E2024;color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding-block:14px}
+.mark{display:flex;align-items:center;gap:10px;font:700 22px/1 "Inter Tight",sans-serif;color:#fff;text-decoration:none}
+.cta{display:inline-flex;align-items:center;min-height:48px;padding:10px 20px;border-radius:12px;background:#E3262F;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:#C11D25}
+.hero{padding-block:clamp(28px,5vw,64px) clamp(28px,4vw,48px)}.hero h1{font-size:clamp(38px,6.6vw,84px);max-width:11ch}.hero p{font-size:clamp(18px,1.9vw,21px);color:#d5d8dd;max-width:52ch;margin:18px 0 0}
+.stage{padding-bottom:clamp(40px,5vw,72px)}
+.stage>div{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px) minmax(0,400px);gap:clamp(18px,2.6vw,40px)}
+.tell{align-self:center}.tell h2{font-size:26px}.tell p{color:#d5d8dd;margin:10px 0 18px}.tell button,.pick button{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #5d6169;background:none;color:#fff;cursor:pointer}.tell button:hover{border-color:#fff}
+.pick{display:none;grid-template-columns:repeat(2,1fr);gap:6px}.pick [aria-selected=true]{background:#fff;color:#1E2024;border-color:#fff}
+figure{margin:0}figcaption{font-weight:600;font-size:15px;padding:0 0 10px;color:#d5d8dd;text-align:center}
+.phone{height:min(760px,86vh);overflow-y:auto;background:#fff;color:#1E2024;border:8px solid #0d0e10;border-radius:34px;outline:1px solid #4a4e57;overscroll-behavior:contain;scrollbar-width:thin}
+:is(a,button,input,.phone):focus-visible{outline:3px solid #E3262F;outline-offset:3px}
+section:is(.why,.math,.rules){padding-block:clamp(44px,6vw,88px)}.why h2,.learn h2,.math h2,.rules h2,.end h2{font-size:clamp(28px,3.6vw,46px);max-width:20ch}
+section:is(.why,.learn) p{max-width:60ch;font-size:19px;margin:20px 0 0}
+.learn{padding-bottom:clamp(44px,6vw,88px)}
+.math{background:#F4F5F7}.math>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,96px);margin-top:32px;align-items:start}
+.math label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-weight:600;padding-bottom:20px}.math output{font-variant-numeric:tabular-nums}.math input{grid-column:1/-1;width:100%;height:32px;accent-color:#E3262F}
+.math dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:0}.math :is(dt,dd){margin:0;padding:12px 0;border-bottom:1px solid #cfd2d8}.math dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.math .k{font:700 clamp(19px,2vw,24px)/1.2 "Inter Tight",sans-serif;border:0}.math dd.k{font-size:clamp(30px,4vw,48px)}
+.math small{display:block;font-size:15px;color:#5d6169;margin-top:14px;max-width:56ch}
+.rules ul{list-style:none;padding:0;margin:28px 0 0;max-width:820px}.rules li{padding:18px 0;border-top:1px solid #dfe1e5}.rules b{display:block;font-size:19px}
+.end{background:#E3262F;color:#fff;padding-block:clamp(44px,6vw,80px);display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center}.end .cta{background:#1E2024}.end .cta:hover{background:#000}
+footer{padding-block:28px;font-size:15px;color:#c9ccd2}footer p{margin:0}
+@media(max-width:1000px){.stage>div{grid-template-columns:repeat(2,minmax(0,1fr))}.tell{grid-column:1/-1}}
+@media(max-width:760px){.pick{display:grid}.stage>div{grid-template-columns:minmax(0,440px);justify-content:center}figure,figcaption{display:none}.stage[data-on=home] #f-home,.stage[data-on=shop] #f-shop{display:block}.math>div{grid-template-columns:minmax(0,1fr)}}
