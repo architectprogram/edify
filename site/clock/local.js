@@ -30,7 +30,7 @@ export async function demoApi() {
     else if (a === "home") r = body ? await clock.homeConfirm(b, body, "homeowner") : await clock.homeView(b);
     else if (a === "adjuster") r = body ? await clock.adjAct(b, body, "adjuster") : await clock.adjView(b);
     else if (a === "record") r = await clock.publicRecord(b);
-    else r = a === "sent" ? await clock.sent("demo", body, "estimator") : await clock[a]("demo", body);
+    else r = a === "start" ? await clock.start("demo", "demo", body) : a === "sent" ? await clock.sent("demo", body, "estimator") : await clock[a]("demo", body);
     if (body) queueMicrotask(() => subs.forEach((f) => f(a, r)));
     return structuredClone(r);
   };

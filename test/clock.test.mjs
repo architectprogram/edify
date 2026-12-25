@@ -98,3 +98,12 @@ test("Supabase store reads a whole prefix at once", async () => {
   try { const st = supabaseStore(); await st.setJSON("clock/c_1/j1/job", { a: 1 }); await st.setJSON("clock/cx1/j2/job", { a: 2 }); assert.deepEqual(await st.listJSON({ prefix: "clock/c_1/" }), [{ key: "clock/c_1/j1/job", data: { a: 1 } }]); }
   finally { process.env = keep; s.close(); }
 });
+
+test("the demo's stand-in answers every call the screens make", async () => {
+  const { demoApi } = await import("../site/clock/local.js"); const { api } = await demoApi();
+  const j = await api("start", { first: "Gus", estimator: "Sam", loss: "Fire", payer: "insurance", carrier: "Sample Mutual" }); assert.equal(j.first, "Gus");
+  await api("save", { id: j.id, note: "hi" }); await api("sent", { id: j.id, to: "adjuster" }); await api(`home/${j.homeTok}`, { timesRight: true }); await api(`adjuster/${j.adjTok}`, {});
+  await api("answer", { id: j.id, type: "approved" }); await api("outcome", { id: j.id, outcome: "signed" });
+  assert.equal((await api("me")).jobs.find((x) => x.id === j.id).outcome, "signed"); assert.equal((await api("publish", { slug: "lakeside-restoration", published: false })).published, false);
+  const k = await api("start", { first: "Ann", estimator: "Sam", loss: "Remodel", payer: "self" }); assert.equal(k.adjTok, null); await api("stop", { id: k.id, reason: C.STOP_REASONS[0] });
+});
