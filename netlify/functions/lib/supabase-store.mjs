@@ -33,7 +33,7 @@ const objPath = (key) => key.split("/").map(enc).join("/");
 // clients/<id>, jobs/<clientId>/<id>, uploads/<clientId>/<id>, emails/<email>
 function meta(key) {
   const [kind, a] = key.split("/");
-  return { kind, client_id: kind === "clients" ? a : kind === "jobs" || kind === "uploads" ? a : null };
+  return { kind, client_id: kind === "clients" ? a : ["jobs", "uploads", "desk", "deskruns"].includes(kind) ? a : null };
 }
 
 export function supabaseStore() {

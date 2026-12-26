@@ -49,6 +49,7 @@
     <a href="#jobs" data-tab="jobs">Upload jobs</a>
     <a href="#scorecard" data-tab="scorecard">Scorecard</a>
     <a href="#log" data-tab="log">Metric log</a>
+    <a id="deskTab" href="/portal/desk/" hidden>Second Chair</a>
     <a href="#account" data-tab="account">Account</a>
   </div>
 
@@ -186,6 +187,7 @@ async function load(){
 // ---------- render ----------
 function render(){
   const c=S.client,t=S.tasks,first=(c.name||'').split(' ')[0];
+  $('#deskTab').hidden=!(S.admin&&AS)&&!(c.desk&&c.desk.on);$('#deskTab').href='/portal/desk/'+(AS?'?client='+encodeURIComponent(AS):'');
   $('#hi').textContent=first?`Welcome, ${first}`:'Welcome';
   const done=t.onboarding.filter(x=>x.done).length;
   if(S.programDay&&S.programDay>=1){$('#sub').textContent=S.programDay<=30?`Day ${S.programDay} of 30. Keep logging every job.`:'Your 30 days are complete. Great work.';$('#meterLabel').textContent=`Day ${Math.min(30,S.programDay)} of 30`;$('#meterBar').style.width=Math.min(100,S.programDay/30*100)+'%'}
