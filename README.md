@@ -71,3 +71,36 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
+
+## EDIFY Second Chair (the monthly product)
+
+An AI partner for the estimator, from the front door to the signature. Page: `/portal/desk/`. API: `/api/desk/*`.
+**Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
+
+1. **Walk**: paste, upload or talk in the walkthrough. Returns the homeowner's story, what they care about, every promise made, and one coaching point.
+2. **Scope**: room by room in the estimator's own words, with what nobody said out loud and what still has to be measured. Every fix teaches it.
+3. **Items**: the approved scope broken into plain-word items to enter in Xactimate by hand, ticked off as they go in. The AI picks how each is measured. The code does the math, and only on sizes somebody said. No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`).
+4. **Handoff**: one page for the project manager. Promises and scope come from the job itself, the AI writes the order of work and what to watch for.
+5. **Numbers**: sent time, price, minutes on site and writing, result, QC and PM budget. Saved to the client's metric log and to the scorecard on the first page (close rate x average job / hours per estimate).
+
+The first page lists every job, the scorecard, and what it has learned. Nothing is shared between companies.
+The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down to these five steps.
+
+**Look**: black, blue and white (`desk.css`). Blue marks only the work in the scope and the next action. Movement only shows what changed, and is off when the device asks for less motion.
+
+**Checks in code, not left to the AI** (`netlify/functions/lib/desk/brain.mjs`): pasted Xactimate lines are removed before the AI sees them; every quote must be in the walkthrough word for word; sizes and numbers nobody said are flagged; coverage or claim-value talk, uncited standards and blanks block the copy button; a habit counts only with real words behind it.
+
+| Netlify variable | What it does |
+|---|---|
+| `ANTHROPIC_API_KEY` | Required. Without it the page works but says it isn't connected. |
+| `DESK_MODEL` | Optional. Default `claude-opus-5-6` (Anthropic keeps this model's requests for 30 days). |
+| `DESK_MONTHLY_RUNS` | Optional. AI requests per client per month, default 600. A job takes about 6 to 8. |
+
+AI calls run in a Netlify background function (`desk-worker`), started with a signed one-time request. If a safety filter declines a call, another Claude model answers it (`fallbacks` in `lib/desk/ai.mjs`).
+Walkthrough text is erased 90 days after a job is signed or lost, or any time from the job page.
+
+**How it learns one estimator's rhythm** (`lib/desk/rhythm.mjs`, stored at `deskrhythm/<clientId>/main`): the base method comes from EDIFY's training interview and any line can be switched off. On top of it: answers to ten either-way questions, lines people type, and rules the AI proposes after someone fixes a scope (`learn`) or teaches it a job (`teach`: it writes the scope blind, then compares). A proposed rule is never used until a person says yes. It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
+
+- Tests: `node --test test/desk.test.mjs`
+- Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
+- Try-it page (same code, no server): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`
