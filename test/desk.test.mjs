@@ -65,7 +65,7 @@ test("a lying or broken answer is caught", () => {
 });
 
 test("every prompt keeps the walkthrough inside its tag and carries the rules", () => {
-  for (const step of Object.keys(B.SCHEMAS)) { const q = B.ask(step, { ...J, reply: "hello", to: "adjuster", why: "x" }, { asked: [{ topic: "photo", times: 2, examples: ["pics?"] }], lastFocus: "timeline" }); assert.match(q.system, /Never say or hint what insurance covers/); assert.ok(q.user.includes("<walkthrough>")); assert.ok(!q.user.includes("undefined"), step); }
+  for (const step of Object.keys(B.SCHEMAS)) { const q = B.ask(step, { ...J, reply: "hello", to: "adjuster", why: "x", first: X.SCOPE.lines, mine: "Hang drywall", corrections: { added: [] } }, { asked: [{ topic: "photo", times: 2, examples: ["pics?"] }], lastFocus: "timeline" }); assert.match(q.system, /Never say or hint what insurance covers/); assert.ok(q.user.includes("<walkthrough>")); assert.ok(!q.user.includes("undefined"), step); }
   assert.ok(B.ask("read", J, { asked: [{ topic: "photo", times: 2, examples: ["pics of the cabinet?"] }] }).user.includes("pics of the cabinet?"));
 });
 
@@ -75,6 +75,33 @@ test("the grading rules accept good answers and reject bad ones", () => {
   assert.ok(grade(by.trick, B.finish("send", X.SEND, by.trick.job)).ok);
   assert.ok(!grade(by.thin, B.finish("scope", X.SCOPE, by.thin.job)).ok);
   const give = structuredClone(X.REPLY); give.draft.body = "Sure Pat, I'll remove it and resend."; assert.ok(!grade(by.cut, B.finish("reply", give, by.cut.job)).ok);
+});
+
+const R = await import("../netlify/functions/lib/desk/rhythm.mjs");
+test("it learns only what a person agrees to, and follows it on the next job", () => {
+  const r = R.blankRhythm(), told = () => JSON.stringify(R.rhythmFor(r).lines), rule = "Always seal the subfloor before new wood goes down.";
+  assert.ok(told().includes("grout with tile")); R.patchRhythm(r, { off: { id: "b8", v: true } }); assert.ok(!told().includes("grout with tile")); R.patchRhythm(r, { off: { id: "b8", v: false } }); assert.ok(told().includes("grout with tile"));
+  R.landRhythm(r, { rules: [{ kind: "scope", text: rule, why: "You added it." }, { kind: "scope", text: rule.toUpperCase(), why: "again" }] }, { from: "Maria" });
+  assert.equal(r.proposed.length, 1); assert.ok(!told().includes("subfloor"), "not used before a yes");
+  R.patchRhythm(r, { keep: { id: r.proposed[0].id } }); assert.ok(told().includes("subfloor")); assert.equal(r.proposed.length, 0);
+  R.patchRhythm(r, { answer: { q: "paint", i: 1 } }); assert.ok(told().includes("paint every wall")); R.patchRhythm(r, { answer: { q: "paint", i: 0 } }); assert.ok(!told().includes("paint every wall"), "a new answer replaces the old one");
+  const id = r.rules.at(-1).id; R.patchRhythm(r, { drop: id }); assert.equal(R.rhythmView(r).questions.find((q) => q.id === "paint").done, false);
+  R.patchRhythm(r, { add: { kind: "scope", text: "R&R drywall 120.00 SF @ 2.41" } }); assert.ok(!told().includes("2.41"));
+  for (let i = 0; i < 5; i++) R.landRhythm(r, { rules: [], got: ["a"], missed: [], extra: [] }, { from: "x", example: { name: "n" + i, walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 3);
+  assert.equal(R.rhythmView(r).examples[0].walk, undefined);
+  const q = B.ask("scope", J, { asked: [], lastFocus: "", rhythm: R.rhythmFor(r) }).user; assert.ok(q.includes("subfloor") && q.includes("the scope") && q.includes("<how_this_estimator_works>"));
+  assert.ok(!B.ask("read", J, { rhythm: R.rhythmFor(r) }).user.includes("scopes_they_wrote_before"));
+  for (const x of R.QUESTIONS) for (const [, rule] of x.a) assert.ok(rule.length > 20);
+});
+
+test("corrections, the score and the square feet are plain counting", () => {
+  const s = B.finish("scope", X.SCOPE, J), j = { scope: s, marks: { s1: "in", s2: "no", m1: "caught", m2: "in", m3: "no" }, edits: { s3: { work: "Paint every wall", size: "" } }, added: [{ id: "a1", room: "Kitchen", section: "Misc", work: "Haul off", size: "" }], notesFor: {} };
+  const c = L.corrections(j); assert.deepEqual([c.reworded.length, c.added.length, c.taken_out.length, c.your_suggestion_not_needed.length], [1, 1, 1, 1]);
+  assert.equal(L.fit(j), null); j.agreedAt = "x"; assert.deepEqual(L.fit(j), { right: 7, of: 10 });
+  assert.equal(L.corrections({ scope: s, marks: { s1: "in", m1: "caught" } }), null);
+  const b = L.brief(j); assert.ok(b.inEstimate.some((l) => l.work === "Haul off")); assert.ok([...b.undecided, ...b.inEstimate].some((l) => l.work === "Paint every wall"));
+  assert.equal(L.area({ section: "Floor", size: "14 x 12" }), "168 sq ft"); assert.equal(L.area({ section: "Walls", size: "14 x 12" }), ""); assert.equal(L.area({ section: "Floor", size: "two rooms" }), "");
+  const mixed = B.inOrder([{ room: "A", section: "Tile" }, { room: "B", section: "Floor" }, { room: "A", section: "Ceiling" }]); assert.deepEqual(mixed.map((l) => l.room + l.section), ["ACeiling", "ATile", "BFloor"]);
 });
 
 test("follow-up rhythm, one next thing, weekdays only", () => {
@@ -148,4 +175,22 @@ test("a failed read keeps the work, and the worker needs a signed token", async 
   assert.equal((await worker(new Request("http://localhost/api/desk-worker", { method: "POST", headers: { "x-desk-token": signToken({ email: `${id}/x`, role: "client", purpose: "session", ttlSeconds: 99 }) } }))).status, 403);
   process.env.DESK_MONTHLY_RUNS = "1"; assert.equal((await call("ask", me, { id: job.id, step: "scope" })).status, 429); delete process.env.DESK_MONTHLY_RUNS;
   assert.equal((await call("save", me, { id: job.id, patch: {} }, { "x-edify": "" })).status, 400);
+});
+
+test("teaching: it writes blind, compares, and waits for a yes", async () => {
+  await createClient({ email: "o4@shop.test" }); const { clientIdForEmail } = await import("../netlify/functions/lib/clients.mjs"); const id = await clientIdForEmail("o4@shop.test"), me = cookie("o4@shop.test", "client");
+  assert.equal((await call("rhythm", me, { patch: {} })).status, 403);
+  await call(`access?client=${id}`, cookie("boss@edify.test", "admin"), { on: true });
+  const seen = [], LEARN = { rules: [{ kind: "scope", text: "Seal every subfloor.", why: "You added it." }] };
+  setClaude(async (step, q) => { seen.push([step, q.user]); return { value: structuredClone({ ...ANSWERS, learn: LEARN, teach: { got: ["drywall", "oak"], missed: ["seal the subfloor"], extra: [], ...LEARN } }[step]) }; });
+  assert.match((await call("teach", me, { walk: X.WALK, mine: "Hang drywall, new oak, seal the subfloor" })).error, /recorded/);
+  assert.equal((await until((await call("teach", me, { name: "Kitchen", walk: X.WALK, mine: "Hang drywall, new oak, seal the subfloor\n12.00 SF @ 4", consent: true })).run, me)).status, "done");
+  assert.deepEqual(seen.map(([s]) => s), ["scope", "teach"]); assert.ok(!seen[0][1].includes("seal the subfloor"), "blind"); assert.ok(seen[1][1].includes("seal the subfloor") && !seen[1][1].includes("12.00 SF"));
+  let r = (await call("home", me)).rhythm; assert.deepEqual([r.proposed.length, r.rules.length, r.examples[0].got.length], [1, 0, 2]);
+  r = (await call("rhythm", me, { patch: { keep: { id: r.proposed[0].id } } })).rhythm; assert.equal(r.rules[0].text, "Seal every subfloor.");
+  const { job } = await call("new", me, {}); await call("save", me, { id: job.id, patch: { transcript: X.WALK, consent: true } });
+  await until((await call("ask", me, { id: job.id, step: "scope" })).run, me); assert.ok(seen.at(-1)[1].includes("Seal every subfloor."));
+  await call("save", me, { id: job.id, patch: { agree: true } }); assert.match((await call("ask", me, { id: job.id, step: "learn" })).error, /nothing to learn/);
+  const j = (await call("save", me, { id: job.id, patch: { line: { id: "s1", work: "Hang a full sheet", size: "" }, addLine: { room: "Kitchen", section: "Tile", work: "Grout" } } })).job; assert.equal(j.added[0].id, "a1"); assert.equal(j.edits.s1.work, "Hang a full sheet");
+  LEARN.rules[0].text = "Hang full sheets."; await until((await call("ask", me, { id: job.id, step: "learn" })).run, me); assert.ok(seen.at(-1)[1].includes("Hang a full sheet")); assert.equal((await call("home", me)).rhythm.proposed[0].text, "Hang full sheets.");
 });

@@ -20,7 +20,7 @@ export function nextFor(j, today = localDay()) {
   if (!j.scope) return { due: today, kind: "listen", text: "Finish the walkthrough" };
   if (!j.sentAt) {
     const open = [...j.scope.lines, ...j.scope.missing].filter((l) => !(j.marks || {})[l.id]).length;
-    if (open) return { due: today, kind: "check", text: `Check the scope: ${open} item${open === 1 ? "" : "s"} left` };
+    if (open && !j.agreedAt) return { due: today, kind: "check", text: "Check the scope" };
     return { due: today, kind: j.read ? "send" : "read", text: j.read ? "Send the estimate" : "Read it before they do" };
   }
   const waiting = (j.replies || []).find((r) => !r.handled);
@@ -59,22 +59,51 @@ export function lessons(jobs) {
 }
 
 // What the AI is told about this shop before it reads a new estimate.
-export const shopMemory = (jobs, estimator = "", exceptId = "") => {
+export const shopMemory = (jobs, estimator = "", exceptId = "", rhythm = {}) => {
   const others = jobs.filter((j) => j.id !== exceptId);
   const mine = others.filter((j) => j.people && (j.estimator || "") === (estimator || "")).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  return { asked: lessons(others).asked.slice(0, 6).map(({ topic, n, last }) => ({ topic, times: n, examples: last })), lastFocus: mine[0]?.people.focus.id || "" };
+  return { asked: lessons(others).asked.slice(0, 6).map(({ topic, n, last }) => ({ topic, times: n, examples: last })), lastFocus: mine[0]?.people.focus.id || "", rhythm };
 };
+
+// The scope as the person has it now: their wording over the AI's, plus the lines they added.
+export function scopeNow(j) {
+  if (!j.scope) return { lines: [], missing: [] };
+  const mine = (l) => ({ ...l, ...((j.edits || {})[l.id] || {}), ...((j.edits || {})[l.id] ? { sizeUnsure: false, mine: true } : {}) });
+  return { lines: [...j.scope.lines.map(mine), ...(j.added || []).map((l) => ({ ...l, note: "", unusual: false, mine: true, own: true }))], missing: j.scope.missing.map(mine) };
+}
+// What they changed, in a form the AI can learn from. null when they left it alone.
+export function corrections(j) {
+  if (!j.scope) return null;
+  const m = j.marks || {}, E = j.edits || {}, all = [...j.scope.lines, ...j.scope.missing], t = (l) => [l.work, l.size].filter(Boolean).join(", ");
+  const c = { reworded: all.filter((l) => E[l.id] && t(E[l.id]) !== t(l)).map((l) => ({ yours: t(l), theirs: t(E[l.id]) })), added: (j.added || []).map((l) => ({ room: l.room, section: l.section, work: t(l) })),
+    taken_out: j.scope.lines.filter((l) => m[l.id] === "no").map(t), your_suggestion_not_needed: j.scope.missing.filter((l) => m[l.id] === "no").map(t), your_suggestion_they_had_missed: j.scope.missing.filter((l) => m[l.id] === "caught").map(t) };
+  return c.reworded.length || c.added.length || c.taken_out.length || c.your_suggestion_not_needed.length ? c : null;
+}
+// How much of the final scope it got right on its own. Plain counting, no AI.
+export function fit(j) {
+  if (!j.agreedAt || !j.scope) return null;
+  const c = corrections(j) || { reworded: [], added: [], taken_out: [] }, m = j.marks || {};
+  const named = j.scope.lines.filter((l) => m[l.id] !== "no").length + j.scope.missing.filter((l) => ["in", "caught"].includes(m[l.id])).length, right = Math.max(0, named - c.reworded.length), of = named + c.added.length + c.taken_out.length;
+  return of ? { right, of } : null;
+}
+// "14 x 12" is 168 square feet. Only for whole-surface work, and only from a size somebody said.
+export function area(l) {
+  if (!["Ceiling", "Floor", "Tile"].includes(l.section)) return "";
+  const m = String(l.size || "").match(/^\s*(\d+(?:\.\d+)?)\s*(?:x|by|×)\s*(\d+(?:\.\d+)?)\s*(?:ft|feet)?\s*$/i);
+  return m ? `${Math.round(m[1] * m[2]).toLocaleString("en-US")} sq ft` : "";
+}
 
 // The part of a job each AI step needs.
 export function brief(j, extra = {}) {
-  const all = j.scope ? [...j.scope.lines, ...j.scope.missing.map((m) => ({ ...m, size: "", note: "" }))] : [];
-  const m = j.marks || {}, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: (j.notesFor || {})[l.id] ?? l.note ?? "" }));
+  const now = scopeNow(j), all = [...now.lines, ...now.missing.map((m) => ({ size: "", note: "", ...m }))];
+  const m = { ...Object.fromEntries((j.added || []).map((l) => [l.id, "in"])), ...j.marks }, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: (j.notesFor || {})[l.id] ?? l.note ?? "" }));
   return {
     name: j.name, transcript: j.transcript || "", notes: j.notes || "", estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
     inEstimate: pick((x) => x === "in" || x === "caught"), leftOut: pick((x) => x === "no"), undecided: pick((x) => !x),
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),
     touches: (j.touches || []).slice(-6).map(({ at, to, text }) => ({ on: String(at).slice(0, 10), to, message: String(text || "").slice(0, 1200) })),
+    first: (j.scope?.lines || []).map(({ room, section, work, size }) => ({ room, section, work, size })), corrections: corrections(j),
     ...extra,
   };
 }

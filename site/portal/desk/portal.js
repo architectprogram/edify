@@ -18,8 +18,11 @@ export function portal(client) {
     save: (id, patch) => api("save", { id, patch }),
     del: (id) => api("delete", { id }),
     access: (b) => api("access", b),
-    async ask(id, step, extra = {}) {
-      const { run, removed } = await api("ask", { id, step, ...extra });
+    rhythm: async (patch) => (await api("rhythm", { patch })).rhythm,
+    ask(id, step, extra = {}) { return this.wait("ask", { id, step, ...extra }); },
+    teach(f) { return this.wait("teach", f); },
+    async wait(path, body) {
+      const { run, removed } = await api(path, body);
       for (let ms = 1500, lost = 0; ; ms = Math.min(ms + 300, 4000)) {
         await wait(ms);
         let r; try { r = await api("run?id=" + run); lost = 0; } catch (e) { if (++lost > 5) throw e; continue; }

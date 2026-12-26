@@ -95,6 +95,8 @@ It learns per company: what that company's adjusters really asked goes into the 
 AI calls run in a Netlify background function (`desk-worker`), started with a signed one-time request. If a safety filter declines a call, another Claude model answers it (`fallbacks` in `lib/desk/ai.mjs`).
 Walkthrough text is erased 90 days after a job is signed or lost, or any time from the job page.
 
+**How it learns one estimator's rhythm** (`lib/desk/rhythm.mjs`, stored at `deskrhythm/<clientId>/main`): the base method comes from EDIFY's training interview and any line can be switched off. On top of it: answers to ten either-way questions, lines people type, and rules the AI proposes after someone fixes a scope (`learn`) or teaches it a job (`teach`: it writes the scope blind, then compares). A proposed rule is never used until a person says yes. It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
+
 - Tests: `node --test test/desk.test.mjs`
 - Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
 - Try-it page (same code, no server): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`

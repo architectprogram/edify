@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ask, finish } from "./brain.mjs";
 
 export const MODEL = () => process.env.DESK_MODEL || "claude-opus-5-6";
-const EFFORT = { people: "medium", scope: "high", read: "high", send: "medium", reply: "medium", nudge: "low" };
+const EFFORT = { people: "medium", scope: "high", read: "high", send: "medium", reply: "medium", nudge: "low", learn: "medium", teach: "high" };
 export const aiReady = () => !!(process.env.ANTHROPIC_API_KEY || override);
 
 let override = null;                       // tests replace the network call

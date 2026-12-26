@@ -8,7 +8,7 @@ console.log("Model:", MODEL());
 for (const c of CASES.filter((x) => !process.argv[2] || x.id === process.argv[2])) {
   const t = Date.now();
   try {
-    const { result, usage } = await run(c.step, c.job, { asked: [], lastFocus: "" }); tin += usage.in; tout += usage.out;
+    const { result, usage } = await run(c.step, c.job, c.shop || { asked: [], lastFocus: "" }); tin += usage.in; tout += usage.out;
     const g = grade(c, result); if (!g.ok) bad++;
     console.log(`${g.ok ? "PASS" : "FAIL"}  ${c.title} (${((Date.now() - t) / 1000).toFixed(0)}s)`); for (const k of g.checks) if (!k.ok) console.log("      missed:", k.what);
     if (!g.ok) console.log(JSON.stringify(result, null, 1).slice(0, 3000));

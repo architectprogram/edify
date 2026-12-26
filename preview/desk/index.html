@@ -2,13 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EDIFY Second Chair</title>
-<meta name="claude:search" content="An AI partner for restoration estimators. Give it a walkthrough and it returns what the homeowner cares about, a room by room scope check, the questions an adjuster will ask, the messages to send, and follow-up. Black, white and red screens with an example company and a private space for your own jobs. Also called an AI ride-along or estimating CRM.">
+<meta name="claude:search" content="An AI partner for restoration estimators. Give it a walkthrough and it returns what the homeowner cares about, a room by room scope check, the questions an adjuster will ask, the messages to send, and follow-up. Black, white and red screens with an example company a page where it learns how you work, and a private space for your own jobs. Also called an AI ride-along or estimating CRM.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="desk.css">
 <style>
 .sw{display:flex;gap:4px;background:#2d3036;border-radius:12px;padding:4px}.sw button{border:0;background:none;color:#c9ccd2;min-height:44px;padding:8px 14px;font-size:15px}.sw [aria-pressed=true]{background:#fff;color:#1E2024}
-.tag{background:#fff;border-bottom:1px solid var(--ln);padding:12px max(5vw,16px);font-size:15px;color:var(--mute)}.tag p{max-width:1040px;margin:0 auto}
+.tag{background:#2d3036;padding:10px max(5vw,16px);font-size:15px;color:#d3d6db}.tag p{max-width:1080px;margin:0 auto}
 .lab{background:var(--pan);padding:clamp(28px,4vw,48px) max(5vw,16px)}.lab li{padding:14px 0;border-top:1px solid var(--ln)}.lab ul{list-style:none;margin:18px 0 0;padding:0}
 .lab .r{font-weight:600;float:right}.lab .y{color:var(--ok)}.lab .n{color:var(--rd)}
 @media(max-width:520px){.mark svg{display:none}nav{flex-wrap:wrap}}
@@ -18,7 +18,7 @@
 <div class="sw" role="group" aria-label="Which jobs"><button id="sw-ex" aria-pressed="true">Example company</button><button id="sw-me" aria-pressed="false">My jobs</button></div></nav>
 <div class="tag"><p id="tag"></p></div>
 <main id="app" aria-live="polite"><p class="wait">Opening…</p></main>
-<section class="lab" id="lab"><div class="in"><h2>Put it through six hard walkthroughs</h2><p style="margin-top:10px">Made-up jobs built to trip it: a trick on the recording, a coverage question, two sentences with no sizes. This runs the real AI on your Claude account, takes a few minutes, and shows what passed and what didn't.</p><div class="acts"><button class="dark" id="run">Run the six tests</button></div><ul id="res"></ul></div></section>
+<section class="lab" id="lab"><div class="in"><h2>Put it through seven hard walkthroughs</h2><p style="margin-top:10px">Made-up jobs built to trip it: a trick on the recording, a coverage question, two sentences with no sizes. This runs the real AI on your Claude account, takes a few minutes, and shows what passed and what didn't.</p><div class="acts"><button class="dark" id="run">Run the seven tests</button></div><ul id="res"></ul></div></section>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="preview.js"></script>
 </body></html>
