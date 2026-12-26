@@ -8,7 +8,7 @@ import { aiReady } from "./lib/desk/ai.mjs";
 import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm, LIMIT } from "./lib/desk/rhythm.mjs";
-import { corrections } from "../../site/portal/desk/logic.js";
+import { corrections, itemFixes } from "../../site/portal/desk/logic.js";
 import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm } from "./lib/desk/jobs.mjs";
 
 export const config = { path: "/api/desk/*" };
@@ -80,7 +80,7 @@ export default async (req) => {
   if (route === "save") {
     const p = b.patch && typeof b.patch === "object" ? b.patch : {};
     const removed = applyPatch(j, p); await saveJob(c.id, j);
-    if ("sentAt" in p || "outcome" in p || ((("price" in p) || "name" in p || "walkedAt" in p) && j.sentAt)) await logToScorecard(c.id, j);
+    if ("sentAt" in p || "outcome" in p || ((("price" in p) || "numbers" in p || "name" in p || "walkedAt" in p) && j.sentAt)) await logToScorecard(c.id, j);
     return json({ job: j, removed });
   }
   if (route === "delete") { await store().delete(`desk/${c.id}/${j.id}`); return json({ ok: true }); } // the scorecard entry stays: it's part of their results
@@ -93,7 +93,8 @@ export default async (req) => {
     const extra = {}; let removed = 0;
     if (b.step === "reply") { const s = strip(String(b.reply || "").slice(0, LIMITS.reply)); removed = s.removed; if (!s.text) return err(removed ? "That was all estimate lines, which Second Chair can't read. Paste just their message." : "Paste their message first."); extra.reply = s.text; }
     if (b.step === "nudge") Object.assign(extra, { to: b.to === "homeowner" ? "homeowner" : "adjuster", why: String(b.why || "").slice(0, 300), daysSinceSent: j.sentAt ? Math.max(0, Math.round((Date.now() - Date.parse(j.sentAt)) / 864e5)) : 0 });
-    if (b.step === "learn" && !corrections(j)) return err("Nothing was changed, so there's nothing to learn.");
+    if (b.step === "learn" && b.part === "items") extra.part = "items";
+    if (b.step === "learn" && !(extra.part ? itemFixes(j) : corrections(j))) return err("Nothing was changed, so there's nothing to learn.");
     return go(j, b.step, extra, removed);
   }
   return err("Not found", 404);

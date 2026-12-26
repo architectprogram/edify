@@ -1,17 +1,15 @@
-// Second Chair: the screen. One home, one job at a time, one next thing. Data comes from an adapter (portal.js, or the preview page's own).
-import { nextFor, dueToday, lessons, hoursToSend, localDay, scopeNow, corrections, fit, area } from "./logic.js";
+// Second Chair: the screen. Every job on one page, and five steps in each: walk, scope, items, handoff, numbers. Data comes from an adapter (portal.js, or the preview page's own).
+import { nextFor, lessons, localDay, scopeNow, corrections, fit, area, itemsNow, itemText, itemFixes, workHours, scorecard, GOAL } from "./logic.js";
 import { room } from "./room.js";
 
-const TOPIC = { quantity: "Measurements", photo: "Photo or proof", cause: "Cause of the damage", method: "Why this repair", contingency: "Protection, contents, access", duplicate: "Looks counted twice", price: "Unusual price", missing: "Missing work", selection: "Materials and choices", schedule: "Schedule", other: "Other" };
-const HABIT = { story: "Let them tell the story first", permission: "Asked before recording", narrate: "Measured out loud", timeline: "Gave a real start date", scope: "Said what isn't included", next: "Left a clear next step" };
 const SECTIONS = ["Ceiling", "Walls", "Floor", "Millwork & trim", "Cabinetry & countertops", "Plumbing", "Electrical", "HVAC", "Tile", "Whole job", "Misc"];
+const ACTIONS = ["Take out", "Replace", "Take out and replace", "Detach and reset", "Install", "Repair", "Clean", "Seal", "Paint", "Move and store", "Protect", "Labor"];
+const LOSS = ["Water", "Fire", "Storm", "Mold", "Other"];
 const KIND = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
-const STEP = [["walk", "Walk"], ["check", "Check"], ["send", "Send"], ["follow", "Follow up"]];
+const STEP = [["walk", "Walk"], ["check", "Scope"], ["items", "Items"], ["handoff", "Handoff"], ["numbers", "Numbers"]];
 const THINK = {
   walk: ["Listening to the walkthrough", "Finding what matters to them", "Writing down every promise", "Going room by room, ceiling to floor", "Looking for what nobody said out loud"],
-  read: ["Reading it as the adjuster", "Reading it as the homeowner", "Reading it as the crew leader", "Writing the answers before they ask"],
-  send: ["Writing to the adjuster", "Writing to the homeowner", "Writing the handoff for your project manager"],
-  reply: ["Reading their message", "Finding the answers in this job", "Writing your reply"], nudge: ["Finding something worth saying"],
+  build: ["Breaking the scope into items", "Working out the sizes you gave", "Writing the handoff for your project manager"],
   teach: ["Writing this scope myself, without looking at yours", "Comparing mine with yours", "Working out what you do that I didn't"],
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -25,40 +23,38 @@ const heard = (list) => (list.some((x) => x.quote) ? `<details class="ev"><summa
 
 export function start(io) {
   const app = $("#app");
-  let H = null, J = null, tab = "walk", mailTab = "adjuster", busy = null, error = "", tick = 0, mic = null, R = null;
-  let editing = "", adding = "", openQ = null, own = false, teaching = false; // what is open on the screen right now
-  const edits = new Map(); // drafts typed over, kept until sent
+  let H = null, J = null, tab = "walk", busy = null, error = "", tick = 0, mic = null, R = null;
+  let editing = "", adding = "", own = false, teaching = false; // what is open on the screen right now
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 3000); };
   const fail = (e) => { error = e.message || "That didn't work. Try again."; draw(); };
   const save = async (patch) => { const r = await io.save(J.id, patch); if (J && r.job.id === J.id) J = r.job; if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}. Second Chair never reads Xactimate content.`); return r; };
 
-  // ---------- home ----------
-  const status = (j) => j.outcome === "signed" ? ["Signed", "signed"] : j.outcome === "lost" ? ["Lost", "lost"] : j.sentAt ? ["Sent " + nice(j.sentAt), ""] : j.scope ? ["Not sent yet", ""] : ["New", ""];
-  const VERB = { reply: "Answer", send: "Send it", read: "Read it", check: "Check it", listen: "Start here", nudge: "See the message", decide: "Decide" };
+  // ---------- home: every job, the scorecard, and what it has learned ----------
+  const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const hrs = (h) => (h < 10 ? h.toFixed(1) : String(Math.round(h)));
+  const result = (j) => (j.outcome === "signed" ? ["Signed", "signed"] : j.outcome === "lost" ? ["Lost", "lost"] : j.sentAt ? ["Waiting", ""] : ["", ""]);
+  const pips = (j) => `<i class="pips" aria-hidden="true">${STEP.map(([k]) => `<u class="${doneOf(j)[k] ? "on" : ""}"></u>`).join("")}</i>`;
   function home() {
-    const due = dueToday(H.jobs), L = lessons(H.jobs), hot = H.jobs.length === 0, first = due[0], rest = due.slice(1, 6), shown = new Set(due.slice(0, 6).map((d) => d.job.id)), others = H.jobs.filter((j) => !shown.has(j.id));
+    const jobs = H.jobs, hot = !jobs.length, S = scorecard(jobs), first = jobs.map((j) => ({ j, n: nextFor(j) })).find((x) => x.n && !x.n.idle);
     const access = H.admin ? `<section class="sect"><details ${H.open ? "" : "open"}><summary>EDIFY only: who can use this</summary><p class="mute">${H.open ? `On for ${esc(H.company || "this client")}${H.desk.until ? " through " + nice(H.desk.until) : ""}, ${H.desk.plan === "monthly" ? "paid monthly" : "part of the 30 days"}.` : `Off for ${esc(H.company || "this client")}. They see nothing until you turn it on.`} ${H.use ? `${H.use.runs} of ${H.use.of} reads used this month.` : ""}</p>
       <div class="acts"><button data-do="access" data-v="program">Turn on for 30 days</button><button data-do="access" data-v="monthly">Turn on monthly</button>${H.open ? '<button class="text" data-do="access" data-v="off">Turn off</button>' : ""}</div></details></section>` : "";
     if (!H.open && !H.admin) return `<header class="top"><div class="in"><h1>Second Chair isn't on yet</h1><p class="sub">Message EDIFY and we'll turn it on for your team.</p></div></header>`;
-    const most = L.asked[0]?.n || 1, left = R ? R.questions.filter((q) => !q.done).length : 0, knows = R ? R.base.filter((b) => !b.off).length + R.rules.length : 0;
+    const left = R ? R.questions.filter((q) => !q.done).length : 0, knows = R ? R.base.filter((b) => !b.off).length + R.rules.length : 0, P = R?.proposed.length || 0;
+    const lit = first?.j.scope ? [...new Set(scopeNow(first.j).lines.map((l) => l.section))] : ["Floor", "Cabinetry & countertops", "Millwork & trim"];
     return `<header class="top hero"><div class="in"><div>
-      <p class="when">${hot ? "Second Chair" : first ? (due.length > 1 ? `${plural(due.length, "job needs", "jobs need")} you today` : "One job needs you today") : "All caught up"}</p>
-      <h1>${hot ? "Walk the next one with me" : first ? esc(first.job.name || "Untitled job") : "Nothing's waiting on you"}</h1>
-      <p class="sub">${hot ? "Bring me the walkthrough. I'll hand back the scope, what's missing from it, and what the adjuster will ask." : first ? esc(first.next.text) + "." : "Every estimate is where it should be."}</p>
+      <p class="when">${hot ? "Second Chair" : first ? "Pick up where you left off" : "Nothing left to do"}</p>
+      <h1>${hot ? "Start with a walkthrough" : first ? esc(first.j.name || "Untitled job") : "Every job is up to date"}</h1>
+      <p class="sub">${hot ? "Bring the transcript. You get the scope, the items to enter, and the handoff for your project manager." : first ? esc(first.n.text) + "." : "Add the next walkthrough when you have one."}</p>
       ${H.ready ? "" : '<p class="sub"><b>Second Chair isn\'t connected yet.</b> You can add walkthroughs now and read them once it is.</p>'}
-      <div class="acts">${first ? `<a class="btn go" href="#job-${first.job.id}">${VERB[first.next.kind]}</a>` : ""}<button class="${first ? "" : "go"}" data-do="new">New walkthrough</button></div></div>${room(["Floor", "Cabinetry & countertops", "Millwork & trim"], { name: "kitchen" })}
-      ${rest.length ? `<ul class="today">${rest.map(({ job, next }) => `<li><a href="#job-${job.id}"><b>${esc(job.name || "Untitled job")}</b><span>${esc(next.text)}</span><em aria-hidden="true"></em></a></li>`).join("")}</ul>` : ""}</div></header>
+      <div class="acts">${first ? `<a class="btn go" href="#job-${first.j.id}">Open it</a>` : ""}<button class="${first ? "" : "go"}" data-do="new">New walkthrough</button></div></div>${room(lit, { name: "kitchen" })}</div></header>
       <div class="body"><div class="in">
-      ${R ? `<section class="learn"><div><h2>${R.proposed.length ? `I noticed ${plural(R.proposed.length, "thing")} about how you work` : `I know ${knows} things about how you work`}</h2><p>${R.proposed.length ? "Tell me if I got it right, and I'll do it that way from now on." : left ? `${plural(left, "quick question")} would teach me how you'd call the close ones.` : "Every scope you fix teaches me a little more."}</p></div><a class="btn" href="#rhythm">${R.proposed.length ? "Take a look" : left ? "Teach me" : "See my rhythm"}</a></section>` : ""}
-      ${others.length ? `<section class="sect"><h2>${due.length ? "Everything else" : "Every job"}</h2><ul class="jobs">${others.map((j) => { const [t, c] = status(j), n = nextFor(j); return `<li><a href="#job-${j.id}"><b>${esc(j.name || "Untitled job")}</b><span class="st ${c}">${esc(t)}</span><span>${esc(n ? (n.due > localDay() ? `${n.text}, ${nice(n.due)}` : n.text) : j.outcomeWhy || "")}</span></a></li>`; }).join("")}</ul></section>` : ""}
-      ${L.walks ? `<section class="sect"><h2>What it's done for you</h2><div class="nums">
-        <div><b>${L.caught}</b><span>items you'd missed, added before sending</span></div>
-        <div><b>${L.avgHours === null ? "–" : L.avgHours < 10 ? L.avgHours.toFixed(1) : Math.round(L.avgHours)}</b><span>average hours from walkthrough to sent</span></div>
-        <div><b>${L.asks ? `${L.predicted}<i> of ${L.asks}</i>` : "–"}</b><span>adjuster questions we saw coming</span></div>
-        <div><b>${L.signed + L.lost ? `${L.signed}<i> of ${L.signed + L.lost}</i>` : "–"}</b><span>decided jobs signed</span></div></div></section>` : ""}
-      ${L.asks || L.walks > 1 ? `<div class="home2">
-        ${L.asks ? `<section class="sect"><h2>What your adjusters really ask</h2>${L.asked.slice(0, 4).map((a, i) => `<div class="bar ${i ? "" : "hot"}"><div><span>${TOPIC[a.topic]}</span><span>${a.n}</span></div><i style="--w:${(a.n / most) * 100}%"></i><p>${esc(a.last[0])}</p></div>`).join("")}</section>` : ""}
-        ${L.walks > 1 ? `<section class="sect"><h2>What to work on at the house</h2>${Object.entries(L.habits).map(([id, h]) => ({ id, y: h.run.filter(Boolean).length, of: h.run.length })).sort((a, b) => a.y / a.of - b.y / b.of).slice(0, 3).map((h, i) => `<div class="bar ${i ? "" : "hot"}"><div><span>${HABIT[h.id]}</span><span>${h.y} of ${h.of} walks</span></div><i style="--w:${(h.y / h.of) * 100}%"></i></div>`).join("")}</section>` : ""}</div>` : ""}
+      ${hot ? "" : `<section class="sect wide"><h2>Jobs</h2><ul class="jobs">${jobs.map((j) => { const [t, c] = result(j), n = nextFor(j), h = workHours(j); return `<li><a href="#job-${j.id}"><b>${esc(j.name || "Untitled job")}</b><span class="nx">${esc(n ? n.text : j.outcomeWhy || "Done")}</span>${pips(j)}<span class="fig">${j.price ? usd(j.price) : ""}</span><span class="fig">${h ? hrs(h) + " hr" : ""}</span><span class="st ${c}">${t}</span></a></li>`; }).join("")}</ul></section>`}
+      <section class="sect wide"><h2>Scorecard</h2>${S.sent ? `<div class="nums">
+        <div class="lead1"><b>${S.perHour === null ? "–" : usd(S.perHour)}</b><span>${S.perHour === null ? "sales per estimating hour. Needs a price, both times and one signed or lost job." : "sales for every hour spent estimating"}</span></div>
+        <div><b>${S.hours === null ? "–" : hrs(S.hours)}<i> hr</i></b><span>per estimate. Goal: ${GOAL.hours}</span></div>
+        <div><b>${S.close === null ? "–" : Math.round(S.close * 100)}<i>%</i></b><span>${S.decided ? `signed, ${S.won} of ${S.decided}` : "signed"}. Goal: ${GOAL.close * 100}%</span></div>
+        <div><b>${S.size === null ? "–" : usd(S.size)}</b><span>average job</span></div></div>` : '<p class="lead">Fills in after your first estimate goes out.</p>'}</section>
+      ${R ? `<section class="sect wide learn"><div><h2>${P ? `I noticed ${plural(P, "thing")} about how you work` : "What I know about how you work"}</h2><p>${P ? "Tell me if I got it right, and I'll do it that way from now on." : `${knows} things so far. ${left ? `${plural(left, "quick question")} would teach me how you'd call the close ones.` : "Every fix you make teaches me a little more."}`}</p></div><a class="btn" href="#rhythm">${P ? "Take a look" : left ? "Teach me" : "See it all"}</a></section>` : ""}
       ${access}</div></div>`;
   }
 
@@ -79,9 +75,9 @@ export function start(io) {
   }
 
   // ---------- job ----------
-  const done = (t) => ({ walk: !!J.scope, check: !!J.agreedAt || (!!J.scope && ![...J.scope.lines, ...J.scope.missing].some((l) => !J.marks[l.id])), send: !!J.sentAt, follow: !!J.outcome })[t];
-  const can = (t) => ({ walk: true, check: !!J.scope, send: !!J.scope, follow: !!J.sentAt })[t];
-  const best = () => (J.outcome || J.sentAt ? "follow" : !J.scope ? "walk" : !done("check") ? "check" : "send");
+  const doneOf = (j) => { const n = j.numbers || {}; return { walk: !!j.scope, check: !!j.agreedAt, items: !!j.items && (!!j.sentAt || itemsNow(j).every((x) => x.mark)), handoff: !!j.handoff, numbers: !!(j.sentAt && j.price && n.siteMin > 0 && n.writeMin > 0) }; };
+  const can = (t) => t === "walk" || (t === "check" ? !!J.scope : !!J.agreedAt);
+  const best = () => nextFor(J)?.step || "numbers";
   const thinking = (k) => `<div class="think"><div class="scan" aria-hidden="true">${room([], { name: "kitchen" })}${room([], { name: "kitchen" })}</div><h2 id="think">${THINK[k][Math.min(THINK[k].length - 1, Math.floor(tick / 7))]}…</h2><p class="mute">Usually a minute or two. You can leave this screen. Your work is saved.</p></div>`;
   const oops = () => (error ? `<p class="err" role="alert" style="margin-bottom:18px">${esc(error)}</p>` : "");
 
@@ -99,10 +95,9 @@ export function start(io) {
     }
     const p = J.people;
     return `${oops()}${p ? `<section class="lede"><p class="story">${esc(p.story)}</p><div class="acts">${J.scope ? '<button class="go" data-do="tab" data-v="check">See the scope</button>' : '<button class="go" data-do="again" data-step="scope">Read the scope</button>'}</div></section>
-      <section class="sect cares"><h2>What matters to ${esc(p.homeowner || "them")}</h2>${p.cares.length ? `<div class="two">${p.cares.map((c) => `<div><p class="big">${esc(c.what)}</p></div>`).join("")}</div>${heard(p.cares)}` : '<p class="lead">Nothing personal came up. Ask what they\'re most worried about.</p>'}</section>
+      <section class="sect"><h2>What matters to ${esc(p.homeowner || "them")}</h2>${p.cares.length ? `<ul class="list">${p.cares.map((c) => `<li><b>${esc(c.what)}</b></li>`).join("")}</ul>${heard(p.cares)}` : '<p class="lead">Nothing personal came up. Ask what they\'re most worried about.</p>'}</section>
       <section class="sect"><h2>What you promised</h2><ul class="list">${p.promises.map((c) => `<li class="split"><span><b>${esc(c.what)}</b></span>${c.due ? `<span class="due">${esc(c.due)}</span>` : ""}</li>`).join("") || '<li class="mute">No promises were made.</li>'}</ul>${heard(p.promises)}</section>
-      <section class="sect coach"><h2>${p.lastFocus.applies && p.lastFocus.did ? "You did what we worked on. Next one:" : "One thing for the next house"}</h2><p>${esc(p.focus.moment)} ${esc(p.focus.why)}</p><p class="say">“${esc(p.focus.say)}”</p></section>
-      <section class="sect"><h2>What went well</h2><p class="lead">${esc(p.best.what)}</p><ul class="hab">${p.habits.map((h) => `<li class="${h.did ? "y" : ""}">${HABIT[h.id]}</li>`).join("")}</ul></section>` : `<p>The people part didn't come back. <button class="text" data-do="again" data-step="people">Try again</button></p>`}
+      <section class="sect coach"><h2>One thing for the next house</h2><p>${esc(p.focus.moment)} ${esc(p.focus.why)}</p><p class="say">“${esc(p.focus.say)}”</p></section>` : `<p>The people part didn't come back. <button class="text" data-do="again" data-step="people">Try again</button></p>`}
       <details><summary>The walkthrough itself</summary>${J.transcript ? `<div class="pre">${esc(J.transcript)}</div><div class="acts"><button class="text" data-do="redo">Change it and read again</button><button class="text" data-do="forget">Erase the walkthrough text</button></div>` : '<p class="mute">Erased. What Second Chair learned from it is still here.</p>'}</details>`;
   }
 
@@ -111,7 +106,7 @@ export function start(io) {
   function checkTab() {
     if (busy === "walk") return thinking("walk");
     const s = scopeNow(J), miss = s.missing, at = miss.find((l) => !J.marks[l.id]), k = miss.indexOf(at), n = (v) => miss.filter((l) => J.marks[l.id] === v).length;
-    const added = miss.filter((l) => ["caught"].includes(J.marks[l.id])), W = "Whole home", rooms = [...new Set([...s.lines, ...added].map((l) => l.room || W))];
+    const added = miss.filter((l) => ["caught"].includes(J.marks[l.id])), rooms = [...new Set([...s.lines, ...added].map((l) => l.room || W))];
     let no = 0; const num = {};
     const row = (l, prev) => { const head = l.section === prev ? "" : `<li class="sec">${esc(l.section)}</li>`; if (editing === l.id) return `${head}<li>${editor(l, l.room)}</li>`; const out = J.marks[l.id] === "no", a = area(l);
       return `${head}<li class="ln ${out ? "out" : ""} ${l.id === fresh ? "fresh" : ""}" data-sec="${esc(l.section)}"><span class="no">${num[l.id] || ""}</span><div><button class="line" data-do="edit" data-id="${l.id}" aria-label="Change: ${esc(l.work)}">${esc(l.work)}</button>${l.mine && !out ? '<small class="yours">Your words</small>' : ""}${l.sizeUnsure ? `<p class="nosay">Nobody said ${esc(l.size)}. Check this size.</p>` : ""}${l.quote && !l.verified && !l.mine ? said(l) : ""}${l.unusual && l.note && !out ? `<details class="ev"><summary>Note to put under it</summary>${note(l.id, J.notesFor[l.id] ?? l.note, "Say why it's here")}${checks(l.checks, J.notesFor[l.id] ?? l.note)}</details>` : ""}</div>
@@ -122,65 +117,68 @@ export function start(io) {
       ${rooms.map((r) => { const ls = [...s.lines, ...added].filter((l) => (l.room || W) === r).sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section)), live = ls.filter((l) => J.marks[l.id] !== "no"), size = live.find((l) => area(l))?.size || ""; for (const l of live) num[l.id] = ++no;
         return `<article class="rmx"><div class="pic">${room(live.map((l) => ({ section: l.section, n: num[l.id], fresh: l.id === fresh })), { name: r, size, label: `${esc(r)}, with the parts being worked on hatched in blue` })}<p class="cap">Numbers match the list. Not to scale.</p></div><div><h3>${esc(r)}</h3><ul class="lines">${ls.map((l, i) => row(l, ls[i - 1]?.section)).join("")}</ul>${adding === r ? editor({ section: "Misc" }, r) : `<button class="text" data-do="add" data-v="${esc(r)}">Add a line</button>`}</div></article>`; }).join("")}</section>
       ${s.lines.length && J.scope.unknown.length ? `<section class="sect"><h2>Get these before you send</h2><ul class="list">${J.scope.unknown.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul></section>` : ""}
-      <div class="acts end"><button class="go" data-do="agree">${J.agreedAt ? "Read it again" : "That's my scope"}</button><span class="mute">${J.agreedAt ? "" : "Next I read it as the adjuster, the homeowner and your crew."}</span></div>`;
+      <div class="acts end"><button class="go" data-do="agree">${J.items ? "Make the items again" : "That's my scope"}</button><span class="mute">Next I turn it into items to enter, and the handoff.</span></div>`;
   }
 
   // A stop stays until the words that caused it are gone.
   const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
   const live = (list, text) => (list || []).filter((c) => c.level !== "stop" || flat(text).includes(flat(c.text)));
   const checks = (list, text) => { const l = live(list, text); return l.length ? `<ul class="chk note" style="padding:0;overflow:hidden">${l.map((c) => `<li class="${c.level}"><b>${c.level === "stop" ? "Change this before you copy it" : "Double-check"}</b>${esc(c.why)}${c.text ? ` <em>${esc(c.text)}</em>` : ""}</li>`).join("")}</ul>` : ""; };
-  const draftFor = (k, d) => edits.get(J.id + k) || { subject: d.subject || "", body: d.body || "" };
-  function mailBox(k, d, to) {
-    const e = draftFor(k, d), l = live(d.checks, e.subject + " " + e.body), stop = l.some((c) => c.level === "stop");
-    return `<div class="mail" data-k="${k}">${"subject" in d ? `<input data-f="subject" aria-label="Subject" value="${esc(e.subject)}">` : ""}<textarea data-f="body" aria-label="Message" rows="${Math.min(22, e.body.split("\n").length + Math.ceil(e.body.length / 90) + 1)}">${esc(e.body)}</textarea>${l.length ? `<ul class="chk">${l.map((c) => `<li class="${c.level}"><b>${c.level === "stop" ? "Change this before you copy it" : "Double-check"}</b>${esc(c.why)}${c.text ? ` <em>${esc(c.text)}</em>` : ""}</li>`).join("")}</ul>` : ""}</div>
-      <div class="acts"><button class="dark" data-do="copy" data-k="${k}" ${stop ? "disabled" : ""}>Copy ${to}</button>${io.mail && "subject" in d && !stop ? `<button data-do="mailto" data-k="${k}">Open in my email</button>` : ""}</div>`;
-  }
-  const source = (k) => (k === "reply" ? J.replies.find((r) => !r.handled)?.draft : k === "nudge" ? J.nudge : J.send?.[k]) || {};
+  const missing = (step, what) => `${oops()}<section class="sect"><h2>${what} didn't come back</h2><p>Your scope is saved.</p><div class="acts"><button class="go" data-do="build" data-step="${step}">Try again</button></div></section>`;
 
-  function sendTab() {
-    if (busy === "read" || busy === "send") return thinking(busy);
-    if (!J.read) return `${oops()}<section class="sect"><h2>Read it before they do</h2><p style="margin-top:10px">I'll read this estimate as the adjuster, then as the homeowner, then as the crew leader who has to build it. You get their questions while you can still answer them.</p><div class="acts"><button class="go" data-do="read">Read it now</button></div></section>`;
-    const q = J.read.questions, F = J.fixed || {}, left = q.filter((x) => !F[x.id]).length;
-    const WHO = { adjuster: "Adjuster", homeowner: "Homeowner", crew: "Crew" };
-    const open = openQ && q.some((x) => x.id === openQ) ? openQ : openQ === "" ? "" : q.find((x) => !F[x.id])?.id;
-    const qs = `<ol class="qs">${q.map((x) => `<li class="${F[x.id] ? "ok" : ""} ${x.id === open ? "open" : ""}"><button class="qh" data-do="openq" data-id="${x.id}" aria-expanded="${x.id === open}"><span class="who">${WHO[x.who]}${x.risk === "high" && !F[x.id] ? " <em>Could come back</em>" : ""}${F[x.id] ? " <em class='y'>Handled</em>" : ""}</span><span class="qt">${esc(x.question)}</span></button>${x.id === open ? `<div class="qb"><p>${esc(x.fix)}</p>${x.note ? note(x.id, J.notesFor[x.id] ?? x.note, "Paste this under " + (x.about || "the item").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())) + checks(x.checks, J.notesFor[x.id] ?? x.note) : ""}${said(x)}<div class="acts"><button class="${F[x.id] ? "" : "dark"}" data-do="fixed" data-id="${x.id}">${F[x.id] ? "Not handled yet" : "Handled"}</button></div></div>` : ""}</li>`).join("")}</ol>`;
-    if (!J.send) return `${oops()}<section class="lede"><p class="story">${esc(J.read.summary)}</p></section>${proposals()}<section class="sect"><h2>${left ? plural(left, "question") + " they'll ask" : "Every question handled"}</h2>${qs}</section>
-      <div class="acts"><button class="go" data-do="write">Write the messages</button><button class="text" data-do="read">Read it again</button></div>`;
-    const T = { adjuster: "Adjuster", homeowner: "Homeowner", handoff: "Project manager" };
-    return `${oops()}${proposals()}<section class="sect"><h2>Three messages, ready to read</h2><p class="lead">Nothing goes out from here. Read each one, change what you like, and send it yourself.</p>
-      <div class="pills" role="group" aria-label="Which message">${Object.entries(T).map(([k, t]) => `<button data-do="mail" data-v="${k}" aria-pressed="${mailTab === k}">${t}</button>`).join("")}</div>${mailBox(mailTab, J.send[mailTab], "it")}</section>
-      ${J.sentAt ? "" : `<section class="sect"><h2>Sent it?</h2><div class="form" style="margin-top:14px"><div class="row"><label>When it went out<input type="datetime-local" id="f-sentAt" value="${nowLocal()}"></label><label>Estimate total<input id="f-price" inputmode="decimal" placeholder="$" value="${esc(J.price)}"></label></div><div><button class="go" data-do="sent">The estimate went out</button></div></div></section>`}
-      <details><summary>The questions you got ahead of</summary>${qs}</details>`;
+  // ---------- items: worked through beside Xactimate, ticked off as they go in ----------
+  const W = "Whole home";
+  const byRoom = () => { const all = itemsNow(J), rooms = [...new Set(all.map((x) => x.room || W))]; let n = 0; return rooms.map((r) => ({ r, rows: all.filter((x) => (x.room || W) === r).map((x) => ({ ...x, n: x.mark === "no" ? "" : ++n })) })); };
+  const itemForm = (x, rm) => `<div class="edit form"><label>The item<textarea rows="2" id="i-item">${esc(x.item || "")}</textarea></label><div class="row three"><label>Do what<select id="i-action">${ACTIONS.map((a) => `<option ${a === x.action ? "selected" : ""}>${a}</option>`).join("")}</select></label><label>How much<input id="i-qty" inputmode="decimal" value="${esc(x.qty ?? "")}"></label><label>Unit<select id="i-unit">${["", "SF", "LF", "SY", "EA", "HR"].map((u) => `<option ${u === (x.unit || "") ? "selected" : ""}>${u}</option>`).join("")}</select></label></div><div class="acts" style="margin:0"><button class="go" data-do="saveitem" data-id="${x.id || ""}" data-room="${esc(rm)}">Save</button>${x.id ? `<button data-do="markitem" data-id="${x.id}" data-v="no">Take it out</button>` : ""}<button class="text" data-do="stopedit">Never mind</button></div></div>`;
+  function itemsTab() {
+    if (busy === "build") return thinking("build");
+    if (!J.items) return missing("items", "The items");
+    const G = byRoom(), all = G.flatMap((g) => g.rows).filter((x) => x.mark !== "no"), inn = all.filter((x) => x.mark === "in").length;
+    const row = (x) => { if (editing === x.id) return `<li>${itemForm(x, x.room)}</li>`; const out = x.mark === "no";
+      return `<li class="ln it ${out ? "out" : ""} ${x.mark === "in" ? "in" : ""} ${x.id === fresh ? "fresh" : ""}">${out ? "<span></span>" : `<button class="box" role="checkbox" aria-checked="${x.mark === "in"}" data-do="markitem" data-id="${x.id}" data-v="in" aria-label="Entered: ${esc(x.item)}"></button>`}<div><span class="act">${esc(x.action)}</span><button class="line" data-do="edit" data-id="${x.id}" aria-label="Change: ${esc(x.item)}">${esc(x.item)}</button>${x.mine && !out ? '<small class="yours">Your words</small>' : ""}${x.get && !out ? `<p class="nosay">${esc(x.get)}</p>` : ""}</div>
+        <span class="sz">${out ? `<button class="text" data-do="markitem" data-id="${x.id}" data-v="no">Put it back</button>` : x.qty === "" ? "" : `<b>${x.qty.toLocaleString("en-US")}</b> ${esc(x.unit)}${x.how ? `<small>${esc(x.how)}</small>` : ""}`}</span></li>`; };
+    return `${oops()}<section class="sect wide"><div class="bar2"><div><h2>Items to enter</h2><p class="lead">Tick each one as it goes into Xactimate. Tap the words to fix them.</p></div><p class="tally" aria-live="polite"><b>${inn}</b> of ${all.length} in</p></div><i class="run" style="--w:${all.length ? (inn / all.length) * 100 : 0}%"></i>
+      ${G.map((g) => `<article class="rm2"><h3>${esc(g.r)}</h3><div><ul class="lines">${g.rows.map(row).join("")}</ul>${adding === "i-" + g.r ? itemForm({ action: "Replace" }, g.r) : `<button class="text" data-do="add" data-v="i-${esc(g.r)}">Add an item</button>`}</div></article>`).join("")}</section>
+      <div class="acts end"><button class="go" data-do="itemsdone">On to the handoff</button><button data-do="copyitems">Copy the list</button><span class="mute">Plain words and sizes. You pick the matching item and price.</span></div>`;
   }
 
-  function followTab() {
-    if (busy === "reply" || busy === "nudge") return thinking(busy);
-    if (J.outcome) return `<section class="sect"><h2>${J.outcome === "signed" ? "Signed" : "Lost"}</h2><p style="margin-top:10px">${esc(J.outcomeWhy || (J.outcome === "signed" ? "Hand your project manager the note from the Send step." : ""))}</p><div class="acts"><button class="text" data-do="reopen">Reopen this job</button></div></section>${history()}`;
-    const n = nextFor(J), r = J.replies.find((x) => !x.handled);
-    let top;
-    if (r) top = `<section class="sect"><p class="story">${esc(r.summary)}</p>${r.outOfBounds ? `<p class="alert" style="margin-top:18px">${esc(r.outOfBounds)}</p>` : ""}<ul class="list">${r.asks.map((a) => `<li><b>${esc(a.ask)}</b>${a.predictedId ? ' <span class="mute">We saw this one coming.</span>' : ""}${a.answer ? `<p>${esc(a.answer)}</p>${said(a)}` : ""}${a.needsYou ? `<p class="nosay">You: ${esc(a.needsYou)}</p>` : ""}</li>`).join("")}</ul></section><section class="sect"><h2>Your reply</h2><div style="margin-top:14px">${mailBox("reply", r.draft, "it")}</div><div class="acts"><button class="go" data-do="replied">I sent it</button></div></section>`;
-    else if (n.kind === "decide") top = `<section class="sect"><h2>Is this one still alive?</h2><p style="margin-top:10px">Every check-in has gone out. Call them, then mark it below.</p></section>`;
-    else if (J.nudge) top = `<section class="sect"><h2>To the ${n.to}</h2><p style="margin:10px 0 14px">${esc(J.nudge.reason)}</p>${mailBox("nudge", J.nudge, "it")}<div class="acts"><button class="go" data-do="nudged">I sent it</button></div></section>`;
-    else { const early = n.due > localDay(); top = `<section class="sect"><h2>${early ? `Next: ${nice(n.due)}` : `Message the ${n.to} today`}</h2><p style="margin-top:10px">${esc(n.text)}.</p><div class="acts"><button class="${early ? "" : "go"}" data-do="nudge">${early ? "Write it now anyway" : "Write the message"}</button><button class="text" data-do="skip">Skip this one</button></div></section>`; }
-    return `${oops()}${top}
-      ${r ? "" : `<section class="sect"><h2>Did they write back?</h2><div class="form" style="margin-top:14px"><label>Paste just their message<textarea id="f-reply" rows="4"></textarea></label><div><button data-do="reply">Answer it from this job</button>${io.exampleReply?.(J.id) ? ' <button class="text" data-do="usereply">Use the example reply</button>' : ""}</div></div></section>`}
-      <section class="sect"><h2>Decided?</h2><div class="acts"><button data-do="out" data-v="signed">They signed</button><button data-do="out" data-v="lost">We lost it</button></div><div id="lost" class="form" style="margin-top:14px" hidden><label>Why, in their words<input id="f-why"></label><div><button class="dark" data-do="lost">Save it</button></div></div></section>${history()}`;
+  // ---------- handoff: one page for the project manager ----------
+  function handoffTab() {
+    if (busy === "build") return thinking("build");
+    if (!J.handoff) return missing("handoff", "The handoff");
+    const text = J.handoff.body, stop = live(J.handoff.checks, text).some((c) => c.level === "stop"), blocks = text.split(/\n\s*\n/).map((b) => b.split("\n").filter(Boolean)).filter((b) => b.length);
+    return `${oops()}${editing === "handoff" ? `<section class="form"><label>The handoff<textarea id="h-body" rows="22">${esc(text)}</textarea></label><div class="acts" style="margin:0"><button class="go" data-do="savehandoff">Save</button><button class="text" data-do="stopedit">Never mind</button></div></section>` : `<article class="sheet"><header><p class="when">Project manager handoff</p><h2>${esc(J.name || "Untitled job")}</h2><p class="mute">${[J.estimator && "From " + esc(J.estimator), J.walkedAt && "walked " + nice(J.walkedAt)].filter(Boolean).join(", ")}</p></header>
+      ${blocks.map(([h, ...rows]) => { const ol = /^order of work/i.test(h), li = rows.map((x) => `<li>${esc(x.replace(/^[-•]\s*/, ""))}</li>`).join(""); return `<section class="${/^scope/i.test(h) ? "half" : ""}"><h3>${esc(h)}</h3>${ol ? `<ol>${li}</ol>` : `<ul>${li}</ul>`}</section>`; }).join("")}</article>${checks(J.handoff.checks, text)}
+      <div class="acts end"><button class="go" data-do="copyhandoff" ${stop ? "disabled" : ""}>Copy the handoff</button><button data-do="edit" data-id="handoff">Change the words</button><button class="text" data-do="build" data-step="handoff">Write it again</button></div>`}`;
   }
-  const history = () => { const rows = [...J.touches.filter((t) => t.text).map((t) => ({ at: t.at, w: "You wrote to the " + t.to, t: t.text })), ...J.replies.map((r) => ({ at: r.at, w: `The ${r.from === "other" ? "other side" : r.from} wrote`, t: r.text }))].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    return rows.length ? `<details><summary>${plural(rows.length, "message")} so far</summary><ul class="list">${rows.map((r) => `<li><b>${esc(r.w)}</b> <span class="mute">${nice(r.at)}</span><p style="white-space:pre-wrap">${esc(r.t)}</p></li>`).join("")}</ul></details>` : ""; };
+
+  // ---------- numbers: what the scorecard needs from this job ----------
+  function numbersTab() {
+    const n = J.numbers || {}, s = scopeNow(J), live = [...s.lines, ...s.missing.filter((l) => ["in", "caught"].includes(J.marks[l.id]))].filter((l) => J.marks[l.id] !== "no"), h = workHours(J);
+    const v = { lossType: n.lossType || (LOSS.includes(J.people?.lossType) ? J.people.lossType : "Water"), rooms: n.rooms || new Set(live.map((l) => l.room).filter((x) => x && x !== W)).size, trades: n.trades || new Set(live.map((l) => l.section).filter((x) => !/^(Whole job|Misc)$/.test(x))).size, budget: n.pmBudget }, res = J.outcome || "";
+    const f = (id, label, val, extra = "") => `<label>${label}<input id="n-${id}" value="${esc(val ?? "")}" ${extra}></label>`;
+    return `${oops()}<section class="sect"><h2>${doneOf(J).numbers ? "This job's numbers" : "Log it once it's sent"}</h2><div class="form numbers">
+        <div class="row"><label>When it went out<input type="datetime-local" id="n-sentAt" value="${esc((J.sentAt || nowLocal()).slice(0, 16))}"></label>${f("price", "Estimate total", J.price, 'inputmode="decimal" placeholder="$"')}</div>
+        <div class="row">${f("siteMin", "Minutes on site", n.siteMin, 'inputmode="numeric"')}${f("writeMin", "Minutes writing it", n.writeMin, 'inputmode="numeric"')}</div>
+        ${h ? `<p class="mono hr">${hrs(h)} hours in all. Goal: ${GOAL.hours}</p>` : ""}
+        <fieldset><legend>Where it stands</legend><div class="pills">${[["", "Waiting"], ["signed", "Signed"], ["lost", "Lost"]].map(([k, t]) => `<label><input type="radio" name="n-out" value="${k}" ${k === res ? "checked" : ""}><span>${t}</span></label>`).join("")}</div></fieldset>
+        <label class="tick"><input type="checkbox" id="n-usedQC" ${n.usedQC ? "checked" : ""}><span>I ran the QC checklist before it went out</span></label>
+        <label class="tick"><input type="checkbox" id="n-pmBudget" ${v.budget ? "checked" : ""}><span>The project manager has a budget</span></label>
+        <details><summary>Filled in from your walkthrough</summary><div class="form" style="margin-top:12px"><div class="row"><label>Type of job<select id="n-lossType">${LOSS.map((x) => `<option ${x === v.lossType ? "selected" : ""}>${x}</option>`).join("")}</select></label>${f("location", "City", n.location, 'autocomplete="off"')}</div><div class="row">${f("rooms", "Rooms", v.rooms, 'inputmode="numeric"')}${f("trades", "Trades", v.trades, 'inputmode="numeric"')}</div></div></details>
+        <div class="acts" style="margin:0"><button class="go" data-do="savenumbers">Save the numbers</button></div></div></section>`;
+  }
 
   const at = (t) => STEP.findIndex(([k]) => k === t);
   function job() {
-    const h = hoursToSend(J);
-    return `<header class="top slim"><div class="in"><p class="when"><a href="#home">All jobs</a></p><textarea class="name" rows="1" id="f-name" aria-label="Job name" placeholder="Name this job">${esc(J.name)}</textarea><p class="sub">${J.sentAt ? `Sent ${nice(J.sentAt)}${h !== null ? `, ${h < 10 ? h.toFixed(1) : Math.round(h)} hours after the walkthrough` : ""}` : J.walkedAt ? "Walked " + nice(J.walkedAt) : "Start with the walkthrough"}</p>
-      <div class="steps" style="--n:${STEP.length};--i:${at(tab)};--from:${at(was || tab)}">${STEP.map(([k, t]) => `<button data-do="tab" data-v="${k}" class="${done(k) ? "done" : ""}" ${tab === k ? 'aria-current="step"' : ""} ${can(k) ? "" : "disabled"}>${t}</button>`).join("")}</div></div></header>
-      <div class="body"><div class="in">${{ walk: walkTab, check: checkTab, send: sendTab, follow: followTab }[tab]()}<div class="acts" style="margin-top:56px"><button class="text" data-do="del">Delete this job</button></div></div></div>`;
+    return `<header class="top slim"><div class="in"><p class="when"><a href="#home">All jobs</a></p><textarea class="name" rows="1" id="f-name" aria-label="Job name" placeholder="Name this job">${esc(J.name)}</textarea><p class="sub">${J.sentAt ? "Sent " + nice(J.sentAt) : J.walkedAt ? "Walked " + nice(J.walkedAt) : "Start with the walkthrough"}</p>
+      <div class="steps" style="--n:${STEP.length};--i:${at(tab)};--from:${at(was || tab)}">${STEP.map(([k, t]) => `<button data-do="tab" data-v="${k}" class="${doneOf(J)[k] ? "done" : ""}" ${tab === k ? 'aria-current="step"' : ""} ${can(k) ? "" : "disabled"}>${t}</button>`).join("")}</div></div></header>
+      <div class="body"><div class="in">${{ walk: walkTab, check: checkTab, items: itemsTab, handoff: handoffTab, numbers: numbersTab }[tab]()}<div class="acts" style="margin-top:56px"><button class="text" data-do="del">Delete this job</button></div></div></div>`;
   }
 
   // ---------- wiring ----------
   // Movement plays when you arrive somewhere (top) or when something was just added (fresh), never on a plain redraw.
-  let was = "", fresh = "";
-  function draw(top) { app.className = top ? "enter" : ""; app.innerHTML = J ? job() : location.hash === "#rhythm" && R ? rhythm() : home(); was = J ? tab : ""; fresh = ""; if (top) scrollTo(0, 0); }
+  let settle = 0, was = "", fresh = "", learned = "";
+  function draw(top) { app.className = top ? "enter" : ""; app.innerHTML = J ? job() : location.hash === "#rhythm" && R ? rhythm() : home(); was = J ? tab : ""; fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), 1500); } }
   // Between screens, the job's name travels from the list to the panel and back. Browsers that can't do this just switch.
   const carry = (id) => { const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && (a.closest(".hero .acts") ? app.querySelector(".hero h1") : a.querySelector("b")); if (el) el.style.viewTransitionName = "job"; };
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".top") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
@@ -195,13 +193,19 @@ export function start(io) {
   }
   const keepRhythm = async (patch) => { R = await io.rhythm(patch); };
   // After a scope is agreed, look at what they changed. Quiet: if it fails, nothing is lost and nobody is bothered.
-  const learnFrom = (id) => io.ask(id, "learn").then(async () => { const h = await io.home(); R = h.rhythm; if (!busy && J?.id === id && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName)) { const y = scrollY; draw(); scrollTo(0, y); } }).catch(() => {});
-  const land = (id, r) => { if (J?.id === id && r.job) J = { ...r.job, nudge: J.nudge }; if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}. Second Chair never reads Xactimate content.`); };
+  const learnFrom = (id, extra) => io.ask(id, "learn", extra).then(async () => { const h = await io.home(); R = h.rhythm; if (!busy && J?.id === id && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName)) { const y = scrollY; draw(); scrollTo(0, y); } }).catch(() => {});
+  const land = (id, r) => { if (J?.id === id && r.job) J = r.job; if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}. Second Chair never reads Xactimate content.`); };
   // Both halves run at once. If one fails the other still lands, and the page offers that half again.
   const listen = (steps) => think("walk", async (id) => {
     const rs = await Promise.allSettled(steps.map((s) => io.ask(id, s)));
     const ok = rs.some((r) => r.status === "fulfilled"), bad = rs.find((r) => r.status === "rejected");
     if (ok) land(id, { job: await io.get(id) });
+    if (ok && J?.id === id && J.scope && steps.includes("scope")) tab = "check";
+    if (bad) throw bad.reason;
+  });
+  const build = (steps) => think("build", async (id) => {
+    const rs = await Promise.allSettled(steps.map((s) => io.ask(id, s))), bad = rs.find((r) => r.status === "rejected");
+    if (rs.some((r) => r.status === "fulfilled")) land(id, { job: await io.get(id) });
     if (bad) throw bad.reason;
   });
 
@@ -229,14 +233,25 @@ export function start(io) {
     async forget(b) { if (!sure(b, "Tap again to erase it for good")) return; await save({ forget: true }); draw(); toast("Erased"); },
     async mark(b) { const { id, v } = b.dataset, nv = J.marks[id] === v ? "" : v; J.marks[id] = nv; fresh = nv ? id : ""; if (!nv) delete J.marks[id]; const y = scrollY; draw(); scrollTo(0, y); await save({ mark: { [id]: nv } }); if (nv === "caught") toast("Added to your scope"); },
     async redeck() { await save({ mark: Object.fromEntries(J.scope.missing.map((l) => [l.id, ""])) }); draw(true); },
-    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); $("#e-work")?.focus({ preventScroll: true }); },
+    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#e-work") || $("#i-item") || $("#h-body"))?.focus({ preventScroll: true }); },
     stopedit() { editing = adding = ""; keepY(draw); },
-    add(b) { adding = b.dataset.v; editing = ""; keepY(draw); ($("#e-work") || $("#f-rule"))?.focus({ preventScroll: true }); },
+    add(b) { adding = b.dataset.v; editing = ""; keepY(draw); ($("#e-work") || $("#i-item") || $("#f-rule"))?.focus({ preventScroll: true }); },
     async saveline(b) { const l = { work: $("#e-work").value, size: $("#e-size").value, section: $("#e-section").value }; if (!l.work.trim()) return toast("Say what the work is."); const { id } = b.dataset; await save(id ? { line: { id, ...l } } : { addLine: { ...l, room: b.dataset.room === "Whole home" ? "" : b.dataset.room } }); editing = adding = ""; fresh = id || J.added?.at(-1)?.id || ""; keepY(draw); toast(id ? "Got it. I'll remember how you said it." : "Added"); },
     async cutline(b) { const { id } = b.dataset; await save(id[0] === "a" ? { dropLine: id } : { mark: { [id]: "no" } }); editing = ""; keepY(draw); },
-    async agree() { const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); return DO.read(); },
-    openq(b) { const { id } = b.dataset; openQ = b.getAttribute("aria-expanded") === "true" ? "" : id; keepY(draw); },
-    async fixed(b) { const { id } = b.dataset, v = !(J.fixed || {})[id]; (J.fixed ||= {})[id] = v; openQ = v ? null : id; keepY(draw); await save({ fixed: { [id]: v } }); },
+    async agree(b) { if (J.items && !sure(b, "Tap again. Your item list starts over")) return; const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); tab = "items"; return build(["items", "handoff"]); },
+    build: (b) => build([b.dataset.step]),
+    async markitem(b) { const { id, v } = b.dataset, M = (J.itemMarks ||= {}), nv = M[id] === v ? "" : v; if (nv) M[id] = nv; else delete M[id]; if (id[0] === "x" && nv === "no") J.itemsAdded = J.itemsAdded.filter((x) => x.id !== id); editing = ""; keepY(draw); if (v === "in") app.querySelector(`.box[data-id="${id}"]`)?.focus({ preventScroll: true }); await save({ itemMark: { [id]: nv } }); },
+    async saveitem(b) { const { id } = b.dataset, x = { item: $("#i-item").value, action: $("#i-action").value, qty: $("#i-qty").value, unit: $("#i-unit").value }; if (!x.item.trim()) return toast("Say what the item is."); await save(id ? { item: { id, ...x } } : { addItem: { ...x, room: b.dataset.room } }); editing = adding = ""; fresh = id || J.itemsAdded?.at(-1)?.id || ""; keepY(draw); toast(id ? "Got it. I'll remember how you said it." : "Added"); },
+    copyitems: () => copy(byRoom().map((g) => [g.r, ...g.rows.filter((x) => x.mark !== "no").map((x) => `${x.n}. ${itemText(x)}${x.how ? ` (${x.how})` : ""}${x.qty === "" ? " (needs a size)" : ""}`)].join("\n")).join("\n\n")),
+    itemsdone() { const f = itemFixes(J), key = JSON.stringify(f); if (f && learned !== J.id + key) { learned = J.id + key; learnFrom(J.id, { part: "items" }); } tab = "handoff"; draw(true); },
+    copyhandoff: () => copy(`${J.name || "Job"}\n\n${J.handoff.body}`),
+    async savehandoff() { const v = $("#h-body").value; if (!v.trim()) return toast("The handoff can't be empty."); await save({ handoff: v }); editing = ""; draw(true); },
+    async savenumbers() {
+      const g = (k) => $("#n-" + k).value, at = g("sentAt"), out = document.querySelector("[name=n-out]:checked")?.value || ""; if (!at) return toast("Add when it went out.");
+      const p = { sentAt: at, price: g("price"), numbers: { siteMin: g("siteMin"), writeMin: g("writeMin"), lossType: g("lossType"), location: g("location"), rooms: g("rooms"), trades: g("trades"), usedQC: $("#n-usedQC").checked, pmBudget: $("#n-pmBudget").checked } };
+      if (out !== (J.outcome || "")) p.outcome = out;
+      await save(p); keepY(draw); toast(workHours(J) && J.price ? "Saved to your scorecard" : "Saved. Add the price and both times to count it.");
+    },
     async keep(b) { await keepRhythm({ keep: { id: b.dataset.id, text: document.querySelector(`[data-prop="${b.dataset.id}"]`).value } }); keepY(draw); toast("Got it. Every job from now on."); },
     async pass(b) { await keepRhythm({ pass: b.dataset.id }); keepY(draw); },
     own() { own = true; keepY(draw); $("#f-own").focus({ preventScroll: true }); },
@@ -258,22 +273,6 @@ export function start(io) {
     async droprule(b) { await keepRhythm({ drop: b.dataset.id }); editing = ""; keepY(draw); },
     async addrule(b) { await keepRhythm({ add: { kind: b.dataset.k, text: $("#f-rule").value } }); adding = ""; keepY(draw); toast("Got it"); },
     async copynote(b) { const t = document.querySelector(`[data-note="${b.dataset.id}"]`); await copy(t.value); },
-    read: () => { tab = "send"; openQ = null; return think("read", async (id) => land(id, await io.ask(id, "read"))); },
-    write: () => think("send", async (id) => { land(id, await io.ask(id, "send")); for (const k of ["adjuster", "homeowner", "handoff"]) edits.delete(id + k); mailTab = "adjuster"; }),
-    mail(b) { mailTab = b.dataset.v; draw(); },
-    async copy(b) { const k = b.dataset.k, e = draftFor(k, source(k)); await copy(e.body); if (["adjuster", "homeowner"].includes(k)) J._last = k; },
-    mailto(b) { const e = draftFor(b.dataset.k, source(b.dataset.k)); location.href = `mailto:?subject=${encodeURIComponent(e.subject)}&body=${encodeURIComponent(e.body)}`; },
-    async sent() { const at = $("#f-sentAt").value; if (!at) return fail(new Error("Add when it went out."));
-      await save({ sentAt: at, price: $("#f-price").value }); for (const to of ["adjuster", "homeowner"]) await save({ touch: { to, at, text: draftFor(to, J.send[to]).body } }); tab = "follow"; draw(true); toast(io.mail ? "Logged to your scorecard" : "Logged"); },
-    nudge() { const n = nextFor(J); return think("nudge", async (id) => { const r = await io.ask(id, "nudge", { to: n.to, why: n.text }); edits.delete(id + "nudge"); if (J?.id === id) J.nudge = r.result; }); },
-    async nudged() { const n = nextFor(J), t = draftFor("nudge", J.nudge).body; delete J.nudge; edits.delete(J.id + "nudge"); await save({ touch: { to: n.to, at: nowLocal(), step: n.step, text: t } }); draw(true); toast("Logged"); },
-    async skip() { const n = nextFor(J); await save({ touch: { to: n.to, at: nowLocal(), step: n.step, text: "" } }); draw(); },
-    reply() { const t = $("#f-reply").value; if (!t.trim()) return fail(new Error("Paste their message first.")); return think("reply", async (id) => { land(id, await io.ask(id, "reply", { reply: t })); edits.delete(id + "reply"); }); },
-    usereply() { $("#f-reply").value = io.exampleReply(J.id); },
-    async replied() { const i = J.replies.findIndex((r) => !r.handled), r = J.replies[i], t = draftFor("reply", r.draft).body; edits.delete(J.id + "reply"); await save({ handled: { i }, touch: { to: r.from === "other" ? "adjuster" : r.from, at: nowLocal(), text: t } }); draw(true); toast("Logged"); },
-    async out(b) { if (b.dataset.v === "lost") { $("#lost").hidden = false; $("#f-why").focus(); return; } await save({ outcome: "signed" }); draw(true); toast("Signed. Nice work."); },
-    async lost() { await save({ outcome: "lost", outcomeWhy: $("#f-why").value }); draw(true); },
-    async reopen() { await save({ outcome: "" }); draw(true); },
     async del(b) { if (!sure(b, "Tap again to delete it")) return; await io.del(J.id); location.hash = "home"; toast("Deleted"); },
   };
   const keepY = (f) => { const y = scrollY; f(); scrollTo(0, y); };
@@ -287,7 +286,6 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (e.key === "Enter" && e.target.id === "f-name") { e.preventDefault(); return e.target.blur(); } if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });
   app.addEventListener("pointerover", (e) => lit(e, true)); app.addEventListener("pointerout", (e) => lit(e, false));
   app.addEventListener("input", (e) => {
-    const m = e.target.closest(".mail"); if (m) { const k = m.dataset.k, d = draftFor(k, source(k)); edits.set(J.id + k, { ...d, [e.target.dataset.f]: e.target.value }); return; }
     if (/^f-(transcript|notes|walkedAt|estimator|consent)$/.test(e.target.id)) keepDraft();
   });
   app.addEventListener("change", async (e) => {
@@ -296,13 +294,12 @@ export function start(io) {
       if (t.id === "f-name") await save({ name: t.value });
       else if (t.id === "file" && t.files[0]) { const raw = await t.files[0].text(); $("#f-transcript").value = raw.replace(/^WEBVTT.*$/m, "").replace(/^\d+\s*$/gm, "").replace(/^[\d:.,]+\s*-->\s*[\d:.,]+.*$/gm, "").replace(/\n{2,}/g, "\n").trim(); keepDraft(); toast("Got it"); }
       else if (t.dataset.note) { J.notesFor[t.dataset.note] = t.value; await save({ noteFor: { [t.dataset.note]: t.value } }); }
-      else if (t.closest(".mail") && t.closest(".mail").querySelector(".stop")) draw(); // clears a stop once the words are gone
     } catch (x) { fail(x); }
   });
   async function route() {
-    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = ""; openQ = null; own = teaching = false;
+    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = ""; own = teaching = false;
     try {
-      if (id) { if (J?.id !== id) J = await io.get(id); if (!J) throw new Error("gone"); tab = best(); mailTab = "adjuster"; }
+      if (id) { if (J?.id !== id) J = await io.get(id); if (!J) throw new Error("gone"); tab = best(); }
       else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; }
       await glide(id || from);
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Go to all jobs</a></p>`; }

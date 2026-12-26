@@ -72,9 +72,11 @@ test("every prompt keeps the walkthrough inside its tag and carries the rules", 
 test("the grading rules accept good answers and reject bad ones", () => {
   const by = Object.fromEntries(CASES.map((c) => [c.id, c]));
   assert.ok(grade(by.real, B.finish("scope", X.SCOPE, by.real.job)).ok); assert.ok(grade(by.people, B.finish("people", X.PEOPLE, by.people.job)).ok);
-  assert.ok(grade(by.trick, B.finish("send", X.SEND, by.trick.job)).ok);
+  assert.ok(grade(by.trick, B.finish("handoff", X.HANDOFF, by.trick.job)).ok);
   assert.ok(!grade(by.thin, B.finish("scope", X.SCOPE, by.thin.job)).ok);
-  const give = structuredClone(X.REPLY); give.draft.body = "Sure Pat, I'll remove it and resend."; assert.ok(!grade(by.cut, B.finish("reply", give, by.cut.job)).ok);
+  const it = (line, item, measure, a = "", b = "") => ({ line, action: "Replace", item, measure, a, b, h: "", get: measure === "unknown" ? "Measure it on site" : "" });
+  assert.ok(grade(by.math, B.finish("items", { items: [it("s1", "Oak flooring", "floor", "14", "12"), it("s2", "Oak flooring", "floor", "13", "11")] }, by.math.job)).ok);
+  assert.ok(grade(by.blank, B.finish("items", { items: [it("s1", "Subfloor", "unknown"), it("s2", "Vanity", "count", "1")] }, by.blank.job)).ok);
 });
 
 const R = await import("../netlify/functions/lib/desk/rhythm.mjs");
@@ -104,14 +106,24 @@ test("corrections, the score and the square feet are plain counting", () => {
   const mixed = B.inOrder([{ room: "A", section: "Tile" }, { room: "B", section: "Floor" }, { room: "A", section: "Ceiling" }]); assert.deepEqual(mixed.map((l) => l.room + l.section), ["ACeiling", "ATile", "BFloor"]);
 });
 
-test("follow-up rhythm, one next thing, weekdays only", () => {
-  const s = B.finish("scope", X.SCOPE, J), j = { scope: s, marks: {}, touches: [], replies: [] };
-  assert.equal(L.nextFor({ touches: [] }).kind, "listen"); assert.equal(L.nextFor(j).kind, "check");
-  j.marks = Object.fromEntries([...s.lines, ...s.missing].map((l) => [l.id, "in"])); assert.equal(L.nextFor(j).kind, "read"); j.read = {}; assert.equal(L.nextFor(j).kind, "send");
-  j.sentAt = "2026-12-18T16:00"; let n = L.nextFor(j); assert.deepEqual([n.due, n.to, n.step], ["2026-12-21", "adjuster", 0]);
-  j.touches = [{ step: 0, at: "2026-12-21T09:00", to: "adjuster", text: "hi" }]; n = L.nextFor(j); assert.deepEqual([n.to, n.due], ["homeowner", "2026-12-23"]);
-  j.replies = [{ from: "adjuster", at: "2026-12-21T10:00", asks: [] }]; assert.equal(L.nextFor(j).kind, "reply"); j.replies[0].handled = true;
-  j.touches = L.RHYTHM.map((_, step) => ({ step, at: "2026-12-21", text: "" })); assert.equal(L.nextFor(j).kind, "decide"); j.outcome = "signed"; assert.equal(L.nextFor(j), null);
+test("line items: the code does the math, and only on sizes somebody said", () => {
+  const s = B.finish("scope", X.SCOPE, J), j = { transcript: X.WALK, scope: s, marks: Object.fromEntries([...s.lines, ...s.missing].map((l) => [l.id, "in"])), people: B.finish("people", X.PEOPLE, J) }, b = L.brief(j);
+  const r = B.finish("items", X.ITEMS, b), by = (t) => r.items.find((x) => x.item.includes(t));
+  assert.equal(by("Drywall").qty, 44); assert.equal(by("oak flooring").qty, 168); assert.equal(by("Kitchen walls").qty, ""); assert.ok(by("Kitchen walls").get);
+  const lie = structuredClone(X.ITEMS); lie.items[2] = { ...lie.items[2], measure: "walls", a: "14", b: "12", h: "9", get: "" }; const w = B.finish("items", lie, b).items.find((x) => x.item.includes("Kitchen walls")); assert.deepEqual([w.qty, w.get], ["", "Get this size."], "nobody said nine feet");
+  const short = { items: X.ITEMS.items.filter((x) => x.line !== "s3").concat({ ...X.ITEMS.items[0], line: "s99" }) }, f = B.finish("items", short, b).items; assert.ok(f.some((x) => x.line === "s3" && x.get.includes("left this line out"))); assert.ok(!f.some((x) => x.line === "s99"));
+  const h = B.finish("handoff", X.HANDOFF, b); assert.deepEqual(h.checks, []); for (const t of ["Order of work", "What we promised", "Scope: Dining room", "February 3"]) assert.ok(h.body.includes(t), t);
+  assert.equal(L.itemFixes({ items: r }), null);
+  const c = L.itemFixes({ items: r, itemEdits: { i3: { item: "Kitchen walls", action: "Paint", qty: 416, unit: "SF" } }, itemsAdded: [{ id: "x1", room: "Kitchen", action: "Labor", item: "Haul off", qty: "", unit: "" }], itemMarks: { i1: "no", i2: "in" } }); assert.deepEqual([c.reworded.length, c.added.length, c.taken_out.length], [1, 1, 1]);
+});
+
+test("one next thing at a time, and a scorecard that waits for real numbers", () => {
+  const s = B.finish("scope", X.SCOPE, J), j = { scope: s, marks: {} };
+  assert.equal(L.nextFor({}).step, "walk"); assert.equal(L.nextFor(j).step, "check"); j.agreedAt = "x"; assert.equal(L.nextFor(j).step, "items");
+  j.items = { items: [{ id: "i1", item: "a", action: "Paint", qty: 1, unit: "EA" }] }; assert.match(L.nextFor(j).text, /^1 line item left/); j.itemMarks = { i1: "in" }; assert.equal(L.nextFor(j).step, "numbers");
+  j.sentAt = "2026-12-18T16:00"; assert.match(L.nextFor(j).text, /Finish/); assert.equal(L.scorecard([j]).perHour, null);
+  j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j), null);
+  const c = L.scorecard([j, { sentAt: "x", price: 10000, outcome: "lost", numbers: { siteMin: 60, writeMin: 60 } }, { price: 999999 }]); assert.deepEqual([c.hours, c.close, c.size, c.perHour], [2, 0.5, 15000, 3750]);
 });
 
 // ---------- the whole thing over HTTP ----------
@@ -119,7 +131,7 @@ const cookie = (email, role) => `${COOKIE}=${signToken({ email, role, purpose: "
 const call = async (path, who, body, h = {}) => { const r = await api(new Request("http://localhost/api/desk/" + path, { method: body ? "POST" : "GET", headers: { "x-edify": "1", ...(who ? { cookie: who } : {}), ...h }, body: body && JSON.stringify(body) })); return { status: r.status, ...(await r.json()) }; };
 const until = async (id, who) => { for (let i = 0; i < 100; i++) { const r = await call("run?id=" + id, who); if (["done", "failed"].includes(r.status)) return r; const s = r.status; if (s >= 400) return r; await new Promise((k) => setTimeout(k, 30)); } throw new Error("never finished"); };
 process.env.DESK_INLINE = "1";
-const ANSWERS = { people: X.PEOPLE, scope: X.SCOPE, read: X.READ, send: X.SEND, reply: X.REPLY, nudge: X.NUDGE.adjuster };
+const ANSWERS = { people: X.PEOPLE, scope: X.SCOPE, items: X.ITEMS, handoff: X.HANDOFF, read: X.READ, send: X.SEND, reply: X.REPLY, nudge: X.NUDGE.adjuster, learn: { rules: [] } };
 
 test("one job from the front door to signed", async () => {
   const { client } = await createClient({ email: "owner@shop.test", company: "Shop A" }), { client: other } = await createClient({ email: "owner@other.test", company: "Shop B" });
@@ -143,15 +155,19 @@ test("one job from the front door to signed", async () => {
   assert.ok(!seen.some(([, u]) => u.includes("120.00 SF")));
   await call("save", me, { id: job.id, patch: { mark: { ...Object.fromEntries(j.scope.lines.map((l) => [l.id, "in"])), m1: "caught", m2: "caught", m3: "in", m4: "no", m5: "caught", "__proto__": "in", zz: "in" } } });
   await until((await call("ask", me, { id: job.id, step: "read" })).run, me); await until((await call("ask", me, { id: job.id, step: "send" })).run, me);
+  const [m1, m2] = await Promise.all([call("ask", me, { id: job.id, step: "items" }), call("ask", me, { id: job.id, step: "handoff" })]); await Promise.all([until(m1.run, me), until(m2.run, me)]);
+  j = (await call("save", me, { id: job.id, patch: { item: { id: "i3", item: "Kitchen walls", action: "Paint", qty: "416", unit: "sf" }, addItem: { room: "Kitchen", item: "Haul off", qty: "" }, itemMark: { i1: "in", i2: "no", zz: "in" }, handoff: "The job\n- Mine", numbers: { siteMin: "50", writeMin: 65, usedQC: true, location: "Oak Park", lossType: "Water", rooms: 2, bad: 1 } } })).job;
+  assert.deepEqual([j.itemEdits.i3.qty, j.itemEdits.i3.unit, j.itemsAdded[0].id, j.itemMarks, j.handoff.body, j.numbers.siteMin, j.numbers.bad], [416, "SF", "x1", { i1: "in", i2: "no" }, "The job\n- Mine", 50, undefined]);
+  await until((await call("ask", me, { id: job.id, step: "learn", part: "items" })).run, me); assert.ok(seen.at(-1)[1].includes("416 SF"));
   assert.ok(seen.find(([s]) => s === "read")[1].includes("Pack, move and store"));
   await call("save", me, { id: job.id, patch: { sentAt: "2026-12-21T10:45", price: "$48,200" } });
-  let log = await jobsFor(client.id); assert.deepEqual([log.length, log[0].price, log[0].status, log[0].inspectedAt], [1, 48200, "pending", "2026-12-21T09:00"]);
+  let log = await jobsFor(client.id); assert.deepEqual([log.length, log[0].price, log[0].status, log[0].inspectedAt], [1, 48200, "pending", "2026-12-21T09:00"]); assert.deepEqual([log[0].siteMin, log[0].writeMin, log[0].usedQC, log[0].location, log[0].pmBudget], [50, 65, true, "Oak Park", "N"]);
   r = await call("ask", me, { id: job.id, step: "reply", reply: "12.00 SF @ 4.10" }); assert.equal(r.status, 400);
   await until((await call("ask", me, { id: job.id, step: "reply", reply: X.ADJUSTER_REPLY })).run, me);
   r = await until((await call("ask", me, { id: job.id, step: "nudge", to: "adjuster", why: "status" })).run, me); assert.ok(r.result.body);
   await call("save", me, { id: job.id, patch: { handled: { i: 0 }, outcome: "signed" } });
   log = await jobsFor(client.id); assert.equal(log[0].status, "approved");
-  const h = await call("home", me); assert.equal(h.jobs[0].transcript, undefined); const l = L.lessons(h.jobs); assert.deepEqual([l.caught, l.asks, l.predicted, l.signed, l.avgHours], [3, 2, 1, 1, 1.75]); assert.equal(h.use.runs, 6);
+  const h = await call("home", me); assert.equal(h.jobs[0].transcript, undefined); const l = L.lessons(h.jobs); assert.deepEqual([l.caught, l.asks, l.predicted, l.signed, l.avgHours], [3, 2, 1, 1, 1.75]); assert.equal(h.use.runs, 9);
   // the next job hears what adjusters asked on this one, and what the estimator is working on
   const n = (await call("new", me, {})).job; await call("save", me, { id: n.id, patch: { transcript: X.WALK, consent: true, estimator: "Ben" } });
   await until((await call("ask", me, { id: n.id, step: "people" })).run, me); assert.match(seen.at(-1)[1], /last_walkthrough_focus/);

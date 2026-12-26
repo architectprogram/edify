@@ -77,6 +77,25 @@ export const SCOPE = {
   ],
 };
 
+const it = (line, action, item, measure = "unknown", a = "", b = "", h = "", get = "") => ({ line, action, item, measure, a, b, h, get });
+export const ITEMS = { items: [
+  it("s1", "Replace", "Drywall, hung and taped, bottom two feet", "wall", "22", "", "2"), it("s2", "Replace", "Hand trowel wall texture, matched to the old", "wall", "22", "", "2"),
+  it("s3", "Paint", "Kitchen walls, corner to corner", "unknown", "", "", "", "Measure the ceiling height. Nobody said it."),
+  it("s4", "Take out", "3/4 inch solid oak flooring", "floor", "14", "12"), it("s4", "Install", "3/4 inch solid oak flooring, unfinished", "floor", "14", "12"),
+  it("s5", "Take out and replace", "5 1/4 inch two piece baseboard, painted", "unknown", "", "", "", "Ask Maria for a photo of the sink wall with a tape on it."),
+  it("s6", "Take out and replace", "Sink base cabinet", "count", "1"), it("s6", "Replace", "Toe kick at the sink base", "unknown", "", "", "", "Measure the cabinet run."),
+  it("s7", "Take out", "3/4 inch solid oak flooring", "floor", "13", "11"), it("s7", "Install", "3/4 inch solid oak flooring, unfinished", "floor", "13", "11"), it("s7", "Labor", "Sand, stain and finish the oak, dining room", "floor", "13", "11"), it("s7", "Labor", "Sand, stain and finish the oak, kitchen", "floor", "14", "12"),
+  it("m1", "Move and store", "Hutch and china, packed", "count", "1"), it("m2", "Detach and reset", "One-piece quartz countertop with sink", "count", "1"),
+  it("m3", "Detach and reset", "Sink, faucet and dishwasher connections", "count", "1"), it("m4", "Detach and reset", "Refrigerator and range", "count", "1"), it("m5", "Protect", "Dust walls and floor protection while sanding", "unknown", "", "", "", "Count the openings between the kitchen and the rest of the house."),
+] };
+export const HANDOFF = {
+  job: "The supply line under Maria's kitchen sink failed and soaked the kitchen and dining room.",
+  matters: ["Her mom moves in February 3 and uses a walker, so the floor has to be flat and safe by then.", "The hutch was her grandmother's and it's full of china."],
+  order: ["Agree with Maria how the hutch moves, then pack and store it.", "Disconnect the sink, then lift the quartz top off.", "Take out the sink base, toe kick, baseboard and all the oak.", "Hang and tape the drywall, then match the hand trowel texture.", "Set the new sink base, then the top and sink.", "Lay the oak through both rooms with no break at the doorway.", "Sand and finish both rooms as one floor.", "Baseboard, then paint the walls corner to corner."],
+  watch: ["The quartz is one piece with the sink cut in it, and it could crack when it's lifted.", "The texture is a hand trowel. Send someone who can match it.", "Don't stop the oak at the doorway. The line would show."],
+  confirm: ["Will the quartz survive being moved? The countertop trade is looking at it.", "How many feet of baseboard are swollen.", "Stain and sheen for the oak."],
+};
+
 export const READ = {
   summary: "Hold it for one thing: get the countertop answer first, because the whole kitchen order depends on it.",
   questions: [

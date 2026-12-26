@@ -3,42 +3,28 @@ const DAY = 864e5;
 export const localDay = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 export const addWeekdays = (iso, n) => { const d = new Date(iso.length <= 10 ? iso + "T12:00" : iso); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return localDay(d); };
 
-// The follow-up rhythm after an estimate goes out, in weekdays after it was sent.
-// Never less than two weekdays after the last message either way.
-export const RHYTHM = [
-  { day: 1, to: "adjuster", why: "Confirm the estimate arrived and ask if anything needs explaining" },
-  { day: 2, to: "homeowner", why: "Tell the homeowner where things stand" },
-  { day: 5, to: "adjuster", why: "Ask for a status and offer the answer to the likeliest question" },
-  { day: 7, to: "homeowner", why: "Keep the homeowner in the loop and confirm the start plan" },
-  { day: 10, to: "adjuster", why: "Ask who can move the file forward and what they still need" },
-  { day: 15, to: "homeowner", why: "Ask plainly if they still want you to do the work" },
-];
-
-// The next thing a job needs: one thing, never a list.
-export function nextFor(j, today = localDay()) {
-  if (j.outcome) return null;
-  if (!j.scope) return { due: today, kind: "listen", text: "Finish the walkthrough" };
-  if (!j.sentAt) {
-    const open = [...j.scope.lines, ...j.scope.missing].filter((l) => !(j.marks || {})[l.id]).length;
-    if (open && !j.agreedAt) return { due: today, kind: "check", text: "Check the scope" };
-    return { due: today, kind: j.read ? "send" : "read", text: j.read ? "Send the estimate" : "Read it before they do" };
-  }
-  const waiting = (j.replies || []).find((r) => !r.handled);
-  if (waiting) return { due: today, kind: "reply", text: `Answer the ${waiting.from === "other" ? "message" : waiting.from}` };
-  const done = (j.touches || []).filter((t) => t.step !== undefined).map((t) => t.step);
-  const i = RHYTHM.findIndex((_, n) => !done.includes(n));
-  if (i < 0) return { due: today, kind: "decide", text: "Decide: still alive, or lost?" };
-  const last = [...(j.touches || []).filter((t) => t.text).map((t) => t.at), ...(j.replies || []).map((r) => r.at)].sort().pop();
-  const due = [addWeekdays(j.sentAt, RHYTHM[i].day), last && i > 0 ? addWeekdays(last, 2) : ""].sort().pop();
-  return { due, kind: "nudge", step: i, to: RHYTHM[i].to, text: RHYTHM[i].why };
-}
-export function dueToday(jobs, today = localDay()) {
-  const rank = { reply: 0, listen: 1, send: 2, read: 3, check: 4, nudge: 5, decide: 6 };
-  return jobs.map((j) => ({ job: j, next: nextFor(j, today) })).filter((x) => x.next && x.next.due <= today)
-    .sort((a, b) => rank[a.next.kind] - rank[b.next.kind] || a.next.due.localeCompare(b.next.due));
+// The next thing a job needs: one thing, never a list. step is the screen it lives on.
+export function nextFor(j) {
+  const n = j.numbers || {};
+  if (!j.scope) return { step: "walk", text: j.transcript ? "Read the walkthrough" : "Add the walkthrough" };
+  if (!j.agreedAt) return { step: "check", text: "Check the scope" };
+  if (!j.items) return { step: "items", text: "Make the line items" };
+  if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return left ? { step: "items", text: `${left} line item${left === 1 ? "" : "s"} left to enter` } : { step: "numbers", text: "Log it once it's sent" }; }
+  if (!(n.siteMin > 0 && n.writeMin > 0 && j.price)) return { step: "numbers", text: "Finish its numbers" };
+  return j.outcome ? null : { step: "numbers", text: "Waiting on a yes", idle: true };
 }
 
 export const hoursToSend = (j) => (j.walkedAt && j.sentAt ? Math.max(0, (new Date(j.sentAt) - new Date(j.walkedAt)) / 36e5) : null);
+
+// Time on site plus time writing. Never nights or waiting.
+export const workHours = (j) => { const n = j.numbers || {}; return n.siteMin > 0 && n.writeMin > 0 ? (n.siteMin + n.writeMin) / 60 : null; };
+// The scorecard: close rate x average job size / hours per estimate. Same math as the client's own log. null until there's enough to say it.
+export const GOAL = { hours: 2, close: 0.95 };
+export function scorecard(jobs) {
+  const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null), sent = jobs.filter((j) => j.sentAt), won = sent.filter((j) => j.outcome === "signed").length, decided = sent.filter((j) => j.outcome).length;
+  const hours = avg(sent.map(workHours).filter((h) => h !== null)), size = avg(sent.map((j) => +j.price).filter((x) => x > 0)), close = decided ? won / decided : null;
+  return { sent: sent.length, won, decided, hours, size, close, perHour: hours && size && close !== null ? (close * size) / hours : null, timed: sent.filter((j) => workHours(j) !== null).length, qc: sent.filter((j) => j.numbers?.usedQC).length };
+}
 
 // What the shop has learned. Counts only things a person confirmed.
 export function lessons(jobs) {
@@ -86,6 +72,17 @@ export function fit(j) {
   const named = j.scope.lines.filter((l) => m[l.id] !== "no").length + j.scope.missing.filter((l) => ["in", "caught"].includes(m[l.id])).length, right = Math.max(0, named - c.reworded.length), of = named + c.added.length + c.taken_out.length;
   return of ? { right, of } : null;
 }
+// The item list as the person has it now, and what they changed about it.
+export const itemsNow = (j) => {
+  const M = j.itemMarks || {}, E = j.itemEdits || {}, all = [...(j.items?.items || []).map((x) => ({ ...x, ...(E[x.id] ? { ...E[x.id], how: "", get: E[x.id].qty === "" ? x.get : "", mine: true } : {}) })), ...(j.itemsAdded || []).map((x) => ({ ...x, how: "", get: "", mine: true }))];
+  return all.map((x) => ({ ...x, mark: M[x.id] || "" }));
+};
+export const itemText = (x) => `${x.action} ${x.item}${x.qty === "" ? "" : `, ${x.qty} ${x.unit}`}`;
+export function itemFixes(j) {
+  if (!j.items) return null;
+  const E = j.itemEdits || {}, M = j.itemMarks || {}, rows = j.items.items, c = { reworded: rows.filter((x) => E[x.id] && itemText({ ...x, ...E[x.id] }) !== itemText(x)).map((x) => ({ yours: itemText(x), theirs: itemText({ ...x, ...E[x.id] }) })), added: (j.itemsAdded || []).map((x) => ({ room: x.room, work: itemText(x) })), taken_out: rows.filter((x) => M[x.id] === "no").map(itemText) };
+  return c.reworded.length || c.added.length || c.taken_out.length ? c : null;
+}
 // "14 x 12" is 168 square feet. Only for whole-surface work, and only from a size somebody said.
 export function area(l) {
   if (!["Ceiling", "Floor", "Tile"].includes(l.section)) return "";
@@ -103,7 +100,8 @@ export function brief(j, extra = {}) {
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),
     touches: (j.touches || []).slice(-6).map(({ at, to, text }) => ({ on: String(at).slice(0, 10), to, message: String(text || "").slice(0, 1200) })),
-    first: (j.scope?.lines || []).map(({ room, section, work, size }) => ({ room, section, work, size })), corrections: corrections(j),
+    sure: all.filter((l) => !l.sizeUnsure).map((l) => `${l.work} ${l.size || ""}`), still: (j.scope?.unknown || []).map((u) => u.what),
+    first: extra.part === "items" ? (j.items?.items || []).map(itemText) : (j.scope?.lines || []).map(({ room, section, work, size }) => ({ room, section, work, size })), corrections: extra.part === "items" ? itemFixes(j) : corrections(j),
     ...extra,
   };
 }

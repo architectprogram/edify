@@ -78,11 +78,15 @@ An AI partner for the estimator, from the front door to the signature. Page: `/p
 **Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
 
 1. **Walk**: paste, upload or talk in the walkthrough. Returns the homeowner's story, what they care about, every promise made, and one coaching point.
-2. **Check**: the scope room by room in the estimator's own words, what nobody said out loud, and what still has to be measured.
-3. **Send**: reads the estimate as the adjuster, the homeowner and the crew, then drafts three messages. A person sends them. "It went out" writes the job into the metric log.
-4. **Follow up**: one next message at a time, and pasted replies answered from the job's own record.
+2. **Scope**: room by room in the estimator's own words, with what nobody said out loud and what still has to be measured. Every fix teaches it.
+3. **Items**: the approved scope broken into plain-word items to enter in Xactimate by hand, ticked off as they go in. The AI picks how each is measured. The code does the math, and only on sizes somebody said. No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`).
+4. **Handoff**: one page for the project manager. Promises and scope come from the job itself, the AI writes the order of work and what to watch for.
+5. **Numbers**: sent time, price, minutes on site and writing, result, QC and PM budget. Saved to the client's metric log and to the scorecard on the first page (close rate x average job / hours per estimate).
 
-It learns per company: what that company's adjusters really asked goes into the next read, and each estimator's last coaching point is checked on their next walkthrough. Nothing is shared between companies.
+The first page lists every job, the scorecard, and what it has learned. Nothing is shared between companies.
+The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down to these five steps.
+
+**Look**: black, blue and white (`desk.css`). Blue marks only the work in the scope and the next action. Movement only shows what changed, and is off when the device asks for less motion.
 
 **Checks in code, not left to the AI** (`netlify/functions/lib/desk/brain.mjs`): pasted Xactimate lines are removed before the AI sees them; every quote must be in the walkthrough word for word; sizes and numbers nobody said are flagged; coverage or claim-value talk, uncited standards and blanks block the copy button; a habit counts only with real words behind it.
 

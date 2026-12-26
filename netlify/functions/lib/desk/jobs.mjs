@@ -7,7 +7,7 @@ import { brief, shopMemory } from "../../../../site/portal/desk/logic.js";
 import { run, plainError } from "./ai.mjs";
 import { shape, rhythmFor, landRhythm } from "./rhythm.mjs";
 
-export const STEPS = ["people", "scope", "read", "send", "reply", "nudge", "learn"];
+export const STEPS = ["people", "scope", "items", "handoff", "read", "send", "reply", "nudge", "learn"];
 export const MONTHLY_RUNS = () => Number(process.env.DESK_MONTHLY_RUNS) || 600;
 const KEEP_DAYS = 90; // the walkthrough text is erased this long after a job is signed or lost
 const key = (c, id) => `desk/${c}/${id}`;
@@ -32,7 +32,7 @@ export async function createJob(c, client, by) {
 export async function logToScorecard(clientId, j, inspectedAt) {
   const k = `jobs/${clientId}/${j.id}`, old = await store().get(k, { type: "json" });
   if (!j.sentAt) { if (old?.source === "desk") await store().delete(k); return; }
-  await store().setJSON(k, { margin: "", supplements: "", rooms: "", notes: "", lossType: "", createdAt: now(), source: "desk", ...old, id: j.id, name: j.name || "Untitled job", inspectedAt: inspectedAt || j.walkedAt, sentAt: j.sentAt, price: j.price === "" ? old?.price ?? "" : j.price,
+  await store().setJSON(k, { margin: "", supplements: "", rooms: "", notes: "", lossType: "", location: "", siteMin: "", writeMin: "", trades: "", pmBudget: "", usedQC: false, createdAt: now(), source: "desk", ...old, ...(j.numbers ? { ...j.numbers, pmBudget: j.numbers.pmBudget ? "Y" : "N" } : {}), id: j.id, name: j.name || "Untitled job", inspectedAt: inspectedAt || j.walkedAt, sentAt: j.sentAt, price: j.price === "" ? old?.price ?? "" : j.price,
     status: j.outcome === "signed" ? "approved" : j.outcome === "lost" ? "lost" : "pending", decidedAt: (j.outcomeAt || "").slice(0, 10) });
 }
 
