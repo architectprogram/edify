@@ -86,8 +86,8 @@ test("it learns only what a person agrees to, and follows it on the next job", (
   R.landRhythm(r, { rules: [{ kind: "scope", text: rule, why: "You added it." }, { kind: "scope", text: rule.toUpperCase(), why: "again" }] }, { from: "Maria" });
   assert.equal(r.proposed.length, 1); assert.ok(!told().includes("subfloor"), "not used before a yes");
   R.patchRhythm(r, { keep: { id: r.proposed[0].id } }); assert.ok(told().includes("subfloor")); assert.equal(r.proposed.length, 0);
-  R.patchRhythm(r, { answer: { q: "paint", i: 1 } }); assert.ok(told().includes("paint every wall")); R.patchRhythm(r, { answer: { q: "paint", i: 0 } }); assert.ok(!told().includes("paint every wall"), "a new answer replaces the old one");
-  const id = r.rules.at(-1).id; R.patchRhythm(r, { drop: id }); assert.equal(R.rhythmView(r).questions.find((q) => q.id === "paint").done, false);
+  R.patchRhythm(r, { answer: { q: "style", i: 2 } }); assert.ok(told().includes("order the crews show up")); assert.ok(!told().includes("story read top to bottom"), "the line it contradicts goes quiet"); R.patchRhythm(r, { answer: { q: "style", i: 0 } }); assert.ok(!told().includes("order the crews show up"), "a new answer replaces the old one"); assert.ok(told().includes("story read top to bottom"), "and the quiet line comes back");
+  const id = r.rules.at(-1).id; R.patchRhythm(r, { drop: id }); assert.equal(R.rhythmView(r).questions.find((q) => q.id === "style").done, false);
   R.patchRhythm(r, { add: { kind: "scope", text: "R&R drywall 120.00 SF @ 2.41" } }); assert.ok(!told().includes("2.41"));
   for (let i = 0; i < 9; i++) R.landRhythm(r, { rules: [] }, { from: "x", job: "job" + i, example: { walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 7);
   R.landRhythm(r, { rules: [] }, { from: "x", job: "job8", example: { walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 7, "the same job twice is one example");
@@ -208,7 +208,7 @@ test("teaching: it writes blind, compares, and waits for a yes", async () => {
   await createClient({ email: "o4@shop.test" }); const { clientIdForEmail } = await import("../netlify/functions/lib/clients.mjs"); const id = await clientIdForEmail("o4@shop.test"), me = cookie("o4@shop.test", "client");
   assert.equal((await call("rhythm", me, { patch: {} })).status, 403);
   await call(`access?client=${id}`, cookie("boss@edify.test", "admin"), { on: true });
-  const seen = [], LEARN = { rules: [{ kind: "scope", text: "Seal every subfloor.", why: "You added it." }] };
+  const seen = [], LEARN = { rules: [{ kind: "scope", text: "Seal every subfloor.", why: "You added it.", replaces: "" }] };
   setClaude(async (step, q) => { seen.push([step, q.user]); return { value: structuredClone({ ...ANSWERS, learn: LEARN, teach: { got: ["drywall", "oak"], missed: ["seal the subfloor"], extra: [], ...LEARN } }[step]) }; });
   const first = (await call("new", me, {})).job.id, get = async () => (await call(`job?id=${first}`, me)).job, run = async (step) => { const r = await call("ask", me, { id: first, step }); return r.run ? until(r.run, me) : r; };
   await call("save", me, { id: first, patch: { owner: { last: "Delgado", first: "Maria", address: "214 Birch Lane, Riverside" }, transcript: X.WALK, consent: true } }); await run("scope");
@@ -286,7 +286,7 @@ test("names and addresses never reach the AI, and come back in what it writes", 
   const all = B.ask("send", { ...L.brief(j) }, {}); for (const no of [/\bTom\b/i, /\bLisa\b/i, /\bWoods\b/, /1420/, /Maple S/i, /60302/, /555-0188/, /mail\.com/, /99812/]) assert.doesNotMatch(all.user, no); assert.match(all.user, /woods behind us/); assert.match(all.user, /maple floor/); assert.match(all.system, /stand in for/);
   for (const step of ["people", "scope", "items", "handoff", "read", "reply", "nudge", "learn"]) assert.doesNotMatch(B.ask(step, L.brief(j, { reply: "Is Tom Woods at 1420 Maple?" }), {}).user, /\bTom\b|Woods\b|1420/, step);
   const r = B.finish("nudge", { subject: "OWNERLAST job", body: "Hi OWNERFIRST and OWNERFIRST2, see you at JOBADDRESS.", reason: "x" }, L.brief(j)); assert.equal(r.body, "Hi Tom and Lisa, see you at 1420 N Maple Street, Oak Park, IL 60302."); assert.deepEqual(r.checks, []);
-  const l = B.finish("learn", { rules: [{ kind: "scope", text: "Move OWNERFIRST's piano first.", why: "x" }] }, L.brief(j)); assert.equal(l.rules[0].text, "Move the homeowner's piano first.");
+  const l = B.finish("learn", { rules: [{ kind: "scope", text: "Move OWNERFIRST's piano first.", why: "x", replaces: "" }] }, L.brief(j)); assert.equal(l.rules[0].text, "Move the homeowner's piano first.");
   const q = structuredClone(X.PEOPLE), w = B.finish("people", q, { ...J, owner: { first: "Maria", last: "Delgado", address: "" } }); assert.equal(w.promises.length, 4); assert.equal(w.homeowner, "Maria"); assert.match(w.promises[3].what, /Maria/);
   for (const t of [JSON.stringify(X.SCOPE), JSON.stringify(X.HANDOFF), JSON.stringify(X.SEND)]) assert.doesNotMatch(t, B.STIFF);
 });

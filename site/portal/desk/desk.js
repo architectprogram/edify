@@ -1,12 +1,12 @@
 // Second Chair: the screen. The street behind it is street.js. Two pages, Job Board and Your way. A job is a few quick questions, then its file: estimate, budget, handoff. Data comes from an adapter (portal.js, or the preview page's own).
-import { isBlank, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK, cover, called, PLAIN } from "./logic.js";
+import { isBlank, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK, cover, called, PLAIN, laid, rowText, known, isRare, pace, oddPrice, notices, gap, MIX } from "./logic.js";
 import { street } from "./street.js";
 import { atlas } from "./locate.js";
 import { handoffPdf } from "./pdf.js";
 
 const ACTIONS = ["Take out", "Replace", "Take out and replace", "Detach and reset", "Install", "Repair", "Clean", "Seal", "Paint", "Move and store", "Protect", "Labor"];
-// The calls the welcome asks about, each one in the room it belongs to. The rest wait in Your way.
-const ASK = [["cut", "Living room"], ["paint", "Bedroom"], ["floor", "Dining room"], ["cab", "Kitchen"], ["talk", ""]];
+// What the welcome asks, with the room that lights up behind each one. Every answer changes something later, or it isn't asked (see QUESTIONS in rhythm.mjs).
+const ASK = [["mix", "Living room"], ["reader", "Dining room"], ["style", "Bedroom"], ["talk", "Kitchen"], ["numbers", ""]];
 const STEPS = ["open", "meet", "look", ...ASK.map(([id]) => id), "goal", "city", "ready"];
 const LOSS = ["Water", "Fire", "Storm", "Mold", "Other"];
 const KIND = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
@@ -28,7 +28,7 @@ const heard = (x) => (!x?.quote ? "" : x.verified ? `<p class="heard">${esc(x.qu
 export function start(io) {
   const app = $("#app");
   let H = null, J = null, tab = "file", busy = null, error = "", tick = 0, mic = null, R = null;
-  let editing = "", adding = "", own = false, focus = "", copied = "", jump = "", open = new Set(); // what is open on the screen right now
+  let note = null, editing = "", adding = "", focus = "", copied = "", jump = "", open = new Set(); // what is open on the screen right now
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 3000); };
   const fail = (e) => { error = e.message || "That didn't work. Try again."; if (S.open) { $("#s-err").textContent = error; error = ""; } else draw(); };
   const save = async (patch) => { const r = await io.save(J.id, patch); if (J && r.job.id === J.id) J = r.job; if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}. Xactimate pages stay in Xactimate.`); return r; };
@@ -43,14 +43,14 @@ export function start(io) {
   let sort = "", order = [], lead = "";
   function home() {
     if (!H.open && !H.admin) return `<div class="body"><div class="in"><h1>Second Chair isn't on yet</h1><p class="lead">Message EDIFY and we'll turn it on for your team.</p></div></div>`;
-    const jobs = real(), M = money(jobs), C = scorecard(jobs), n = caught(jobs), goal = +H.co?.goal || 0, quiet = needs(jobs).filter((x) => x.kind === "call");
+    const jobs = real(), left = gap(jobs), M = money(jobs), C = scorecard(jobs), n = caught(jobs), goal = +H.co?.goal || 0, quiet = needs(jobs).filter((x) => x.kind === "call");
     const rows = sort === "name" ? [...jobs].sort((a, b) => (a.name || "~").localeCompare(b.name || "~")) : sort === "price" ? [...jobs].sort((a, b) => priceOf(b) - priceOf(a)) : jobs;
     const row = (j) => { const p = priceOf(j); return `<li><a href="#job-${j.id}" data-house="${j.id}"><b>${esc(j.name || "No name yet")}</b><em>${p ? usd(p) : "Not priced"}</em><span>${esc(j.owner?.address || "No address yet")}</span>${quiet.some((x) => x.id === j.id) ? "<i>Time to call</i>" : ""}</a></li>`; };
     const by = (k, t) => `<button class="text" data-do="sort" data-v="${k}" aria-pressed="${sort === k}">${t}</button>`;
     const stat = (label, value, small = "") => `<div><dt>${label}</dt><dd><b>${value}</b>${small ? ` <span>${small}</span>` : ""}</dd></div>`;
-    const stats = [goal || M.signed ? stat("Signed this month", usd(M.signed), goal ? `of ${usd(goal)}` : "") : "", M.open ? stat("Out there waiting on a yes", usd(M.open)) : "", n ? stat("Left off, then caught", plural(n, "item")) : "", C.hours !== null ? stat("Time per estimate", `${hrs(C.hours)} hr`, `goal ${GOAL.hours}`) : "", C.close !== null ? stat("Jobs won", `${C.won} of ${C.decided}`, `goal ${GOAL.close * 100}%`) : "", C.perHour !== null ? stat("Sales per estimating hour", usd(C.perHour)) : ""].join("");
+    const stats = [goal || M.signed ? stat("Signed this month", usd(M.signed), goal ? `of ${usd(goal)}` : "") : "", M.open ? stat("Out there waiting on a yes", usd(M.open)) : "", n ? stat("Left off, then caught", plural(n, "item")) : "", C.size !== null ? stat("Average job", usd(C.size), H.co.size ? `you started at ${usd(H.co.size)}` : "") : "", C.hours !== null ? stat("Time per estimate", `${hrs(C.hours)} hr`, H.co.hours ? `you started at ${H.co.hours}` : `goal ${GOAL.hours}`) : "", C.close !== null ? stat("Jobs won", `${C.won} of ${C.decided}`, H.co.close ? `you started at ${H.co.close} of 10` : `goal ${GOAL.close * 100}%`) : "", C.perHour !== null ? stat("Sales per estimating hour", usd(C.perHour)) : ""].join("");
     order = rows.map((j) => j.id); lead = quiet[0]?.id || order[0] || "";
-    return `<div class="body"><div class="in"><div class="head"><div><h1>Job Board</h1>${where()}</div><button class="go" data-do="new">New job walk</button></div>${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
+    return `<div class="body"><div class="in"><div class="head"><div><h1>Job Board</h1>${where()}</div><button class="go" data-do="new">New job walk</button></div>${left ? `<p class="lead tip"><b>Next walk, say the ${esc(left.what)} out loud.</b> They got left behind on ${left.n} of your last ${left.of}.</p>` : ""}${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
       ${!jobs.length ? `<ol class="how">${[["Walk the job", "Their story first. Then measure and talk it out loud, ceiling to floor."], ["Answer a few questions", "The little stuff that gets left on the table."], ["Get your scope, budget and PM handoff", "Your logo on it, ready for your crew."]].map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>` : `
       ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}<ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${rows.map(row).join("")}</ul>
       ${stats ? fold("numbers", "Your numbers", `<dl class="stats">${stats}</dl>`) : ""}`}
@@ -64,31 +64,43 @@ export function start(io) {
       <div class="acts"><button data-do="access" data-v="program">Turn on for 30 days</button><button data-do="access" data-v="monthly">Turn on monthly</button>${H.open ? '<button class="text" data-do="access" data-v="off">Turn off</button>' : ""}</div></section>`;
 
   // ---------- the welcome: the first time anyone sits down. The house behind it goes up as they answer (street.js). ----------
-  let boot = null; // which step, or null once they're in
+  let boot = null, first = 0, solo = false; // which step, or null once they're in. first: where Back stops. solo: changing one answer from Your way.
+  const Q = (id) => R.questions.find((x) => x.id === id), layout = () => (Q("style").pick === 2 ? "crew" : "room");
+  const said = (look) => (Array.isArray(look) ? `<span class="look">${look.map((x, i) => (i && !/^(Drywall|Tear-out)$/.test(x) ? `<i>${esc(x)}</i>` : `<em>${esc(x)}</em>`)).join("")}</span>` : `<span class="look">${esc(look)}</span>`);
+  const math = (goal, size, close) => { const p = pace(goal, size, close); return p ? `That's ${plural(p.sign, "signed job")} a month at ${usd(size)} each.${p.send ? ` You'd send about ${p.send} to get there.` : ""}` : ""; };
   function welcome() {
-    const s = STEPS[boot], c = H.co, back = boot ? '<button type="button" class="text" data-do="bootback">Back</button>' : "", hi = c.first ? `, ${esc(c.first)}` : "";
-    const page = (when, title, lead, inside, go) => `<form class="boot" data-boot>${when ? `<p class="when">${when}</p>` : ""}<h1>${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ""}${inside}${go ? `<div class="acts"><button class="go big">${go}</button>${back}</div>` : ""}</form>`;
-    const ask = ASK.findIndex(([id]) => id === s), body = {
-      open: () => page("", "Pull up a chair.", "You take care of the people. I'll take the desk work. Give me two minutes and I'll know how you like it done.", `<div class="acts"><button class="go big">Turn the lights on</button><button type="button" class="text" data-do="bootskip">Skip this for now</button></div>`),
+    const s = STEPS[boot], c = H.co, K = known(real(), c), back = solo ? '<button type="button" class="text" data-do="bootout">Never mind</button>' : boot > first ? '<button type="button" class="text" data-do="bootback">Back</button>' : first ? '<button type="button" class="text" data-do="bootskip">Not now</button>' : "", hi = c.first ? `, ${esc(c.first)}` : "", n = ASK.findIndex(([id]) => id === s) + 1, when = solo ? "" : `${n} of ${ASK.length}`;
+    const page = (when, title, lead, inside, go) => `<form class="boot" data-boot>${when ? `<p class="when">${when}</p>` : ""}<h1>${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ""}${inside}${go ? `<div class="acts"><button class="go big">${solo ? "Save it" : go}</button>${back}</div>` : ""}</form>`;
+    const num = (id, label, v, hint, unit = "") => `<label>${label}<input id="c-${id}" inputmode="decimal" value="${esc(v)}" placeholder="${hint}">${unit}</label>`;
+    const body = {
+      open: () => page("", "Pull up a chair.", "You take care of the people. I'll take the desk work. Give me two minutes so I know who I'm working for.", `<div class="acts"><button class="go big">Turn the lights on</button><button type="button" class="text" data-do="bootskip">Skip this for now</button></div>`),
       meet: () => page("", "Who am I working with?", "", `<div class="form"><label>Your first name<input id="c-first" value="${esc(c.first)}" autocomplete="given-name" maxlength="40"></label><label>Your company<input id="c-name" value="${esc(c.name)}" autocomplete="organization" maxlength="80"></label></div>`, "That's me"),
       look: () => page(c.first ? `Good to meet you${hi}.` : "", "Make it look like yours.", "It goes on every PDF you send. Your sign goes up in front of every house you win, too.", company("welcome"), "Looks good"),
-      goal: () => page(`That's how I'll write it${hi}.`, "What are we shooting for?", "I'll keep score so you don't have to.", `<div class="form"><div class="row"><label>Signed work each month<input id="c-goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label><label>Margin you want<span class="pc"><input id="c-target" inputmode="decimal" value="${c.target}"></span></label></div></div>`, "Let's go get it"),
+      mix: () => page(first ? "I threw out the old questions. These five change how I work." : when, "What kind of work do you do?", "Pick every one you do a lot of. I'll ask you less on those, and look harder when something different comes in.", `<div class="opts picks">${MIX.map((t, i) => `<button type="button" data-key="${i + 1}" data-do="bootmix" data-v="${t}" aria-pressed="${K.mix.includes(t)}">${t}</button>`).join("")}</div>`, "That's us"),
+      numbers: () => page(when, "Where are you starting from?", "Ballpark it off your 20 best jobs. After five jobs in here, I'll use the real numbers.", `<div class="form"><label>Average job<input id="c-size" inputmode="decimal" value="${c.size ? (+c.size).toLocaleString("en-US") : ""}" placeholder="$"></label><div class="row">${num("close", "Out of 10 you send, how many sign?", c.close, "0 to 10")}${num("hours", "Hours of work in each one", c.hours, "On site and writing")}</div></div>`, "That's about right"),
+      goal: () => page(`That's how I'll write it${hi}.`, "What are we shooting for?", "I'll keep score so you don't have to.", `<div class="form"><div class="row"><label>Signed work each month<input id="c-goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label><label>Margin you want<span class="pc"><input id="c-target" inputmode="decimal" value="${c.target}"></span></label></div></div><p class="lead" id="pace" aria-live="polite">${math(+c.goal, K.size?.v, K.close?.v)}</p>`, "Let's go get it"),
       city: () => page("Last one.", "Where's home?", "Every job you walk goes up on your own map.", `<div class="form"><label>Your zip code<input id="c-zip" value="${esc(c.zip)}" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label></div>`, "Show me my city"),
       ready: () => page(`The lights are on${hi}.`, onMap && town ? `${esc(town.city)}, ${esc(town.state)}` : "You're all set.", real().length ? "Your jobs are right where you left them." : "Every job you walk puts a house on this map. Let's go get the first one.", `<div class="acts"><button type="button" class="go big" data-do="bootjob">Walk my ${real().length ? "next" : "first"} job</button><button type="button" class="text" data-do="bootdone">Go to the Job Board</button></div>${CREDIT()}`),
-    }[s] || (() => { const q = R.questions.find((x) => x.id === s); return page(ask ? `${ask + 1} of ${ASK.length}` : "How do you call it? No wrong answers.", esc(q.q), "", `<div class="opts tall">${q.a.map((a, i) => `<button type="button" data-key="${i + 1}" data-do="bootpick" data-i="${i}" ${q.pick === i ? 'aria-pressed="true"' : ""}>${esc(a)}</button>`).join("")}</div><div class="acts"><button type="button" class="text" data-do="bootnext">${q.done ? "Keep what I said" : "Ask me later"}</button>${back}</div>`); });
+    }[s] || (() => { const q = Q(s); return page(when, esc(q.q), "", `<div class="opts tall ${s}">${q.a.map(({ t, look }, i) => `<button type="button" data-key="${i + 1}" data-do="bootpick" data-i="${i}" ${q.pick === i ? 'aria-pressed="true"' : ""}><span><b>${esc(t)}</b>${said(look)}</span></button>`).join("")}</div><div class="acts">${solo ? "" : `<button type="button" class="text" data-do="bootnext">${q.done ? "Keep what I said" : "Skip it"}</button>`}${back}</div>`); });
     return `<div class="body"><div class="in">${oops()}${body()}</div></div>`;
   }
-  function step(n) { boot = Math.max(0, Math.min(STEPS.length - 1, n)); error = ""; draw(true); if (matchMedia("(pointer:fine)").matches) app.querySelector(".boot input:not([type=file]):not([type=color])")?.focus({ preventScroll: true }); }
+  function step(n) {
+    if (solo) { boot = null; solo = false; error = ""; return draw(true); }
+    if (first && STEPS[n] === "city" && H.co.zip) n++; // they told us where home is the first time
+    boot = Math.max(first, Math.min(STEPS.length - 1, n)); error = ""; draw(true); if (matchMedia("(pointer:fine)").matches) app.querySelector(".boot input:not([type=file]):not([type=color])")?.focus({ preventScroll: true });
+  }
   // What each step does when they move on. Everything is saved as they go.
   const BOOT = {
     async meet() { H.co = await io.company({ first: $("#c-first").value, name: $("#c-name").value }); },
     async look() { H.co = await io.company({ phone: $("#c-phone").value, line: $("#c-line").value, color: $("#c-color").value }); },
+    async mix() { H.co = await io.company({ mix: [...app.querySelectorAll(".picks [aria-pressed=true]")].map((b) => b.dataset.v) }); },
+    async numbers() { const v = $("#c-close").value.trim(); if (v && !(+v >= 0 && +v <= 10)) { toast("Out of 10, so 0 to 10."); return false; } H.co = await io.company({ size: $("#c-size").value, close: v, hours: $("#c-hours").value, met: true }); },
     async goal() { H.co = await io.company({ goal: $("#c-goal").value, target: $("#c-target").value }); },
     async city() {
       const zip = $("#c-zip").value.trim(), b = app.querySelector(".boot .go"); if (!/^\d{5}$/.test(zip)) { toast("That needs five numbers."); return false; }
       b.textContent = "Finding it"; b.disabled = true; const at = await map.home(zip).catch(() => undefined);
       if (at === null) { b.textContent = "Show me my city"; b.disabled = false; toast("I can't find that zip code."); return false; }
-      H.co = await io.company({ zip, welcomed: true }); await locate().catch(() => {});
+      H.co = await io.company({ zip, welcomed: true, met: true }); await locate().catch(() => {});
     },
   };
   const onward = async () => { const now = boot; if ((await BOOT[STEPS[now]]?.()) !== false && boot === now) step(now + 1); };
@@ -107,15 +119,22 @@ export function start(io) {
     return `${of ? `<p class="score"><b>${n} of ${of}</b> of your lines, first try, across ${plural(done.length, "job")}.</p>` : `<p class="lead">On a new job walk, paste the scope you wrote for it too. I'll write mine without looking, then learn from what I missed.</p>`}
         ${done.length || gone.length ? `<ul class="list">${done.map((j) => `<li class="split"><a href="#job-${j.id}">${esc(j.name || "No name yet")}</a><span>${j.blind.got} of ${j.blind.of}</span>${kept.has(j.id) ? `<button class="text" data-do="unteach" data-id="${j.id}">Forget it</button>` : ""}</li>`).join("")}${gone.map((e) => `<li class="split"><span>${esc(e.name || "A job that's gone")}</span><button class="text" data-do="unteach" data-id="${e.id}">Forget it</button></li>`).join("")}</ul><p class="mute">I keep your last seven scopes to learn from, without the name or address.</p>` : ""}`; };
   const rules = () => Object.entries(KIND).map(([k, t]) => `<h3 class="kind">${t}</h3><ul class="know">${R.rules.filter((x) => x.kind === k).map((x) => `<li class="own">${editing === x.id ? `<textarea rows="2" id="f-rule" aria-label="Change this">${esc(x.text)}</textarea><div class="acts"><button class="go" data-do="saverule" data-id="${x.id}">Save</button><button class="text" data-do="droprule" data-id="${x.id}">Forget it</button></div>` : `<span>${esc(x.text)}</span><button class="text" data-do="editrule" data-id="${x.id}">Change</button>`}</li>`).join("")}${R.base.filter((b) => b.kind === k).map((b) => `<li class="${b.off ? "off" : ""}"><span>${esc(b.text)}</span><button class="text" data-do="off" data-id="${b.id}" data-v="${b.off ? "" : 1}">${b.off ? "Use it again" : "Not me"}</button></li>`).join("")}</ul>${adding === "k-" + k ? `<div class="form addrule"><textarea rows="2" id="f-rule" aria-label="Something I should always do" placeholder="Something you always do"></textarea><div class="acts"><button class="go" data-do="addrule" data-k="${k}">Save it</button></div></div>` : `<button class="text" data-do="add" data-v="k-${k}">Add one</button>`}`).join("");
-  // Something it noticed. Nothing is used until they say yes.
-  const noticed = (p) => `<section class="deck"><p class="when">Is this how you do it?</p><textarea rows="2" class="qh" data-prop="${p.id}" aria-label="What I noticed">${esc(p.text)}</textarea><p class="lead">${esc(p.why)}</p><div class="opts"><button class="go" data-key="1" data-do="keep" data-id="${p.id}">Yes, every job</button><button data-key="2" data-do="pass" data-id="${p.id}">Just that once</button></div></section>`;
+  // Something it noticed. Nothing is used until they say yes. Some of it comes from reading their fixes, some from counting their answers.
+  const count = () => (R?.proposed.length || 0) + (H?.jobs ? notices(H.jobs, R).length : 0);
+  const noticed = (p) => `<section class="deck"><p class="when">Is this how you do it?</p><textarea rows="2" class="qh" data-prop="${p.id || p.key}" aria-label="What I noticed">${esc(p.text)}</textarea><p class="lead">${esc(p.why)}${p.was ? ` Right now I go by this: \u201c${esc(p.was)}\u201d` : ""}</p><div class="opts">${p.key ? `<button class="go" data-key="1" data-do="notice" data-id="${p.key}" data-v="1">Yes, every job</button><button data-key="2" data-do="notice" data-id="${p.key}">No, keep asking</button>` : `<button class="go" data-key="1" data-do="keep" data-id="${p.id}">${p.was ? "Yes, change it" : "Yes, every job"}</button><button data-key="2" data-do="pass" data-id="${p.id}">Just that once</button>`}</div></section>`;
+  // Who it thinks they are, one line each, and where that came from. Anything wrong is one tap from right.
+  function portrait() {
+    const c = H.co, K = known(real(), c), ans = (id) => { const q = Q(id); return q.pick >= 0 ? q.a[q.pick].t : ""; };
+    const row = (id, label, value, from = "") => `<div><dt>${label}</dt><dd>${value ? `<b>${value}</b>${from ? ` <span>${from}</span>` : ""}` : ""}<button class="text" data-do="bootone" data-v="${id}" aria-label="${value ? "Change" : "Answer"}: ${label}">${value ? "Change" : "Tell me"}</button></dd></div>`;
+    const nums = [K.size && `${usd(K.size.v)} a job`, K.close && `${Math.round(K.close.v * 10) / 10} of 10 sign`, K.hours && `${hrs(K.hours.v)} hr each`].filter(Boolean).join(", "), live = [K.size, K.close, K.hours].filter((x) => x?.jobs);
+    return `<dl class="stats who-am">${row("mix", "Your work", K.mix.join(", "), K.mixJobs ? `from ${K.mixJobs} jobs` : "")}${row("reader", "First to read it", ans("reader"))}${row("style", "Laid out", ans("style"))}${row("talk", "You sound", ans("talk"))}${row("numbers", "Your numbers", nums, nums ? (live.length ? `real, from ${Math.max(...live.map((x) => x.jobs))} jobs` : "your ballpark") : "")}</dl>`;
+  }
+  const picked = () => { const xs = R.rules.filter((x) => !["You answered", "You told me"].includes(x.from)).slice(-4).reverse(); return xs.length ? `<section class="sect"><h2>Picked up from your jobs</h2><ul class="list">${xs.map((x) => `<li class="split"><span>${esc(x.text)}<small class="mono">${esc([x.from, x.at && nice(x.at)].filter(Boolean).join(", "))}</small></span><button class="text" data-do="droprule" data-id="${x.id}">Forget it</button></li>`).join("")}</ul></section>` : ""; };
   function setup() {
-    const head = (sub) => `<div class="head"><div><h1>Your way</h1>${sub ? `<p class="lead">${sub}</p>` : ""}</div></div>`;
-    const p = R.proposed[0], q = R.questions.find((x) => !x.done), n = R.questions.filter((x) => x.done).length, f = [...H.jobs].map(fit).find(Boolean);
-    return `<div class="body"><div class="in">${head(`${f ? `Last job, you left ${f.right} of ${f.of} lines alone.` : "Every line you fix makes the next one sound more like you."}`)}${oops()}
-      ${p ? noticed(p)
-      : q ? `<section class="deck"><p class="when">Question ${n + 1} of ${R.questions.length}</p><h2>${esc(q.q)}</h2><div class="opts">${q.a.map((a, i) => `<button data-key="${i + 1}" data-do="answer" data-q="${q.id}" data-i="${i}">${esc(a)}</button>`).join("")}${own ? "" : `<button data-key="${q.a.length + 1}" data-do="own">It depends</button>`}</div>${own ? `<div class="form"><label>How do you call it?<textarea id="f-own" rows="3"></textarea></label><div class="acts"><button class="go" data-do="answer" data-q="${q.id}">Save it</button></div></div>` : ""}<button class="text" data-do="answer" data-q="${q.id}" data-i="-1">Skip</button></section>` : ""}
-      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "What I've learned from your jobs", teach())}${fold("rules", "How you work", rules())}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
+    const p = R.proposed[0] || notices(H.jobs, R)[0], f = [...H.jobs].map(fit).find(Boolean);
+    return `<div class="body"><div class="in"><div class="head"><div><h1>Your way</h1><p class="lead">${f ? `Last job, you left ${f.right} of ${f.of} lines alone. ` : ""}Every job you send and every line you fix, I get closer to how you do it.</p></div></div>${oops()}
+      ${p ? noticed(p) : ""}${portrait()}${picked()}
+      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "Scopes you've taught me with", teach())}${fold("rules", "Everything I go by", rules())}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
   }
 
   // ---------- a job ----------
@@ -145,7 +164,7 @@ export function start(io) {
   function questions() {
     const miss = J.scope.missing, up = calls(J), at = up[0], need = J.scope.unknown || [];
     if (!at) return `<section class="deck"><h2>${J.scope.lines.length ? "Your scope isn't built yet" : "I didn't hear any work on this one"}</h2><p class="lead">${J.scope.lines.length ? "Your answers are saved." : "Tell it room by room and we'll run it again."}</p><div class="opts">${J.scope.lines.length ? '<button class="go" data-do="agree">Build it</button>' : '<button class="go" data-do="redo">Add to the job walk</button>'}</div></section>`;
-    return `<section class="deck ${fresh ? "next" : ""}"><p class="when">${miss.length - up.length + 1} of ${miss.length}. Don't leave this on the table</p><h2>${esc(at.work)}</h2><p class="lead">${esc(at.room || W)}. ${esc(at.why)}</p>${heard(at)}${at.twice ? `<p class="twice"><b>Heads up</b> ${esc(at.twice)}</p>` : ""}<div class="opts"><button data-key="1" class="go" data-do="mark" data-id="${at.id}" data-v="caught">Bake it in</button><button data-key="2" data-do="mark" data-id="${at.id}" data-v="in">Already had it</button><button data-key="3" data-do="mark" data-id="${at.id}" data-v="no">Don't need it</button></div></section>
+    return `<section class="deck ${fresh ? "next" : ""}"><p class="when">${miss.length - up.length + 1} of ${miss.length}. Don't leave this on the table</p><h2>${esc(at.work)}</h2><p class="lead">${esc(at.room || W)}. ${esc(at.why)}</p>${isRare(J, known(real(), H.co)) && up.length === miss.length ? `<p class="mute">You don't see much ${esc(String(J.people?.lossType).toLowerCase().replace("other", "of this"))} work, so I looked harder.</p>` : ""}${heard(at)}${at.twice ? `<p class="twice"><b>Heads up</b> ${esc(at.twice)}</p>` : ""}<div class="opts"><button data-key="1" class="go" data-do="mark" data-id="${at.id}" data-v="caught">Bake it in</button><button data-key="2" data-do="mark" data-id="${at.id}" data-v="in">Already had it</button><button data-key="3" data-do="mark" data-id="${at.id}" data-v="no">Don't need it</button></div></section>
       ${need.length ? fold("need", `Still need to get ${plural(need.length, "thing")}`, `<ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul>`) : ""}<button class="text" data-do="tab" data-v="walk">Their story and your notes</button>`;
   }
 
@@ -156,9 +175,10 @@ export function start(io) {
     const quiet = needs([J]).find((x) => x.kind === "call"), sent = J.sentAt, st = J.outcome;
     return `<div class="price"><label class="sr" for="f-price">Scope price</label><span>$</span><input id="f-price" inputmode="decimal" value="${p ? p.toLocaleString("en-US") : ""}" placeholder="Not priced"><p>${st === "signed" ? "Signed" : st === "lost" ? "Lost" : sent ? "Sent " + nice(sent) : ""}</p></div>
       ${quiet ? `<div class="squeak"><b>Quiet for ${plural(quiet.days, "workday")}</b> ${quiet.about ? `Give them a call. Ask about this: ${esc(quiet.about.replace(/\.$/, ""))}.` : "Give them a call."} <button class="text" data-do="called" data-id="${J.id}">I called</button></div>` : ""}
+      ${note?.id === J.id ? `<div class="form text-it"><label>A text for ${esc(J.owner?.first || J.people?.homeowner || "the homeowner")}<textarea id="t-body" rows="4">${esc(note.body)}</textarea></label>${checks(note.checks, note.body)}<div class="acts"><button class="go" data-do="copytext">Copy it</button><button class="text" data-do="notext">Never mind</button></div></div>` : ""}
       <ul class="files">${row("estimate", blank ? `${blank} ${blank === 1 ? "needs" : "need"} a size` : inn && inn === on.length ? "All in" : inn ? `${inn} of ${on.length} in` : plural(on.length, "item"), on.length)}
       ${row("budget", b.set ? `You keep ${(Math.round(b.margin * 10) / 10).toFixed(b.margin % 1 ? 1 : 0)}%` : "", b.set)}${row("handoff", J.handoff ? "" : "Not written yet", J.handoff)}${row("walk", J.people?.promises.length ? plural(J.people.promises.length, "promise") : "")}${J.mine ? row("compare", J.compare ? `${J.compare.got.length} of ${J.compare.got.length + J.compare.missed.length}` : "Not compared yet") : ""}</ul>
-      <div class="acts">${sent ? (st ? "" : '<button class="go" data-do="outcome" data-v="signed">They signed</button><button class="text" data-do="outcome" data-v="lost">Lost it</button>') + `<button class="text" data-do="sheet">${workHours(J) && J.price ? "Edit" : "Add price and time"}</button>` : '<button class="go" data-do="sheet">I sent it</button>'}</div>
+      <div class="acts">${sent ? (st ? "" : `${J.transcript && note?.id !== J.id ? '<button data-do="text">Write them a text</button>' : ""}` + '<button class="go" data-do="outcome" data-v="signed">They signed</button><button class="text" data-do="outcome" data-v="lost">Lost it</button>') + `<button class="text" data-do="sheet">${workHours(J) && J.price ? "Edit" : "Add price and time"}</button>` : '<button class="go" data-do="sheet">I sent it</button>'}</div>
       ${need.length ? fold("need", `Still need to get ${plural(need.length, "thing")}`, `<ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul>`) : ""}`;
   }
 
@@ -173,7 +193,7 @@ export function start(io) {
 
   // ---------- the estimate: one list, worked top to bottom beside Xactimate ----------
   const from = (x) => { const s = scopeNow(J); return [...s.lines, ...s.missing].find((l) => l.id === x.line); };
-  const rows = () => itemsNow(J), liveRows = () => rows().filter((x) => x.mark !== "no");
+  const rows = () => laid(itemsNow(J), layout()).flatMap(([, xs]) => xs), liveRows = () => rows().filter((x) => x.mark !== "no");
   const current = () => { const all = rows(), i = all.findIndex((x) => x.id === focus); return (i >= 0 && all[i]) || all.find((x) => !x.mark) || null; };
   const amount = (x) => (x.qty === "" ? "" : `<b>${x.qty.toLocaleString("en-US")}</b> ${esc(x.unit)}`);
   const itemForm = (x, rm) => `<div class="edit form"><label>The item<textarea rows="2" id="i-item">${esc(x.item || "")}</textarea></label><div class="row three"><label>Do what<select id="i-action">${ACTIONS.map((a) => `<option ${a === x.action ? "selected" : ""}>${a}</option>`).join("")}</select></label><label>How much<input id="i-qty" value="${esc(x.how || (x.qty ?? ""))}" placeholder="22 x 8"></label><label>Unit<select id="i-unit">${["", "SF", "LF", "SY", "EA", "HR"].map((u) => `<option ${u === (x.unit || "") ? "selected" : ""}>${u}</option>`).join("")}</select></label></div><div class="acts"><button class="go" data-do="saveitem" data-id="${x.id || ""}" data-room="${esc(rm)}">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>`;
@@ -183,18 +203,19 @@ export function start(io) {
     return `<div class="under"><p><span>Note to put under it</span>${esc(t).replace(BLANK, "<mark>$1</mark>")}</p>${gap ? `<div class="measure wide"><input data-blank="${l.id}" maxlength="80" placeholder="${esc(gap[1])}" aria-label="Fill in: ${esc(gap[1])}" autocomplete="off"><button data-do="fillnote" data-id="${l.id}">Add it</button></div>` : `<button class="text" data-do="copynote" data-id="${l.id}">Copy the note</button>`}</div>${checks(l.checks, n)}`; };
   // The item being entered, on the page and in the floating window.
   const now = (x, small) => { const l = from(x) || {}, n = J.notesFor[l.id] ?? l.note, out = x.mark === "no", inn = x.mark === "in";
-    return `<div class="now ${fresh ? "next" : ""}"><p class="when">${small ? esc(x.room || W) + ". " : ""}${esc(x.action)}</p><h2>${esc(x.item)}</h2>
+    return `<div class="now ${fresh ? "next" : ""}"><p class="when">${small || layout() === "crew" ? esc(x.room || W) + ". " : ""}${esc(x.action)}</p><h2>${esc(x.item)}</h2>
       ${x.qty !== "" ? `<p class="amt">${amount(x)}${x.how && x.how !== "as said" ? `<span>${esc(x.how)}</span>` : ""}</p>` : out ? "" : `<p class="nosay">${esc(x.get || "Get this size.")}</p><div class="measure"><input data-size placeholder="22 x 8" aria-label="Size of ${esc(x.item)}" autocomplete="off"><select data-unit aria-label="Unit">${["SF", "LF", "SY", "EA", "HR"].map((u) => `<option ${u === (x.unit || "SF") ? "selected" : ""}>${u}</option>`).join("")}</select><button data-do="size" data-id="${x.id}">Add it</button></div>`}
-      ${small ? "" : heard(l)}${!small && !out && (l.unusual || l.photo) && n && rows().find((y) => y.line === x.line && y.mark !== "no")?.id === x.id ? noteBox(l, n) : ""}
+      ${small ? "" : heard(l)}${!small && !out && (l.unusual || l.photo || Q("reader").pick === 1) && n && rows().find((y) => y.line === x.line && y.mark !== "no")?.id === x.id ? noteBox(l, n) : ""}
       <div class="opts">${out ? `<button data-do="markitem" data-id="${x.id}" data-v="no">Put it back</button>` : inn ? `<button data-do="markitem" data-id="${x.id}" data-v="in">It isn't in yet</button>` : copied === x.id ? `<button class="go" data-key="1" data-do="nextitem" data-id="${x.id}">It's in. Next</button>` : `<button class="go" data-key="1" data-do="copyitem" data-id="${x.id}">Copy it</button>`}${small ? `<button data-do="later" data-id="${x.id}">Skip</button>` : out ? "" : `<button class="text" data-do="edit" data-id="${x.id}">Fix it</button><button class="text" data-do="markitem" data-id="${x.id}" data-v="no">Leave it out</button>`}</div></div>`; };
   function estimateTab() {
-    const all = rows(), on = liveRows(), inn = on.filter((x) => x.mark === "in").length, cur = current(), blank = on.filter((x) => x.qty === "" && !x.mark).length, places = [...new Set(all.map((x) => x.room || W))];
+    const all = rows(), on = liveRows(), inn = on.filter((x) => x.mark === "in").length, cur = current(), blank = on.filter((x) => x.qty === "" && !x.mark).length, by = laid(all, layout()), crew = layout() === "crew";
     const row = (x) => { if (editing === x.id) return `<li>${itemForm(x, x.room)}</li>`; if (x.id === cur?.id) return `<li class="cur">${now(x)}</li>`;
-      return `<li class="it ${x.mark ? "is-" + x.mark : ""}"><button data-do="pick" data-id="${x.id}"><span class="ck" aria-hidden="true"></span><span class="tx">${esc(x.item)}<small>${esc(x.action)}${J.marks[x.line] === "caught" ? '<i>Baked in</i>' : ""}</small></span><span class="sz">${x.mark === "no" ? "Left out" : amount(x) || (x.mark ? "" : '<i class="need">Needs a size</i>')}</span></button></li>`; };
+      return `<li class="it ${x.mark ? "is-" + x.mark : ""}"><button data-do="pick" data-id="${x.id}"><span class="ck" aria-hidden="true"></span><span class="tx">${esc(x.item)}<small>${crew ? esc(x.room || W) + ". " : ""}${esc(x.action)}${J.marks[x.line] === "caught" ? '<i>Baked in</i>' : ""}</small></span><span class="sz">${x.mark === "no" ? "Left out" : amount(x) || (x.mark ? "" : '<i class="need">Needs a size</i>')}</span></button></li>`; };
+    const more = (r) => (adding === "i-" + r ? itemForm({ action: "Replace" }, r) : `<button class="text" data-do="add" data-v="i-${esc(r)}">Add an item</button>`);
     const finished = on.length && inn === on.length;
     return `<div class="bar2"><p><b class="mono">${inn}</b> of ${on.length} in${blank ? `, ${blank} ${blank === 1 ? "needs" : "need"} a size` : ""}</p><div>${canFloat && inn < on.length ? '<button data-do="float">Float over Xactimate</button>' : ""}<button class="text" data-do="copyitems">Copy the whole list</button></div></div><i class="run" style="--w:${on.length ? (inn / on.length) * 100 : 0}%"></i>
       ${finished && !J.sentAt ? '<section class="deck"><h2>Boom. Every item is in.</h2><p class="lead">Step away for five minutes. Then read it top to bottom like you&rsquo;re the homeowner.</p><div class="opts"><button class="go" data-do="sheet">I sent it</button></div></section>' : ""}
-      ${places.map((r) => `<section class="rm"><h3>${esc(r)}</h3><ul>${all.filter((x) => (x.room || W) === r).map(row).join("")}</ul>${adding === "i-" + r ? itemForm({ action: "Replace" }, r) : `<button class="text" data-do="add" data-v="i-${esc(r)}">Add an item</button>`}</section>`).join("")}`;
+      ${by.map(([r, xs]) => `<section class="rm"><h3>${esc(r)}</h3><ul>${xs.map(row).join("")}</ul>${crew ? "" : more(r)}</section>`).join("")}${crew ? more(W) : ""}`;
   }
 
   // ---------- the budget: type totals, see what each trade can cost ----------
@@ -211,7 +232,7 @@ export function start(io) {
   // ---------- the handoff: one page for the project manager ----------
   function handoffTab() {
     if (!J.handoff) return `<section class="deck"><h2>The handoff didn't come through</h2><p class="lead">Everything else is saved.</p><div class="opts"><button class="go" data-do="build" data-step="handoff">Try again</button></div></section>`;
-    const text = handoffWords(J), stop = live(J.handoff.checks, text).some((c) => c.level === "stop"), blocks = handoffNow(J), c = H.co, B = costs();
+    const text = handoffWords(J), stop = live(J.handoff.checks, text).some((c) => c.level === "stop"), blocks = handoffNow(J, layout()), c = H.co, B = costs();
     if (editing === "handoff") return `<section class="form"><label>The handoff<textarea id="h-body" rows="22">${esc(text)}</textarea></label><div class="acts"><button class="go" data-do="savehandoff">Save</button><button data-do="build" data-step="handoff">Write it again</button><button class="text" data-do="stopedit">Never mind</button></div></section>`;
     return `<div class="bar2"><div><button class="go" data-do="pdf" ${stop ? "disabled" : ""}>Save as PDF</button><button class="text" data-do="copyhandoff" ${stop ? "disabled" : ""}>Copy</button><button class="text" data-do="edit" data-id="handoff">Change the words</button></div>${c.logo || c.name ? "" : '<a class="text" href="#setup" data-open="paper">Add your logo</a>'}</div>${checks(J.handoff.checks, text)}
       <article class="paper" style="--co:${c.color};--ci:${inkOf(c.color)}">${letter(c)}<header><p>PM handoff</p><h2>${esc(J.name || "No name yet")}</h2><p>${esc(metaOf())}</p></header>
@@ -269,7 +290,7 @@ export function start(io) {
   // Movement plays when you arrive somewhere (top) or when something was just added (fresh), never on a plain redraw.
   let settle = 0, fresh = "", learned = "";
   const view = () => (J ? "home" : boot !== null ? "boot" : R && /^#(setup|rhythm|company)$/.test(location.hash) && (H.open || H.admin) ? "setup" : "home");
-  function places() { const el = $("#places"); if (!el) return; el.innerHTML = H && (H.open || H.admin) && view() !== "boot" ? `${[["home", "Job Board"], ["setup", "Your way"]].map(([k, t]) => `<a href="#${k}" ${view() === k ? 'aria-current="page"' : ""}>${t}${k === "setup" && R?.proposed.length ? '<i class="dot" title="Something to check"></i>' : ""}</a>`).join("")}<button data-find aria-label="Find anything on any job">Find<kbd>/</kbd></button>` : ""; }
+  function places() { const el = $("#places"); if (!el) return; el.innerHTML = H && (H.open || H.admin) && view() !== "boot" ? `${[["home", "Job Board"], ["setup", "Your way"]].map(([k, t]) => `<a href="#${k}" ${view() === k ? 'aria-current="page"' : ""}>${t}${k === "setup" && count() ? '<i class="dot" title="Something to check"></i>' : ""}</a>`).join("")}<button data-find aria-label="Find anything on any job">Find<kbd>/</kbd></button>` : ""; }
   // The house behind the page: which one, whether the roof is off, and which rooms are lit.
   let view3 = null, held = "", town = null, onMap = false; const map = atlas((path) => fetch(new URL("./map/" + path, import.meta.url)).then((r) => { if (!r.ok) throw new Error(path); return r.json(); })), found = new Map();
   const pins = document.createElement("div"); pins.id = "pins"; app.before(pins);
@@ -341,14 +362,19 @@ export function start(io) {
   });
 
   const DO = {
-    bootnext: () => step(boot + 1), bootback: () => step(boot - 1), bootagain: () => step(0),
+    bootnext: () => step(boot + 1), bootback: () => step(boot - 1), bootagain() { first = 0; step(0); }, bootout() { boot = null; solo = false; draw(true); }, bootone(b) { solo = false; first = 0; step(STEPS.indexOf(b.dataset.v)); solo = true; draw(true); },
+    bootmix(b) { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); },
     async bootpick(b) { const now = boot; for (const x of b.parentElement.children) x.setAttribute("aria-pressed", x === b); await keepRhythm({ answer: { q: STEPS[now], i: +b.dataset.i } }); if (boot === now) step(now + 1); },
-    async bootskip() { H.co = await io.company({ welcomed: true }); boot = null; draw(true); },
-    bootdone() { boot = null; H.co.welcomed = true; if (location.hash && location.hash !== "#home") location.hash = "home"; else draw(true); },
-    bootjob() { boot = null; return DO.new(); },
+    async bootskip() { H.co = await io.company({ welcomed: true, met: true }); boot = null; first = 0; draw(true); },
+    bootdone() { boot = null; first = 0; H.co.welcomed = true; if (location.hash && location.hash !== "#home") location.hash = "home"; else draw(true); },
+    bootjob() { boot = null; first = 0; return DO.new(); },
     async new() { const last = real()[0]?.estimator, empty = H.jobs.find(isBlank); J = empty ? await io.get(empty.id) : await io.create(); H.last = last; location.hash = "job-" + J.id; },
     async access(b) { const v = b.dataset.v, d = new Date(); d.setDate(d.getDate() + 30); await io.access({ on: v !== "off", plan: v === "monthly" ? "monthly" : "program", until: v === "program" ? localDay(d) : null }); H = await io.home(); draw(); toast("Saved"); },
     tab(b) { if (tab === "estimate" && J.items) study(); tab = b.dataset.v; error = editing = adding = ""; draw(true); },
+    async notice(b) { const x = notices(H.jobs, R).find((y) => y.key === b.dataset.id); if (!x) return; await keepRhythm({ notice: { ...x, text: document.querySelector(`[data-prop="${x.key}"]`).value, yes: !!b.dataset.v } }); keepY(draw); toast(b.dataset.v ? "Got it. Every job from now on." : "Okay. I'll keep asking."); },
+    async text(b) { const id = J.id, x = needs([J]).find((y) => y.kind === "call"); b.disabled = true; b.textContent = "Writing it"; try { const { result: r } = await io.ask(id, "nudge", { to: "homeowner", why: x ? `It has been quiet for ${plural(x.days, "workday")} since the estimate went out.` : "The estimate went out. Let them know where it stands and what happens next." }); if (J?.id !== id) return; note = { id, body: r.body, checks: r.checks }; keepY(draw); } finally { b.disabled = false; b.textContent = "Write them a text"; } },
+    async copytext() { const t = $("#t-body").value.trim(); if (!t) return; if (live(note.checks, t).some((c) => c.level === "stop")) { note.body = t; keepY(draw); return toast("Fix the part I flagged first."); } if (!(await copy(t, "Copied. Send it from your phone."))) return $("#t-body").select(); note = null; await save({ touch: { to: "homeowner", text: t } }); keepY(draw); },
+    notext() { note = null; keepY(draw); },
     sort(b) { sort = sort === b.dataset.v ? "" : b.dataset.v; keepY(draw); },
     async saveowner() { await save({ owner: whoIs("o") }); editing = ""; keepY(draw); toast("Saved"); },
     peek() { const p = $("#peek"), t = $("#f-transcript").value; if (!p.hidden) return void (p.hidden = true); if (!t.trim()) return toast("Paste the job walk first."); p.innerHTML = esc(cover(whoIs("f")).text(t)).replace(/(OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (m) => `<mark>${m.startsWith("OWNER") ? "name" : "address"}</mark>`); p.hidden = false; },
@@ -359,12 +385,12 @@ export function start(io) {
     pick(b) { focus = focus === b.dataset.id ? "" : b.dataset.id; editing = adding = ""; keepY(draw); },
     async copyitem(b) { const { id } = b.dataset; copied = focus = id; keepY(draw); again1("nextitem"); await copy(itemsNow(J).find((x) => x.id === id).item, "Copied. Paste it into the search."); },
     async nextitem(b) {
-      const { id } = b.dataset, all = itemsNow(J), i = all.findIndex((x) => x.id === id); (J.itemMarks ||= {})[id] = "in";
+      const { id } = b.dataset, all = rows(), i = all.findIndex((x) => x.id === id); (J.itemMarks ||= {})[id] = "in";
       const x = [...all.slice(i + 1), ...all.slice(0, i)].find((y) => !y.mark); focus = copied = x?.id || ""; fresh = "next"; keepY(draw); again1("nextitem");
       if (x) { app.querySelector(".cur")?.scrollIntoView({ block: "nearest" }); await copy(x.item, "Next one is copied"); } else toast("Boom. Every item is in.");
       await save({ itemMark: { [id]: "in" } });
     },
-    later(b) { const all = itemsNow(J), i = all.findIndex((x) => x.id === b.dataset.id); focus = [...all.slice(i + 1), ...all.slice(0, i)].find((y) => !y.mark)?.id || ""; copied = ""; fresh = "next"; keepY(draw); },
+    later(b) { const all = rows(), i = all.findIndex((x) => x.id === b.dataset.id); focus = [...all.slice(i + 1), ...all.slice(0, i)].find((y) => !y.mark)?.id || ""; copied = ""; fresh = "next"; keepY(draw); },
     async size(b) { const box = b.closest(".now"), z = sized(box.querySelector("[data-size]").value), x = itemsNow(J).find((y) => y.id === b.dataset.id); if (!z) return toast("Type a size, like 22 x 8 or 44."); await save({ item: { id: x.id, item: x.item, action: x.action, qty: z.qty, how: z.how, unit: box.querySelector("[data-unit]").value } }); focus = x.id; keepY(draw); },
     async float() { if (pip) return pip.close(); const w = await documentPictureInPicture.requestWindow({ width: 420, height: 330 }); for (const l of document.querySelectorAll('link[rel="stylesheet"]')) w.document.head.append(l.cloneNode()); w.document.title = "Second Chair"; w.document.addEventListener("click", press); w.document.addEventListener("keydown", sizeKey); w.addEventListener("pagehide", () => { pip = null; }); pip = w; drawFloat(); },
     sheet: () => sheet(),
@@ -373,8 +399,8 @@ export function start(io) {
     async nologo() { H.co = await io.company({ logo: "" }); keepY(draw); },
     async pdf(b) {
       const c = H.co, text = b.textContent, k = b.dataset.v || "handoff", on = liveRows(), B = budget(J, c); b.disabled = true; b.textContent = "Making it";
-      const [kind, blocks, table] = k === "estimate" ? ["Scope of work", [...new Set(on.map((x) => x.room || W))].map((r) => [r, ...on.filter((x) => (x.room || W) === r).map((x) => itemText(x) + (x.qty === "" ? " (needs a size)" : ""))]), null]
-        : k === "budget" ? ["Job budget. Not for the crew.", [["The numbers", `Price before tax: ${usd(B.price)}`, `The job can cost up to: ${usd(B.cost)}`, `You keep: ${usd(B.profit)}, ${(Math.round(B.margin * 10) / 10)}%`]], costs()] : ["PM handoff", handoffNow(J), costs()];
+      const [kind, blocks, table] = k === "estimate" ? ["Scope of work", laid(on, layout()).map(([r, xs]) => [r, ...xs.map((x) => rowText(x, layout()) + (x.qty === "" ? " (needs a size)" : ""))]), null]
+        : k === "budget" ? ["Job budget. Not for the crew.", [["The numbers", `Price before tax: ${usd(B.price)}`, `The job can cost up to: ${usd(B.cost)}`, `You keep: ${usd(B.profit)}, ${(Math.round(B.margin * 10) / 10)}%`]], costs()] : ["PM handoff", handoffNow(J, layout()), costs()];
       try {
         const data = handoffPdf({ kind, company: c.name, contact: [c.phone, c.line], color: c.color, ink: inkOf(c.color), title: J.name || "Job", meta: metaOf(), blocks, budget: table, logo: c.logo ? await jpeg(c.logo) : null });
         if (await io.download(`${(J.name || "Job").replace(/[^\w ]+/g, "").trim().replace(/\s+/g, "-") || "Job"}-${k}.pdf`, new Blob([data], { type: "application/pdf" }))) toast("Saved");
@@ -409,19 +435,17 @@ export function start(io) {
     async compare() { const v = $("#c-mine").value; if (v.trim().length < 20) return toast("Paste the scope you wrote first."); if (v.length > 20000) return toast("That's too long to read in one go."); await save({ mine: v }); if (!J.mine) return toast("That was all estimate lines. Write it in your own words."); tab = "compare"; return build(["teach"]); },
     async markitem(b) { const { id, v } = b.dataset, M = (J.itemMarks ||= {}), nv = M[id] === v ? "" : v; if (nv) M[id] = nv; else delete M[id]; if (id[0] === "x" && nv === "no") J.itemsAdded = J.itemsAdded.filter((x) => x.id !== id); focus = nv === "no" ? "" : id; copied = editing = ""; keepY(draw); await save({ itemMark: { [id]: nv } }); },
     async saveitem(b) { const { id } = b.dataset, raw = $("#i-qty").value, z = sized(raw); if (!$("#i-item").value.trim()) return toast("What's the item?"); if (raw.trim() && !z) return toast("Type a size, like 22 x 8 or 44."); const x = { item: $("#i-item").value, action: $("#i-action").value, qty: z?.qty ?? "", how: z?.how || "", unit: $("#i-unit").value }; await save(id ? { item: { id, ...x } } : { addItem: { ...x, room: b.dataset.room } }); editing = adding = ""; focus = id || J.itemsAdded?.at(-1)?.id || ""; copied = ""; keepY(draw); toast(id ? "Got it. I'll remember that." : "Added"); },
-    copyitems: () => copy([...new Set(itemsNow(J).map((x) => x.room || W))].map((r) => [r, ...liveRows().filter((x) => (x.room || W) === r).map((x) => `- ${itemText(x)}${x.how ? ` (${x.how})` : ""}${x.qty === "" ? " (needs a size)" : ""}`)].join("\n")).join("\n\n")),
-    copyhandoff: () => { const B = costs(); return copy([H.co.name, J.name || "Job", handoffNow(J).map(([h, ...l]) => [h, ...l.map((x) => "- " + x)].join("\n")).join("\n\n"), B && `What each trade can cost\n${B.rows.map((r) => `- ${r[0]}: ${r[1] === "Sub's bid" ? `sub's bid, ${r[3]}` : `labor up to ${r[1]}, material up to ${r[2]}`}`).join("\n")}`].filter(Boolean).join("\n\n")); },
+    copyitems: () => copy(laid(liveRows(), layout()).map(([r, xs]) => [r, ...xs.map((x) => `- ${rowText(x, layout())}${x.how ? ` (${x.how})` : ""}${x.qty === "" ? " (needs a size)" : ""}`)].join("\n")).join("\n\n")),
+    copyhandoff: () => { const B = costs(); return copy([H.co.name, J.name || "Job", handoffNow(J, layout()).map(([h, ...l]) => [h, ...l.map((x) => "- " + x)].join("\n")).join("\n\n"), B && `What each trade can cost\n${B.rows.map((r) => `- ${r[0]}: ${r[1] === "Sub's bid" ? `sub's bid, ${r[3]}` : `labor up to ${r[1]}, material up to ${r[2]}`}`).join("\n")}`].filter(Boolean).join("\n\n")); },
     async savehandoff() { const v = $("#h-body").value; if (!v.trim()) return toast("The handoff can't be empty."); await save({ handoff: v }); editing = ""; draw(true); },
     async savenumbers() {
       const g = (k) => $("#n-" + k).value, at = g("sentAt"), first = !J.sentAt; if (!at) return fail(new Error("Add when it went out."));
       const p = { sentAt: at, price: g("price"), numbers: { siteMin: g("siteMin"), writeMin: g("writeMin"), lossType: g("lossType"), location: g("location"), rooms: g("rooms"), trades: g("trades"), usedQC: $("#n-usedQC").checked } };
       if ($("#n-out") && g("out") !== (J.outcome || "")) p.outcome = g("out");
-      study(); await save(p); S.close(); keepY(draw); toast(first ? "Boom, it's out. I'll tell you when to call." : "Saved");
+      study(); await save(p); S.close(); keepY(draw); toast(oddPrice(J.price, known(real().filter((j) => j.id !== J.id), H.co)) ? "Saved. That's a long way from your usual job. Right number?" : first ? "Boom, it's out. I'll tell you when to call." : "Saved");
     },
     async keep(b) { await keepRhythm({ keep: { id: b.dataset.id, text: document.querySelector(`[data-prop="${b.dataset.id}"]`).value } }); keepY(draw); toast("Got it. Every job from now on."); },
     async pass(b) { await keepRhythm({ pass: b.dataset.id }); keepY(draw); },
-    own() { own = true; keepY(draw); $("#f-own").focus({ preventScroll: true }); },
-    async answer(b) { const i = b.dataset.i === undefined ? -1 : +b.dataset.i, text = b.dataset.i === undefined ? $("#f-own").value : ""; if (b.dataset.i === undefined && !text.trim()) return toast("Say how you call it, or skip it."); await keepRhythm({ answer: { q: b.dataset.q, i, text } }); own = false; keepY(draw); },
     async unteach(b) { if (!sure(b, "Tap again to remove it")) return; await keepRhythm({ forget: b.dataset.id }); keepY(draw); },
     async off(b) { await keepRhythm({ off: { id: b.dataset.id, v: !!b.dataset.v } }); keepY(draw); },
     editrule(b) { editing = b.dataset.id; adding = ""; keepY(draw); },
@@ -448,7 +472,7 @@ export function start(io) {
     for (const max of [640, 480, 360, 260]) { const k = Math.min(1, max / nw, max / 2 / nh), w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k)); for (const u of [paint(i, w, h).toDataURL("image/png"), paint(i, w, h, true).toDataURL("image/jpeg", 0.85)]) if (u.length < 88000) return u; }
     throw new Error("That logo is too detailed to store. Try a simpler version.");
   }
-  const copy = async (t, say = "Copied") => { try { await (pip?.document.hasFocus() ? pip : window).navigator.clipboard.writeText(t); toast(say); } catch { toast("Couldn't copy. Select the words and copy them."); } };
+  const copy = async (t, say = "Copied") => { try { await (pip?.document.hasFocus() ? pip : window).navigator.clipboard.writeText(t); toast(say); return true; } catch { toast("Couldn't copy. Select the words and copy them."); return false; } };
 
   app.addEventListener("click", (e) => { const a = e.target.closest("a[data-open]"); if (a) open.add(a.dataset.open); });
   app.addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (k) e.target.open ? open.add(k) : open.delete(k); }, true);
@@ -460,13 +484,14 @@ export function start(io) {
   app.addEventListener("input", (e) => {
     if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|last|first|address)$/.test(e.target.id)) keepDraft();
     // Their name and color go on the sign while they type.
+    if (boot !== null && e.target.id === "c-goal") { const K = known(real(), H.co); $("#pace").textContent = math(+e.target.value.replace(/[$,\s]/g, ""), K.size?.v, K.close?.v); }
     if (boot !== null && /^c-(name|phone|color)$/.test(e.target.id)) { const c = { ...H.co, [e.target.id.slice(2)]: e.target.value }; view3?.set({ ...bootScene(), brand: brandOf(c) }); const m = $("#mini .lh"); if (m) m.outerHTML = letter(c); }
   });
   app.addEventListener("submit", async (e) => { if (e.target.matches("[data-boot]")) { e.preventDefault(); try { await onward(); } catch (x) { fail(x); } return; } if (!e.target.matches("[data-zip]")) return; e.preventDefault(); try { const zip = $("#c-zip").value.trim(); if (!/^\d{5}$/.test(zip)) return toast("That needs five numbers."); H.co = await io.company({ zip }); editing = ""; $("#c-zip").blur(); await locate(); keepY(draw); } catch (x) { fail(x); } });
   app.addEventListener("change", async (e) => {
     const t = e.target;
     try {
-      if (t.id === "f-price") { await save({ price: t.value }); t.value = J.price ? J.price.toLocaleString("en-US") : ""; toast("Saved"); }
+      if (t.id === "f-price") { await save({ price: t.value }); t.value = J.price ? J.price.toLocaleString("en-US") : ""; toast(oddPrice(J.price, known(real().filter((j) => j.id !== J.id), H.co)) ? "Saved. That's a long way from your usual job. Right number?" : "Saved"); }
       else if (t.dataset.b) { const k = t.dataset.t, li = t.closest("li"), row = { ...(J.budget?.rows?.[k] || {}) }; for (const i of li.querySelectorAll("[data-b]")) row[i.dataset.b] = i.value; await save({ budget: { rows: { [k]: row } } }); tally(); }
       else if (t.id === "b-op") { await save({ budget: { op: t.value } }); t.value = budget(J, H.co).op; tally(); }
       else if (t.id === "b-add" && t.value) { await save({ budget: { rows: { [t.value]: {} } } }); keepY(draw); }
@@ -490,10 +515,10 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { e.preventDefault(); openFind(); } });
 
   async function route() {
-    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; own = false; if (S.open) S.close();
+    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; if (S.open) S.close();
     try {
       if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; }
-      else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; if (boot === null && H.open && !H.admin && !H.co.welcomed) boot = 0; }
+      else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; if (boot === null && H.open && !H.admin) { if (!H.co.welcomed) boot = first = 0; else if (!H.co.met) boot = first = STEPS.indexOf("mix"); } }
       await glide(id || from); if (!id) locate();
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Back to the Job Board</a></p>`; }
   }

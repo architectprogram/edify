@@ -26,41 +26,50 @@ export const BASE = [
   { id: "b17", kind: "send", text: "The relationship with the adjuster comes first. On small things, work the way they like to work. Tile and countertops are the ones worth holding." },
 ];
 
-// Questions about calls that good estimators make differently. The answer becomes a line in the rhythm. No right answers.
+// The three things that really differ from one estimator to the next: who reads it first, how it's laid out, and how they sound.
+// Each answer is [what it's called, the line it adds, what it looks like]. Changing one changes what gets written, so nothing else is asked.
+// Research behind them (Dec 2026) is in the README. hush: lines of the base method that stop being true for that answer.
 export const QUESTIONS = [
-  { id: "cut", kind: "scope", q: "The dry-out crew cut the drywall two feet up. What do you hang?", a: [["Just the two feet", "When drywall is cut at two feet, hang only the two feet that came out."], ["A full four foot sheet", "When drywall is cut at two feet, cut up to four feet and hang a full sheet, so there's one clean seam."]] },
-  { id: "paint", kind: "scope", q: "One wall gets new drywall. What gets painted?", a: [["That wall, corner to corner", "Paint only the repaired wall, corner to corner."], ["Every wall in the room", "When one wall is repaired, paint every wall in the room so it matches."], ["Walls and ceiling", "When one wall is repaired, paint the whole room, ceiling included."]] },
-  { id: "ceil", kind: "scope", q: "A water stain the size of a pizza on a textured ceiling?", a: [["Seal and patch the spot, paint it all", "For a small ceiling stain, seal and patch the spot, then paint the whole ceiling."], ["Retexture the whole ceiling", "For any repair to a textured ceiling, retexture and paint the whole ceiling, since patches show."]] },
-  { id: "base", kind: "scope", q: "Baseboard is swollen on one wall. How much comes out?", a: [["That wall only", "Replace baseboard only on the walls that were damaged."], ["The whole room", "Replace the baseboard in the whole room so the profile and paint match."]] },
-  { id: "floor", kind: "scope", q: "Half of a wood floor is wet, and it runs into the next room. Where do you stop?", a: [["At the doorway", "Stop a floor at the nearest doorway with a transition."], ["At the next natural break", "A continuous floor is one floor. Replace it to the next natural break, even in rooms that stayed dry."]] },
-  { id: "cab", kind: "scope", q: "Two lower cabinets are ruined and the rest are fine. What goes in?", a: [["Those two, matched", "Replace only the damaged cabinets and match the finish."], ["All the lowers", "When some lower cabinets are ruined, replace the whole run of lowers so they match."], ["I call the cabinet shop first", "Get the cabinet shop's word on matching before deciding how many cabinets to replace."]] },
-  { id: "size", kind: "scope", q: "How fine do you break the work down?", a: [["Every action gets a line", "Break work into one line per action: take out, hang, finish, seal, paint."], ["One line per repair", "Keep one line per repair, and put the steps in its note."]] },
-  { id: "order", kind: "scope", q: "How do you lay out the estimate?", a: [["Room by room, ceiling to floor", "Lay the estimate out room by room, and ceiling to floor inside each room."], ["By section, then by room", "Lay the estimate out by section first (all ceilings, all walls), then by room."]] },
-  { id: "prot", kind: "scope", q: "When do you add floor protection and dust walls?", a: [["Every job", "Put floor protection and dust control on every job."], ["When someone lives there", "Add floor protection and dust control when people live in the house during the work."], ["When finished floors stay", "Add floor protection only where finished floors stay in the path of work."]] },
-  { id: "talk", kind: "send", q: "How do you sound in a text to a homeowner?", a: [["Like a friend", "Write to homeowners like a friend: loose, warm, a little humor."], ["Warm but tidy", "Write to homeowners warmly, in clean complete sentences."], ["Short and direct", "Keep homeowner messages very short and direct."]] },
+  { id: "reader", kind: "note", q: "Who reads your estimate first?", hush: { 2: ["b15", "b16", "b17"] }, a: [
+    ["The adjuster", "The adjuster reads the estimate first. Put a note under anything unusual and let the ordinary work stand on its own.", "I'll explain the odd stuff and leave the rest alone."],
+    ["A program reviewer", "A program reviewer reads the estimate first, against a checklist. Put one plain reason under every repair, not just the unusual ones, and say which photo proves it.", "I'll put a reason under every line."],
+    ["The homeowner", "The homeowner pays for the work and reads the estimate first. Word every line so somebody who has never built anything understands it, and explain anything they'd be surprised to pay for.", "I'll skip the trade talk."]] },
+  { id: "style", kind: "scope", q: "Which one looks like yours?", hush: { 2: ["b7"] }, a: [
+    ["Room by room, every step", "Lay the estimate out room by room, ceiling to floor, with one line per action: take out, hang, finish, seal, paint.", ["Bedroom", "Take out wet drywall", "Hang drywall", "Tape and texture", "Paint the walls"]],
+    ["Room by room, one line a repair", "Lay the estimate out room by room, ceiling to floor. Keep one line per repair, and put the steps in its note.", ["Bedroom", "Replace drywall, finished and painted", "Replace carpet and pad"]],
+    ["By crew, in order", "Lay the estimate out in the order the crews show up: get ready, tear-out, then one trade at a time. Keep tear-out on its own lines, apart from what goes back.", ["Tear-out", "Bedroom drywall, carpet and pad", "Drywall", "Bedroom, hang and finish"]]] },
+  { id: "talk", kind: "send", q: "\u201cAny news on my kitchen?\u201d What do you text back?", a: [
+    ["Like a friend", "Write to homeowners like a friend: loose, warm, a little humor.", "Hey Karin! It's with your adjuster. I'm being the squeaky wheel so nobody forgets about you. Holler if you need me."],
+    ["Warm but tidy", "Write to homeowners warmly, in clean complete sentences.", "Hi Karin, your estimate went to the adjuster this morning. I'll call you as soon as I hear back."],
+    ["Short and direct", "Keep homeowner messages very short and direct.", "Hi Karin. It's with the adjuster. I'll call when it's approved."]] },
 ];
 
 const str = (v, n) => strip(String(v ?? "").slice(0, n)).text.replace(/\s+/g, " ").trim();
+const day = () => new Date().toISOString().slice(0, 10);
 const rid = () => Math.random().toString(36).slice(2, 9);
 const kind = (k) => (k in KINDS ? k : "scope");
 // Scopes they wrote are kept for the last seven jobs. The job walks behind them only go along while they fit: a request has a size limit, and an hour of talking is about 55,000 characters.
 export const LIMIT = { rules: 60, examples: 7, walks: 80000 };
-export const blankRhythm = () => ({ off: {}, rules: [], proposed: [], answers: {}, examples: [] });
+export const blankRhythm = () => ({ off: {}, rules: [], proposed: [], answers: {}, picks: {}, passed: {}, examples: [] });
 export const shape = (r) => ({ ...blankRhythm(), ...(r || {}) });
 
 // Every change a person can make to the rhythm.
 export function patchRhythm(r, p) {
   if (p.off && BASE.some((b) => b.id === p.off.id)) { if (p.off.v) r.off[p.off.id] = true; else delete r.off[p.off.id]; }
-  if (p.add) { const text = str(p.add.text, 400); if (text) r.rules.push({ id: "r" + rid(), kind: kind(p.add.kind), text, from: "You told me" }); }
+  if (p.add) { const text = str(p.add.text, 400); if (text) r.rules.push({ id: "r" + rid(), kind: kind(p.add.kind), text, from: "You told me", at: day() }); }
   if (p.edit) { const x = r.rules.find((y) => y.id === p.edit.id), text = str(p.edit.text, 400); if (x && text) x.text = text; }
-  if (p.drop) { r.rules = r.rules.filter((x) => x.id !== p.drop); for (const [q, id] of Object.entries(r.answers)) if (id === p.drop) delete r.answers[q]; }
-  if (p.keep) { const x = r.proposed.find((y) => y.id === p.keep.id); if (x) { r.rules.push({ id: "r" + rid(), kind: x.kind, text: str(p.keep.text, 400) || x.text, from: x.from }); r.proposed = r.proposed.filter((y) => y !== x); } }
+  if (p.drop) { r.rules = r.rules.filter((x) => x.id !== p.drop); for (const [q, id] of Object.entries(r.answers)) if (id === p.drop) { delete r.answers[q]; delete r.picks[q]; for (const b of Object.values(QUESTIONS.find((x) => x.id === q)?.hush || {}).flat()) delete r.off[b]; } }
+  if (p.keep) { const x = r.proposed.find((y) => y.id === p.keep.id); if (x) { if (x.replaces) { if (BASE.some((b) => b.id === x.replaces)) r.off[x.replaces] = true; else patchRhythm(r, { drop: x.replaces }); } r.rules.push({ id: "r" + rid(), kind: x.kind, text: str(p.keep.text, 400) || x.text, from: x.from, at: day() }); r.proposed = r.proposed.filter((y) => y !== x); } }
   if (p.pass) r.proposed = r.proposed.filter((x) => x.id !== p.pass);
+  // Something it noticed by counting. A no is remembered with how many jobs were behind it, so it isn't asked again until there's more to go on.
+  if (p.notice && /^\w{3,12}:(yes|no)$/.test(p.notice.key)) { const { key, n, yes } = p.notice, text = str(p.notice.text, 400); if (yes && text) { r.rules = r.rules.filter((x) => x.key !== key); r.rules.push({ id: "r" + rid(), key, kind: kind(p.notice.kind), text, from: "Your last few jobs", at: day() }); } else r.passed[key] = Math.min(999, Math.max(1, Number(n) || 1)); }
   if (p.answer) {
     const q = QUESTIONS.find((x) => x.id === p.answer.q); if (q) {
       const picked = q.a[p.answer.i], own = str(p.answer.text, 300);
+      for (const b of Object.values(q.hush || {}).flat()) delete r.off[b]; for (const b of q.hush?.[p.answer.i] || []) r.off[b] = true;
+      if (picked) r.picks[q.id] = p.answer.i; else delete r.picks[q.id];
       if (r.answers[q.id]) r.rules = r.rules.filter((x) => x.id !== r.answers[q.id]);
-      if (picked || own) { const id = "r" + rid(); r.rules.push({ id, kind: q.kind, text: picked ? picked[1] : `${q.q} ${own}`, from: "You answered" }); r.answers[q.id] = id; } else r.answers[q.id] = "skip";
+      if (picked || own) { const id = "r" + rid(); r.rules.push({ id, kind: q.kind, text: picked ? picked[1] : `${q.q} ${own}`, from: "You answered", at: day() }); r.answers[q.id] = id; } else r.answers[q.id] = "skip";
     }
   }
   if (p.forget) r.examples = r.examples.filter((x) => x.id !== p.forget && x.job !== p.forget);
@@ -77,7 +86,7 @@ export const teaching = (j) => ({ mine: j.mine || "", first: [...(j.scope?.lines
 export const example = (j) => { const hide = cover(j.owner, PLAIN).text; return { walk: hide(j.transcript || ""), mine: hide(j.mine || "") }; };
 // Puts what the AI noticed in front of the person. Nothing is used until they say yes.
 export function landRhythm(r, result, { from, job = "", example }) {
-  for (const x of result.rules) if (![...r.rules, ...r.proposed, ...BASE].some((y) => same(y.text, x.text))) r.proposed.push({ id: "p" + rid(), kind: kind(x.kind), text: str(x.text, 400), why: x.why, from, job });
+  for (const x of result.rules) if (![...r.rules, ...r.proposed, ...BASE].some((y) => same(y.text, x.text))) { const old = x.replaces && [...r.rules, ...BASE].find((y) => same(y.text, x.replaces)); r.proposed.push({ id: "p" + rid(), kind: kind(x.kind), text: str(x.text, 400), why: x.why, from, job, ...(old ? { replaces: old.id } : {}) }); }
   r.proposed = r.proposed.slice(-12);
   if (example) r.examples = fitWalks([...r.examples.filter((x) => !job || x.job !== job), { id: "e" + rid(), job, at: new Date().toISOString(), walk: example.walk, mine: example.mine }].slice(-LIMIT.examples));
   return r;
@@ -86,7 +95,10 @@ export function landRhythm(r, result, { from, job = "", example }) {
 // What the AI is told before it reads. A job never gets its own scope back as an example, so a second run is still a fair one.
 export function rhythmFor(r, job = "") {
   const s = shape(r); s.examples = s.examples.filter((x) => !job || x.job !== job);
-  return { lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
+  return { taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
 // What the screen shows.
-export const rhythmView = (r) => { const s = shape(r); return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, proposed: s.proposed, questions: QUESTIONS.map(({ id, q, a }) => ({ id, q, a: a.map(([t]) => t), done: !!s.answers[id], pick: a.findIndex(([, line]) => line === s.rules.find((r) => r.id === s.answers[id])?.text) })), examples: s.examples.map(({ walk, mine, ...e }) => e) }; };
+export const rhythmView = (r) => {
+  const s = shape(r), all = [...s.rules, ...BASE], pick = (q) => s.picks[q.id] ?? q.a.findIndex(([, line]) => line === s.rules.find((x) => x.id === s.answers[q.id])?.text);
+  return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, passed: s.passed, proposed: s.proposed.map((p) => (p.replaces ? { ...p, was: all.find((x) => x.id === p.replaces)?.text || "" } : p)), questions: QUESTIONS.map((q) => ({ id: q.id, q: q.q, a: q.a.map(([t, , look]) => ({ t, look })), pick: pick(q), done: pick(q) >= 0 })), examples: s.examples.map(({ walk, mine, ...e }) => e) };
+};

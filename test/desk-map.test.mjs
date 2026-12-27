@@ -27,6 +27,9 @@ test("the welcome saves who they are, and shows the answers they already gave", 
   const { patchCo, shapeCo } = await import("../site/portal/desk/logic.js"), { patchRhythm, rhythmView, blankRhythm } = await import("../netlify/functions/lib/desk/rhythm.mjs");
   assert.equal(shapeCo({ zip: "55110" }).welcomed, false); // someone who only typed a zip before still gets welcomed, and keeps it
   const c = shapeCo(patchCo({ zip: "55110" }, { first: "  Sam ", welcomed: true })); assert.deepEqual([c.first, c.welcomed, c.zip], ["Sam", true, "55110"]);
-  const q = (r, id) => rhythmView(r).questions.find((x) => x.id === id), r = patchRhythm(blankRhythm(), { answer: { q: "cut", i: 1 } });
-  assert.deepEqual([q(r, "cut").done, q(r, "cut").pick, q(r, "paint").pick], [true, 1, -1]);
+  const q = (r, id) => rhythmView(r).questions.find((x) => x.id === id), r = patchRhythm(blankRhythm(), { answer: { q: "reader", i: 1 } });
+  assert.deepEqual([q(r, "reader").done, q(r, "reader").pick, q(r, "style").pick], [true, 1, -1]);
+  // answers to questions that are gone keep their rule, and one that survived is still matched by its words
+  const old = rhythmView({ ...blankRhythm(), rules: [{ id: "r1", kind: "scope", text: "Paint every wall.", from: "You answered" }, { id: "r2", kind: "send", text: "Write to homeowners like a friend: loose, warm, a little humor.", from: "You answered" }], answers: { paint: "r1", talk: "r2" } });
+  assert.equal(old.rules.length, 2); assert.equal(old.questions.find((x) => x.id === "talk").pick, 0);
 });

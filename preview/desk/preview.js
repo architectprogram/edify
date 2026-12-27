@@ -54,7 +54,7 @@ const io = {
     if (step === "reply") { const s = strip(extra.reply); removed = s.removed; if (!s.text) throw new Error("That was all estimate lines, which Second Chair can't read. Paste just their message."); extra.reply = s.text; }
     if (step === "nudge") extra.daysSinceSent = j.sentAt ? Math.max(0, Math.round((Date.now() - new Date(j.sentAt)) / 864e5)) : 0;
     const job = brief(j, step === "teach" ? teaching(j) : extra);
-    const result = await think(step, job, shopMemory(rows, j.estimator, j.id, rhythmFor(await S.rhythm(), j.id)));
+    const result = await think(step, job, shopMemory(rows, j.estimator, j.id, rhythmFor(await S.rhythm(), j.id), await S.co()));
     if (["learn", "teach"].includes(step)) await queue(async () => S.putRhythm(landRhythm(await S.rhythm(), result, { from: j.name || "a job", job: i, example: step === "teach" ? example(j) : null })));
     if (step === "learn") return { job: await S.get(i), result, removed };
     return queue(async () => { const f = await S.get(i); if (land(f, step, result, extra)) await S.put(f); return { job: f, result, removed }; });

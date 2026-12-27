@@ -107,8 +107,8 @@ export const SCHEMAS = {
     outOfBounds: S, draft: O({ subject: S, body: S }),
   }),
   nudge: O({ subject: S, body: S, reason: S }),
-  learn: O({ rules: A(O({ kind: E(["walk", "scope", "note", "send"]), text: S, why: S })) }),
-  teach: O({ got: A(S), missed: A(S), extra: A(S), rules: A(O({ kind: E(["walk", "scope", "note", "send"]), text: S, why: S })) }),
+  learn: O({ rules: A(O({ kind: E(["walk", "scope", "note", "send"]), text: S, why: S, replaces: S })) }),
+  teach: O({ got: A(S), missed: A(S), extra: A(S), rules: A(O({ kind: E(["walk", "scope", "note", "send"]), text: S, why: S, replaces: S })) }),
 };
 
 // ---------- what each step asks for ----------
@@ -116,7 +116,7 @@ const tag = (name, v) => `<${name}>\n${typeof v === "string" ? v : JSON.stringif
 const has = (v) => v && (Array.isArray(v) ? v.length : typeof v === "object" ? Object.keys(v).length : String(v).trim());
 
 const RULES = `- rules: what this shows about how they ALWAYS work, as standing instructions for the next job. text is one plain sentence another estimator could follow without knowing this house ("When a floor comes out, include moving the appliances that stand on it"). why is one short sentence naming what they did here that shows it.
-Only write a rule you would bet on. A one-time fact about this house is not a rule. Never repeat or reword one from how_this_estimator_works. If they contradict one, write the new rule and say so in why. An empty list is a good answer.`;
+Only write a rule you would bet on. A one-time fact about this house is not a rule. Never repeat or reword one from how_this_estimator_works. If they contradict one, write the new rule, say so in why, and copy the old rule's exact words into replaces. Otherwise replaces is "". An empty list is a good answer.`;
 const TASKS = {
   people: (j, shop) => [
     tag("walkthrough", j.transcript), has(j.notes) && tag("estimator_notes", j.notes), has(shop.lastFocus) && tag("last_walkthrough_focus", HABITS[shop.lastFocus]),
@@ -137,9 +137,9 @@ const TASKS = {
 What estimators forget most on jobs like this one. It is a list of places to look, not a list to add:
 ${forgotten(`${j.transcript}\n${j.notes || ""}`)}
 
-Build the scope from this walkthrough, the way this estimator would write it. If how_this_estimator_works says how they break work down, how far a repair goes or what they always include, do it their way. When examples of scopes they wrote are given, match their level of detail, their order and their words. Take facts only from this walkthrough, never from an example.
-- lines: every repair that was said, one per line, in the order the rooms were walked, then section order (ceiling, walls, floor and so on). Where they called for a repair, the steps that repair cannot be done without belong in its line or beside it, at their level of detail. id is "s1", "s2". work is what to do, in the estimator's own words. size is only a measurement or count that was said, else "". unusual is true when a reviewer who never saw the house would wonder why it is there. note is one or two plain sentences to put under an unusual item: what was seen, and why this repair. note is "" when not unusual.
-- missing: work this job very likely needs that nobody said, ids "m1", "m2". Tie each to something that WAS said (that is the quote) and explain in one sentence. Judge like a careful builder: leave out anything already in lines and anything that does not follow from this house. Give the few that matter most, the ones that cost the most or stall the job if forgotten, biggest first. Three good ones beat five, and never more than 5. Small things done in one visit by one trade go in one entry. Before you add one, check it is not already part of a line, or part of what a builder means by that repair (light paint prep, grout with new tile, casing with a new door, hauling with a tear-out). If it is, leave it out. Overhead, profit and minimum charges are pricing, so leave them out. note is what to put under the item if it is added, two plain sentences: what was found here, then why the work is needed. Where the note needs a fact nobody gave, put the missing fact in square brackets in a few words ("[how many openings]"), one at most, and never guess it. photo is the one picture that would prove it, in a few words, without saying it was taken.
+Build the scope from this walkthrough, the way this estimator would write it. If how_this_estimator_works says how they break work down, how far a repair goes or what they always include, do it their way. When examples of scopes they wrote are given, match their level of detail, their order and their words. Estimates they sent on jobs like this show what they really send, so use them for order, detail and wording. Take facts only from this walkthrough, never from an example or an old job.
+- lines: every repair that was said, one per line, in the order the rooms were walked, then section order (ceiling, walls, floor and so on). Where they called for a repair, the steps that repair cannot be done without belong in its line or beside it, at their level of detail. id is "s1", "s2". work is what to do, in the estimator's own words. size is only a measurement or count that was said, else "". unusual is true when a reviewer who never saw the house would wonder why it is there. note is one or two plain sentences to put under an unusual item: what was seen, and why this repair. note is "" when not unusual, unless how_this_estimator_works wants a reason under every repair. Then every line gets one.
+- missing: work this job very likely needs that nobody said, ids "m1", "m2". Tie each to something that WAS said (that is the quote) and explain in one sentence. Judge like a careful builder: leave out anything already in lines and anything that does not follow from this house. Give the few that matter most, the ones that cost the most or stall the job if forgotten, biggest first. Three good ones beat five, and never more than 5. If their_usual_work is given and this kind of loss is one they rarely do, look harder, use up to 5 and explain each one a little more, because that is where they forget things. If it is an everyday loss for them, give no more than 3, and skip what anyone who does this every week would remember. Small things done in one visit by one trade go in one entry. Before you add one, check it is not already part of a line, or part of what a builder means by that repair (light paint prep, grout with new tile, casing with a new door, hauling with a tear-out). If it is, leave it out. Overhead, profit and minimum charges are pricing, so leave them out. note is what to put under the item if it is added, two plain sentences: what was found here, then why the work is needed. Where the note needs a fact nobody gave, put the missing fact in square brackets in a few words ("[how many openings]"), one at most, and never guess it. photo is the one picture that would prove it, in a few words, without saying it was taken.
 - unknown: measurements, materials or facts someone still has to get before this can be sent, and the quickest way to get each one.`,
   ],
   items: (j) => [
@@ -195,9 +195,9 @@ Sign with the estimator's name and company when given. Mention the total only if
 - outOfBounds: if they raise coverage, policy, deductible, claim value or a settlement, say so in one sentence, so the estimator sends the homeowner to their insurance company for that part. Else "".
 - draft: a friendly, complete reply under 150 words that answers what can be answered, says when the rest will come only if a time is in the material, and ends with one next step. Do not agree to remove or reduce work. That decision is the estimator's, so list it in needsYou.`,
   ],
-  learn: (j) => [
-    tag("walkthrough", j.transcript), tag("your_scope", j.first), tag("what_they_changed", j.corrections),
-    `You wrote your_scope. The estimator then fixed it. what_they_changed lists lines they reworded, lines they added, lines they took out, and things you suggested that they said they had missed or did not need. If your_scope is a list of items to enter, the changes are to that list, so the lesson is about how they break work into items and measure it. Work out what that teaches you about them.
+  learn: (j, shop) => [
+    tag("walkthrough", j.transcript), has(shop.fixes) && tag("what_they_changed_on_other_jobs", shop.fixes), tag("your_scope", j.first), tag("what_they_changed", j.corrections),
+    `You wrote your_scope. The estimator then fixed it. what_they_changed lists lines they reworded, lines they added, lines they took out, and things you suggested that they said they had missed or did not need. If your_scope is a list of items to enter, the changes are to that list, so the lesson is about how they break work into items and measure it. Work out what that teaches you about them. If changes from other jobs are given, a fix they keep making is the strongest sign there is: write that rule first, and say in why how many jobs it showed up on. A fix seen once, on this house only, is usually about this house.
 ${RULES}
 Never more than 3 rules.`,
   ],
@@ -214,7 +214,7 @@ Never more than 6 rules. Look at how far they take a repair, how they split it i
   nudge: (j) => [
     tag("walkthrough", j.transcript), has(j.cares) && tag("homeowner_cares_about", j.cares), has(j.promises) && tag("promises_made", j.promises), has(j.touches) && tag("messages_so_far", j.touches),
     tag("facts", { writingTo: j.to, why: j.why, homeowner: j.homeowner || "", estimatorName: j.estimator || "", company: shop_(j), daysSinceSent: j.daysSinceSent }),
-    `Write one short check-in to the person named in writingTo, under 80 words, for the reason given in why. Give them something useful (an answer they may need, a next step, a promise kept). Never only "just checking in", no guilt, no pressure, nothing repeated from an earlier message. reason is one sentence telling the estimator why this message and why now.`,
+    `Write one short check-in to the person named in writingTo, under 80 words, for the reason given in why. To the homeowner it is a text message: two to four sentences, their first name, no sign-off, and exactly the way how_this_estimator_works says this estimator sounds with homeowners. Give them something useful (an answer they may need, a next step, a promise kept). Never only "just checking in", no guilt, no pressure, nothing repeated from an earlier message. reason is one sentence telling the estimator why this message and why now.`,
   ],
 };
 const shop_ = (j) => j.company || "";
@@ -224,7 +224,7 @@ export function ask(step, job, shop = {}) {
   if (!TASKS[step]) throw new Error("Unknown step " + step);
   // Names and addresses come out here, before anything is written for the AI. The stand-ins go back to real names in finish().
   const c = cover(job.owner); job = c.hide({ ...job, owner: undefined });
-  const r = shop.rhythm || {}, mine = [has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples)];
+  const r = shop.rhythm || {}, mine = [step === "scope" && has(shop.usual) && tag("their_usual_work", shop.usual), ["scope", "items"].includes(step) && has(shop.sent) && tag("estimates_they_sent_on_jobs_like_this", shop.sent), has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples)];
   return { system: SYSTEM + VOICE + (c.on ? STANDINS : ""), user: [...mine, ...TASKS[step](job, shop)].filter(Boolean).join("\n\n"), schema: SCHEMAS[step] };
 }
 
@@ -357,7 +357,8 @@ function check(step, raw, job) {
     r.items = uniq(rows.sort((x, y) => at(x.line) - at(y.line)).slice(0, 120).map((x) => {
       const m = MEASURES[x.measure], n = { a: Number(x.a), b: Number(x.b), h: Number(x.h) }, one = x.measure === "count" && n.a === 1;
       const ok = m.by.length > 0 && m.by.every((k) => n[k] > 0 && (one || known.has(n[k]))), l = lines[at(x.line)];
-      return { line: x.line, room: l.room, section: l.section, action: x.action, item: x.item, qty: ok ? Math.round(m.do(n.a, n.b, n.h) * 10) / 10 : "", unit: m.unit, how: ok ? m.how(n.a, n.b, n.h) : "", get: ok ? "" : x.get || "Get this size." };
+      const no = (k) => !(n[k] > 0 && known.has(n[k])), want = ok ? "" : ["wall", "walls"].includes(x.measure) && no("h") ? "wall heights" : ["floor", "around", "walls"].includes(x.measure) ? "room sizes" : ["wall", "length"].includes(x.measure) ? "how long each run is" : x.measure === "count" ? "how many of each" : "";
+      return { ...(want ? { want } : {}), line: x.line, room: l.room, section: l.section, action: x.action, item: x.item, qty: ok ? Math.round(m.do(n.a, n.b, n.h) * 10) / 10 : "", unit: m.unit, how: ok ? m.how(n.a, n.b, n.h) : "", get: ok ? "" : x.get || "Get this size." };
     }), "i");
   }
   if (step === "handoff") {

@@ -76,10 +76,11 @@ export function lessons(jobs) {
 }
 
 // What the AI is told about this shop before it reads a new estimate.
-export const shopMemory = (jobs, estimator = "", exceptId = "", rhythm = {}) => {
+export const shopMemory = (jobs, estimator = "", exceptId = "", rhythm = {}, co = null) => {
   const others = jobs.filter((j) => j.id !== exceptId);
   const mine = others.filter((j) => j.people && (j.estimator || "") === (estimator || "")).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  return { asked: lessons(others).asked.slice(0, 6).map(({ topic, n, last }) => ({ topic, times: n, examples: last })), lastFocus: mine[0]?.people.focus.id || "", rhythm };
+  return { asked: lessons(others).asked.slice(0, 6).map(({ topic, n, last }) => ({ topic, times: n, examples: last })), lastFocus: mine[0]?.people.focus.id || "", rhythm,
+    usual: usualOf(others, co), sent: lookBack(others, jobs.find((j) => j.id === exceptId), rhythm.taught), fixes: pastFixes(others) };
 };
 
 // The scope as the person has it now: their wording over the AI's, plus the lines they added.
@@ -119,9 +120,9 @@ export function itemFixes(j) {
   return c.reworded.length || c.added.length || c.taken_out.length ? c : null;
 }
 // The handoff as blocks of [heading, ...lines]. The words are written once; the scope under them always matches the list.
-export function handoffNow(j) {
+export function handoffNow(j, layout) {
   const all = handoffWords(j).split(/\n\s*\n/).map((b) => b.split("\n").filter((x) => x.trim()).map((x) => x.replace(/^[-•]\s*/, ""))).filter((b) => b.length); if (!j.items) return all;
-  const on = itemsNow(j).filter((x) => x.mark !== "no"); return [...all, ...[...new Set(on.map((x) => x.room || "Whole home"))].map((r) => [`Scope: ${r}`, ...on.filter((x) => (x.room || "Whole home") === r).map(itemText)])];
+  return [...all, ...laid(itemsNow(j).filter((x) => x.mark !== "no"), layout).map(([t, rows]) => [`Scope: ${t}`, ...rows.map((x) => rowText(x, layout))])];
 }
 export const handoffWords = (j) => { const b = j.handoff?.body || ""; return j.items ? b.split(/\n\s*\n/).filter((x) => !/^Scope: /.test(x.trim())).join("\n\n") : b; };
 // "14 x 12" is 168 square feet. Only for whole-surface work, and only from a size somebody said.
@@ -192,11 +193,13 @@ export function find(jobs, q) {
 // ---------- the company: its name on the paper, and what it keeps from each trade ----------
 // Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
 export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
-const CO = { first: "", welcomed: false, name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43 };
+const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43 };
 export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
 export function patchCo(c, p) {
   const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
-  if ("welcomed" in p) o.welcomed = !!p.welcomed;
+  for (const k of ["welcomed", "met"]) if (k in p) o[k] = !!p[k];
+  if (Array.isArray(p.mix)) o.mix = MIX.filter((x) => p.mix.includes(x));
+  for (const [k, max] of [["size", 1e7], ["close", 10], ["hours", 200]]) if (k in p) { const n = Number(String(p[k] ?? "").replace(/[$,\s]/g, "")); o[k] = n > 0 && n <= max ? Math.round(n * 10) / 10 : ""; }
   for (const [k, max] of [["first", 40], ["name", 80], ["phone", 40], ["line", 120]]) if (k in p) o[k] = String(p[k] ?? "").trim().slice(0, max);
   if ("logo" in p) { const v = String(p.logo || ""); if (!v || (v.length < 9e4 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v))) o.logo = v; }
   if (/^#[0-9a-f]{6}$/i.test(p.color || "")) o.color = p.color;
@@ -234,3 +237,64 @@ export function budget(j, co) {
   const price = rows.reduce((a, r) => a + r.price, 0), cost = rows.reduce((a, r) => a + r.cost, 0), profit = price - cost;
   return { rows, op, price, cost, profit, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
 }
+
+// ---------- how the estimate is laid out: by room, or in the order the crews show up ----------
+export const CREW = ["Get ready", "Tear-out", "Plumbing", "Electrical", "HVAC", "Insulation", "Drywall", "Paint", "Tile", "Flooring", "Cabinets", "Countertops", "Trim & carpentry", "Cleaning", "Everything else"];
+export const crewOf = (x) => { if (["Protect", "Move and store"].includes(x.action)) return "Get ready"; if (x.action === "Take out") return "Tear-out"; const t = tradeOf(x); return t === "General" ? "Everything else" : t; };
+export function laid(rows, layout) {
+  const of = layout === "crew" ? crewOf : (x) => x.room || "Whole home", names = [...new Set(rows.map(of))]; if (layout === "crew") names.sort((a, b) => CREW.indexOf(a) - CREW.indexOf(b));
+  return names.map((n) => [n, rows.filter((x) => of(x) === n)]);
+}
+export const rowText = (x, layout) => (layout === "crew" && x.room ? `${x.room}: ${itemText(x)}` : itemText(x));
+
+// ---------- who this contractor is: what they said on day one, until their own jobs say it better ----------
+export const MIX = ["Water", "Fire", "Storm", "Mold", "Remodels"];
+export const ENOUGH = 5; // jobs before their real numbers take over from the ones they guessed
+const lossOf = (j) => { const t = j.numbers?.lossType || j.people?.lossType || ""; return t === "Other" ? "Remodels" : MIX.includes(t) ? t : ""; };
+export function known(jobs, co) {
+  const c = shapeCo(co), S = scorecard(jobs), n = {}, all = jobs.map(lossOf).filter(Boolean); for (const t of all) n[t] = (n[t] || 0) + 1;
+  const mix = MIX.filter((t) => c.mix.includes(t) || n[t] > 1).sort((a, b) => (n[b] || 0) - (n[a] || 0)), sent = jobs.filter((j) => j.sentAt), priced = sent.filter((j) => +j.price > 0).length;
+  const one = (real, count, said) => (count >= ENOUGH ? { v: real, jobs: count, said } : said ? { v: said, jobs: 0, said } : null);
+  return { mix, mixJobs: all.length >= ENOUGH ? all.length : 0, rare: mix.length ? MIX.filter((t) => !mix.includes(t)) : [], size: one(S.size, priced, +c.size || 0), close: one(S.close === null ? 0 : S.close * 10, S.decided, +c.close || 0), hours: one(S.hours, S.timed, +c.hours || 0) };
+}
+export const isRare = (j, k) => k.rare.includes(lossOf(j));
+// The goal turned into jobs: how many have to sign each month, and how many have to go out to get there.
+export function pace(goal, size, close) { const sign = goal > 0 && size > 0 ? Math.ceil(goal / size) : 0; return sign ? { sign, send: close > 0 ? Math.ceil((sign * 10) / close) : 0 } : null; }
+// A price a long way from their usual is more often a typo than a mansion.
+export const oddPrice = (price, k) => !!(price > 0 && k.size && (price > k.size.v * 8 || price < k.size.v / 15));
+const usualOf = (jobs, co) => { const k = known(jobs, co); return k.mix.length ? { everyday: k.mix, rarely: k.rare } : null; };
+
+// ---------- what it picks up from the way they answer, by counting. Nothing changes until they say yes ----------
+const ASKED = [
+  ["contents", /contents|furniture|belongings|\bpack\b/, "moving and storing contents"], ["protect", /protect|dust (?:wall|control|barrier)|floor cover/, "floor protection and dust walls"],
+  ["haul", /\bhaul|\bdebris\b|dumpster|dump fee/, "hauling and debris"], ["permit", /\bpermit/, "permits"], ["clean", /final clean|clean(?:ing)? (?:up|the house|at the end)|post.?construction clean/, "a final clean"],
+  ["run", /supervis|run the job|project manage/, "someone to run the job"], ["test", /asbestos|\blead\b.*test|clearance|test(?:ed|ing)? (?:the |for )/, "testing before anything gets disturbed"],
+  ["edge", /transition|threshold/, "transitions at the doorways"], ["insul", /insulat/, "insulation behind the wall"], ["seal", /\bprim(?:e|er|ing)\b|\bseal\b/, "sealing and priming"], ["reset", /detach|reset|take down and put back/, "detach and reset"],
+];
+export const STREAK = 3;
+export function notices(jobs, r) {
+  const passed = r?.passed || {}, has = new Set((r?.rules || []).map((x) => x.key).filter(Boolean)), out = [], order = [...jobs].filter((j) => j.scope?.missing?.length).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  for (const [k, is, name] of ASKED) {
+    if (has.has(k + ":yes") || has.has(k + ":no")) continue;
+    const votes = []; for (const j of order) { const ms = j.scope.missing.filter((l) => is.test(String(l.work).toLowerCase())).map((l) => (j.marks || {})[l.id]).filter(Boolean); if (ms.length) votes.push(ms.some((m) => m !== "no")); }
+    const last = votes.slice(-STREAK), yes = last[0]; if (last.length < STREAK || last.some((v) => v !== yes)) continue;
+    const key = `${k}:${yes ? "yes" : "no"}`; if (passed[key] && votes.length < passed[key] + STREAK) continue; // said no before: only ask again after three more jobs say the same thing
+    out.push({ key, n: votes.length, kind: "scope", text: yes ? `When a job calls for ${name}, write it in. Don't ask me.` : `Don't ask me about ${name} unless somebody on the walk points right at it.`, why: yes ? `You said yes to it on your last ${STREAK} jobs that needed it.` : `You turned it down on your last ${STREAK} jobs.` });
+  }
+  return out;
+}
+// The size that keeps getting left behind on the walk.
+export function gap(jobs) {
+  const last = jobs.filter((j) => j.items).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5), n = {}; for (const j of last) for (const w of new Set(j.items.items.map((x) => x.want).filter(Boolean))) n[w] = (n[w] || 0) + 1;
+  const [w, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || []; return k > 1 && k * 2 >= last.length ? { what: w, n: k, of: last.length } : null;
+}
+// The estimates they already sent that are most like this one. Sending it was their yes. Goes out without the name or address.
+const THINGS = "drywall ceiling texture popcorn insulation oak hardwood lvp vinyl laminate carpet tile grout cabinet vanity counter quartz granite shower tub toilet sink dishwasher baseboard casing door window paint wallpaper paneling fireplace stairs basement attic roof shingle siding gutter soot smoke mold sewage subfloor furnace duct outlet wiring kitchen bathroom bedroom garage".split(" ");
+const things = (t) => { const l = String(t || "").toLowerCase(); return THINGS.filter((w) => l.includes(w)); };
+function lookBack(others, j, taught = []) {
+  if (!j) return []; const mine = things(`${j.transcript} ${j.notes || ""}`), skip = new Set(taught);
+  return others.filter((o) => o.sentAt && o.items && !skip.has(o.id)).map((o) => { const rows = itemsNow(o).filter((x) => x.mark !== "no"), t = rows.map((x) => `${x.room ? x.room + ": " : ""}${itemText(x)}`).join("\n"), b = things(t), hit = b.filter((w) => mine.includes(w)).length; return { o, t, near: hit / Math.max(1, new Set([...mine, ...b]).size) }; })
+    .filter((x) => x.near > 0).sort((a, b) => b.near - a.near || String(b.o.sentAt).localeCompare(String(a.o.sentAt))).slice(0, 3).map(({ o, t }) => cover(o.owner, PLAIN).text(t).slice(0, 5000));
+}
+// What they fixed on other jobs, so a habit can be told apart from a one-time thing.
+const pastFixes = (others) => [...others].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map((o) => { const c = corrections(o), i = itemFixes(o); return c || i ? cover(o.owner, PLAIN).hide({ ...(c ? { scope: c } : {}), ...(i ? { items: i } : {}) }) : null; }).filter(Boolean).slice(0, 8);

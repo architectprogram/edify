@@ -68,7 +68,7 @@ export async function doRun(clientId, runId) {
     const jobs = await allJobs(clientId), j = jobs.find((x) => x.id === r.jobId);
     if (!j) throw new Error("job deleted");
     const heard = j.transcript;
-    const { result, usage: used } = await run(r.step, brief(j, r.step === "teach" ? teaching(j) : r.extra), shopMemory(jobs, j.estimator, j.id, rhythmFor(await getRhythm(clientId), j.id)));
+    const { result, usage: used } = await run(r.step, brief(j, r.step === "teach" ? teaching(j) : r.extra), shopMemory(jobs, j.estimator, j.id, rhythmFor(await getRhythm(clientId), j.id), await getCo(clientId)));
     const fresh = await getJob(clientId, r.jobId);
     if (!fresh) throw new Error("job deleted");
     if (fresh.transcript !== heard && !fresh.erased) throw new Error("walkthrough changed while reading");
