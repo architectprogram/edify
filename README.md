@@ -77,7 +77,9 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 An AI partner for the estimator, from the front door to the signature. Page: `/portal/desk/`. API: `/api/desk/*`.
 **Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
 
-Two pages, **Jobs** and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
+Two pages, **Job Board** (last name, first name, address, scope price; a row opens the job file with every deliverable and its PDF) and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
+
+Homeowner name and address live in their own fields (`owner`) and never go to the AI. `cover()` in `site/portal/desk/logic.js` swaps them, plus phones, emails and claim numbers, for stand-ins before any prompt is written, and `finish()` puts the names back. It can't catch a misspelled name or somebody else's name, so the form has a "See what gets read" preview.
 
 1. **Read the walkthrough**: paste, upload or talk it in. What the homeowner cares about and every promise made stay in the side panel for the whole job.
 2. **A few quick questions**: the things nobody said out loud, one at a time. The last answer writes the item list and the handoff. Five at most. What to look for comes from the missed-items guide, kept in plain words in `trades.mjs`: `forgotten()` sends the AI only the rows that fit the job, and `twice()` checks every suggestion in code for likely double charges and shows "Check first". An added item carries a short note (what was found, why, which photo proves it). A fact nobody gave stays a blank the person fills in before the note can be copied.

@@ -1,6 +1,6 @@
 // Changes to one Second Chair job. No storage in here, so the portal and the preview page behave the same.
 import { strip, LIMITS, SECTIONS, ACTIONS } from "./brain.mjs";
-import { KEEP } from "../../../../site/portal/desk/logic.js";
+import { KEEP, called } from "../../../../site/portal/desk/logic.js";
 
 export const now = () => new Date().toISOString();
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
@@ -13,6 +13,8 @@ export function applyPatch(j, p) {
   let removed = 0;
   const text = (v, max) => { const s = strip(String(v ?? "").slice(0, max)); removed += s.removed; return s.text; };
   for (const [k, max] of [["name", 120], ["estimator", 80]]) if (k in p) j[k] = str(p[k], max);
+  // Who the job is for. Typed by a person, and never sent to the AI (see cover() in logic.js).
+  if (p.owner && typeof p.owner === "object") { j.owner = { last: str(p.owner.last, 60), first: str(p.owner.first, 60), address: str(p.owner.address, 160) }; j.name = called(j.owner) || j.name; }
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
   if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; }

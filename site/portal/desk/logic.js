@@ -3,6 +3,34 @@ const DAY = 864e5;
 export const localDay = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 export const addWeekdays = (iso, n) => { const d = new Date(iso.length <= 10 ? iso + "T12:00" : iso); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return localDay(d); };
 
+// ---------- who the job is for ----------
+// Last name, first name and address are typed by a person and stay on the job. cover() takes them out of everything the AI
+// is sent and puts them back in what it writes. ask() and finish() in brain.mjs both go through it, so no step can skip it.
+export const called = (o) => [o?.last, o?.first].filter(Boolean).join(", ");
+const COMMON = new Set("will mark rich art grace hope joy faith may june april bill pat sue rob drew chase frank jack ray dawn rose iris penny sandy dusty cliff wood woods wall walls stone brown green white black gray grey rice hall house field fields banks brooks bush carpenter mason painter cook baker butler glass steel price cash church hill hills land park parks pool pope rain reed roof sharp short small long strong young moss marsh waters wells winter day key lane north west east south best bell hand foot head miller porter tile floor floors ceiling door doors window sink drain moore more love power powers case self good little".split(" "));
+const SUFFIX = "(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|cir|boulevard|blvd|place|pl|way|terrace|ter|trail|trl|parkway|pkwy|highway|hwy|loop|cove|run)";
+const SAFE = new Set(["id", "section", "action", "measure", "kind", "who", "topic", "risk", "from", "status", "lossType", "line", "predictedId", "on", "to", "rhythm"]);
+const STAND = { first: "OWNERFIRST", last: "OWNERLAST", address: "JOBADDRESS", city: "JOBCITY" };
+export function cover(owner, words) {
+  const o = owner || {}, T = words || STAND, rx = (s) => s.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), out = [], back = {};
+  const put = (re, token, real) => { out.push([re, token]); if (!words) back[token] ??= real; };
+  const [line, city = "", ...rest] = String(o.address || "").split(",").map((x) => x.trim()), m = line.match(/^(\d+\w*)\s+(.+)$/), road = (m ? m[2] : line).replace(/\s+(?:apt|unit|suite|#).*$/i, "").replace(new RegExp(`\\s+${SUFFIX}\\.?$`, "i"), "").replace(/^(?:[nsew]|north|south|east|west)\.?\s+(?=\S)/i, "");
+  if (line) put(new RegExp(`(?<!\\w)${rx(line)}(?!\\w)`, "gi"), T.address, o.address);
+  if (m && road) put(new RegExp(`\\b${rx(m[1])}\\s+(?:\\w+\\.?\\s+)?${rx(road)}\\b(?:\\s+${SUFFIX}\\b\\.?)?`, "gi"), T.address, o.address);
+  if (road) put(new RegExp(`\\b${rx(road)}\\s+${SUFFIX}\\b`, "gi"), T.address, o.address);
+  // A name that is also an everyday word (Will, Woods, Hall) only counts with its capital letter.
+  const name = (s, token) => { const c = COMMON.has(s.toLowerCase()), src = c ? `(?:${rx(s[0].toUpperCase() + s.slice(1).toLowerCase())}|${rx(s.toUpperCase())})` : rx(s); put(new RegExp(`(?<![\\w])${src}(?:e?s)?(?!\\w)`, c ? "g" : "gi"), token, s); };
+  if (city.length > 2) name(city, T.city);
+  const zip = [line, city, ...rest].join(" ").match(/\b\d{5}\b(?!.*\b\d{5}\b)/); if (zip && city) put(new RegExp(`\\b${zip[0]}\\b`, "g"), T.city, city);
+  for (const [k, v] of [["last", o.last], ["first", o.first]]) String(v || "").split(/\s*(?:&|,|\/|\band\b)\s*/i).filter((x) => x.length > 1).forEach((s, i) => { const token = T[k] + (words || !i ? "" : i + 1); name(s, token); if (/\s/.test(s)) name(s.split(/\s+/)[0], token); });
+  const text = (s) => { let t = s; for (const [re, token] of out) t = t.replace(re, token); return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "(email)").replace(/(?<!\d)(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}(?!\d)/g, "(phone)").replace(/\b(claim|policy)(\s*(?:number|no\.?|#)?\s*(?:is\b)?\s*[:#]?\s*)(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,}/gi, "$1$2(number)"); };
+  const deep = (f) => function go(v, k) { return typeof v === "string" ? (SAFE.has(k) ? v : f(v)) : Array.isArray(v) ? v.map((x) => go(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, go(x, n)])) : v; };
+  const undo = (to) => (s) => s.replace(/(?:OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (t) => (to ? { F: to.first, L: to.last, A: to.address, C: to.city }[t.startsWith("OWNERF") ? "F" : t.startsWith("OWNERL") ? "L" : t === "JOBADDRESS" ? "A" : "C"] : back[t] ?? "the homeowner"));
+  return { on: out.length > 0, text, hide: deep(text), show: (v, to) => deep(undo(to))(v) };
+}
+// For anything that outlives the job, like a rule it learned: plain words, never the name.
+export const PLAIN = { first: "the homeowner", last: "the homeowner", address: "the house", city: "town" };
+
 // The next thing a job needs: one thing, never a list. step is the screen it lives on.
 export function nextFor(j) {
   const n = j.numbers || {}, s = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
@@ -37,7 +65,7 @@ export function lessons(jobs) {
     caught += Object.values(j.marks || {}).filter((m) => m === "caught").length;
     for (const r of j.replies || []) {
       if (r.from !== "adjuster") continue; replies++;
-      for (const a of r.asks || []) { asks++; if (a.predictedId) predicted++; const t = (asked[a.topic] ||= { n: 0, last: [] }); t.n++; t.last = [a.ask, ...t.last].slice(0, 3); }
+      for (const a of r.asks || []) { asks++; if (a.predictedId) predicted++; const t = (asked[a.topic] ||= { n: 0, last: [] }); t.n++; t.last = [cover(j.owner, PLAIN).text(a.ask), ...t.last].slice(0, 3); }
     }
     if (j.people) { walks++; for (const h of j.people.habits) { const x = (habits[h.id] ||= { did: 0, of: 0, run: [] }); x.of++; if (h.did) x.did++; x.run = [...x.run, h.did].slice(-10); } }
   }
@@ -114,7 +142,7 @@ export function brief(j, extra = {}) {
   // Once there's a list, the list is the truth: what they left out of it is out, and what they added is in.
   const its = j.items ? itemsNow(j) : [], cut = (id) => its.some((x) => x.line === id) && its.every((x) => x.line !== id || x.mark === "no"), more = its.filter((x) => x.id[0] === "x").map((x) => ({ id: x.id, room: x.room, section: x.section, work: `${x.action} ${x.item}`, size: x.qty === "" ? "" : `${x.qty} ${x.unit}`, note: "" }));
   return {
-    name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
+    owner: j.owner || null, name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
     inEstimate: [...pick((x) => x === "in" || x === "caught").filter((l) => !cut(l.id)), ...more], leftOut: [...pick((x) => x === "no"), ...pick((x) => x === "in" || x === "caught").filter((l) => cut(l.id))], undecided: pick((x) => !x),
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),
@@ -154,7 +182,7 @@ export function find(jobs, q) {
   for (const j of jobs) {
     const now = scopeNow(j), rows = [["walk", "Said on the walk", String(j.transcript || "").split("\n")], ["walk", "Your notes", [...String(j.notes || "").split("\n"), ...(j.log || []).map((x) => x.text)]], ["walk", "Promised", (j.people?.promises || []).map((p) => p.what + (p.due ? `, ${p.due}` : ""))],
       ["estimate", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["estimate", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
-    const got = [], seen = new Set(); if (hit(j.name || "")) got.push({ step: "", where: "", text: "" });
+    const got = [], seen = new Set(); if (hit(`${j.name || ""} ${j.owner?.first || ""} ${j.owner?.address || ""}`)) got.push({ step: "", where: "", text: "" });
     for (const [step, where, list] of rows) { let n = 0; for (const t of list) if (n < 2 && t.trim() && hit(t) && !seen.has(t)) { seen.add(t); n++; got.push({ step, where, text: cut(t.trim()) }); } }
     out.push(...got.slice(0, 5).map((g) => ({ id: j.id, name: j.name || "Untitled job", ...g }))); if (out.length > 30) break;
   }

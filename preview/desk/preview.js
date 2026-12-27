@@ -70,7 +70,7 @@ const io = {
     start(onText, onEnd) { off.forEach((f) => f?.()); off = [dict.onFinal(({ text }) => onText(text.trim())), dict.onState(({ state, reason }) => { if (state === "idle") onEnd(reason === "not_granted" ? "The microphone is blocked. Type or paste instead." : ""); })].map((f) => (typeof f === "function" ? f : null)); dict.start().catch(() => onEnd("The microphone didn't start. Type or paste instead.")); }, stop() { dict.stop?.().catch?.(() => {}); } }; },
 };
 
-const TAG = { ex: "Made-up company. Open Maria to see a whole job.", me: "Your own jobs, saved and read by the real AI." };
+const TAG = { ex: "Made-up company. Open Delgado, Maria to see a whole job.", me: "Your own jobs. Names and addresses stay with you." };
 const app = start(io);
 const flip = (me) => { S = me ? ME : EX; $("#sw-me").setAttribute("aria-pressed", me); $("#sw-ex").setAttribute("aria-pressed", !me); $("#tag").textContent = TAG[me ? "me" : "ex"]; };
 flip(false);

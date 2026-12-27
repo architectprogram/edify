@@ -264,5 +264,17 @@ test("forgotten items: only what fits the job is sent, five questions at most, a
 
 test("a note's blank is filled by a person, and never reaches the AI unfilled", () => {
   const j = { transcript: X.WALK, scope: B.finish("scope", X.SCOPE, J), marks: { m4: "caught" } }, note = () => L.brief(j).inEstimate.find((l) => l.id === "m4").note;
-  assert.equal(note(), "The whole kitchen floor is being replaced and the fridge and range stand on it."); j.notesFor = { m4: j.scope.missing[3].note.replace(L.BLANK, "the garage") }; assert.match(note(), /They move to the garage and come back/);
+  assert.equal(note(), "The fridge and range are standing on the floor we're tearing out."); j.notesFor = { m4: j.scope.missing[3].note.replace(L.BLANK, "the garage") }; assert.match(note(), /We'll move them to the garage and bring them back/);
+});
+
+test("names and addresses never reach the AI, and come back in what it writes", () => {
+  const owner = { last: "Woods", first: "Tom & Lisa", address: "1420 N Maple Street, Oak Park, IL 60302" };
+  const said = "Ben: Tom, Lisa, hi. TOM: Hey. The woods behind us flooded. Mr. Woods, you're at 1420 Maple St, right? The maple floor at Maple Street is cupped. Call me at 312-555-0188 or tom.w@mail.com. Claim number is 44AB-99812.";
+  const j = { owner, name: "Woods, Tom", transcript: said, notes: "Oak Park permit", scope: { lines: [], missing: [], unknown: [] }, touches: [{ at: "2026-01-02", to: "homeowner", text: "Hi Lisa" }] };
+  const all = B.ask("send", { ...L.brief(j) }, {}); for (const no of [/\bTom\b/i, /\bLisa\b/i, /\bWoods\b/, /1420/, /Maple S/i, /60302/, /555-0188/, /mail\.com/, /99812/]) assert.doesNotMatch(all.user, no); assert.match(all.user, /woods behind us/); assert.match(all.user, /maple floor/); assert.match(all.system, /stand in for/);
+  for (const step of ["people", "scope", "items", "handoff", "read", "reply", "nudge", "learn"]) assert.doesNotMatch(B.ask(step, L.brief(j, { reply: "Is Tom Woods at 1420 Maple?" }), {}).user, /\bTom\b|Woods\b|1420/, step);
+  const r = B.finish("nudge", { subject: "OWNERLAST job", body: "Hi OWNERFIRST and OWNERFIRST2, see you at JOBADDRESS.", reason: "x" }, L.brief(j)); assert.equal(r.body, "Hi Tom and Lisa, see you at 1420 N Maple Street, Oak Park, IL 60302."); assert.deepEqual(r.checks, []);
+  const l = B.finish("learn", { rules: [{ kind: "scope", text: "Move OWNERFIRST's piano first.", why: "x" }] }, L.brief(j)); assert.equal(l.rules[0].text, "Move the homeowner's piano first.");
+  const q = structuredClone(X.PEOPLE), w = B.finish("people", q, { ...J, owner: { first: "Maria", last: "Delgado", address: "" } }); assert.equal(w.promises.length, 4); assert.equal(w.homeowner, "Maria"); assert.match(w.promises[3].what, /Maria/);
+  for (const t of [JSON.stringify(X.SCOPE), JSON.stringify(X.HANDOFF), JSON.stringify(X.SEND)]) assert.doesNotMatch(t, B.STIFF);
 });

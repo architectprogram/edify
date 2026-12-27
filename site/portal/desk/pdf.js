@@ -1,4 +1,4 @@
-// The project manager handoff as a PDF, in the contractor's name and color. Written by hand so there is no library to load.
+// The handoff, the scope and the budget as a PDF, in the contractor's name and color. Written by hand so there is no library to load.
 // Helvetica is built into every PDF reader. These are its letter widths, so lines wrap the same everywhere.
 const W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 const WB = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
@@ -25,10 +25,10 @@ export function handoffPdf(d) {
   const room = (h) => { if (y - h < BOTTOM) page(false); };
   page(true);
   if (d.logo) { const k = Math.min(200 / d.logo.w, 46 / d.logo.h), w = d.logo.w * k, h = d.logo.h * k; c += `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${L} ${(764 - h).toFixed(2)} cm /Im1 Do Q\n`; y = 764 - h - 6; }
-  else { const [name] = wrap(d.company || "Project manager handoff", 17, true, 300); text(name, L, y - 4, 17, { bold: true, color: d.ink }); y -= 14; }
+  else { const [name] = wrap(d.company || d.kind || "PM handoff", 17, true, 300); text(name, L, y - 4, 17, { bold: true, color: d.ink }); y -= 14; }
   const side = [...(d.logo && d.company ? [d.company] : []), ...d.contact].filter(Boolean).slice(0, 3); side.forEach((s, i) => text(wrap(s, 9.5, false, 220)[0], R, 752 - i * 13, 9.5, { color: GRAY, right: true }));
   y = Math.min(y, 752 - side.length * 13) - 34;
-  if (d.company) { text("Project manager handoff", L, y + 26, 10, { color: GRAY }); }
+  if (d.company) { text(d.kind || "PM handoff", L, y + 26, 10, { color: GRAY }); }
   for (const l of wrap(d.title, 24, true, R - L)) { text(l, L, y, 24, { bold: true }); y -= 28; }
   if (d.meta) { text(d.meta, L, y + 6, 10.5, { color: GRAY }); y -= 14; }
   for (const [head, ...rows] of d.blocks) {
