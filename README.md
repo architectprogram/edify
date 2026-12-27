@@ -90,7 +90,7 @@ Homeowner name and address live in their own fields (`owner`) and never go to th
 "I sent it" asks for the total and the minutes, and fills in the rest. That feeds the client's metric log and the numbers beside the job list (close rate x average job / hours per estimate). **Your way** holds the paper, the shares kept (`deskrhythm/<clientId>/company`), and everything it has learned about how this estimator works. Fixing an item is what teaches it; filling in a missing size isn't. Nothing is shared between companies.
 The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down.
 
-**Look**: black, blue and white (`desk.css`). Blue marks only the work in the scope and the next action. Movement only shows what changed, and is off when the device asks for less motion.
+**Look**: a street of 3D houses at dusk with very big type (`desk.css`, `street.js`). Every job is a house, built from its id and its rooms; it is a stand-in, not a picture of the real home. The roof comes off when the job opens, rooms that need something glow, and the windows light up when they sign. It draws only when something moves, holds still when the device asks for less motion, and falls back to a painted sky without WebGL. `three.min.js` is three.js r158 (MIT, notice kept in the file).
 
 **Checks in code, not left to the AI** (`netlify/functions/lib/desk/brain.mjs`): pasted Xactimate lines are removed before the AI sees them; every quote must be in the walkthrough word for word; sizes and numbers nobody said are flagged; coverage or claim-value talk, uncited standards and blanks block the copy button; a habit counts only with real words behind it.
 
