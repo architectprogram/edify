@@ -114,14 +114,20 @@ test("line items: the code does the math, and only on sizes somebody said", () =
   const short = { items: X.ITEMS.items.filter((x) => x.line !== "s3").concat({ ...X.ITEMS.items[0], line: "s99" }) }, f = B.finish("items", short, b).items; assert.ok(f.some((x) => x.line === "s3" && x.get.includes("left this line out"))); assert.ok(!f.some((x) => x.line === "s99"));
   const h = B.finish("handoff", X.HANDOFF, b); assert.deepEqual(h.checks, []); for (const t of ["Order of work", "What we promised", "Scope: Dining room", "February 3"]) assert.ok(h.body.includes(t), t);
   assert.equal(L.itemFixes({ items: r }), null);
+  const live = { ...j, items: r, handoff: h, itemMarks: Object.fromEntries(r.items.filter((x) => x.room === "Dining room").map((x) => [x.id, "no"])), itemsAdded: [{ id: "x1", room: "Attic", section: "Misc", action: "Install", item: "Hatch", qty: 1, unit: "EA" }] }, bl = L.handoffNow(live).map((x) => x[0]);
+  assert.ok(bl.includes("Scope: Attic") && bl.includes("Scope: Kitchen") && !bl.includes("Scope: Dining room"), "the handoff follows the list"); assert.ok(!L.handoffWords(live).includes("Scope:"));
+  const lb = L.brief(live); assert.ok(lb.inEstimate.some((l) => l.work === "Install Hatch") && !lb.inEstimate.some((l) => l.room === "Dining room"));
   const c = L.itemFixes({ items: r, itemEdits: { i3: { item: "Kitchen walls", action: "Paint", qty: 416, unit: "SF" } }, itemsAdded: [{ id: "x1", room: "Kitchen", action: "Labor", item: "Haul off", qty: "", unit: "" }], itemMarks: { i1: "no", i2: "in" } }); assert.deepEqual([c.reworded.length, c.added.length, c.taken_out.length], [1, 1, 1]);
+  assert.deepEqual([L.sized("22 x 8"), L.sized("1,200 sq ft"), L.sized("12.5 by 10 ft"), L.sized("two rooms"), L.sized("0"), L.sized("22 x")], [{ qty: 176, how: "22 x 8" }, { qty: 1200, how: "" }, { qty: 125, how: "12.5 x 10" }, null, null, null]);
+  const walls = r.items.find((x) => x.qty === ""), filled = { items: r, itemEdits: { [walls.id]: { item: walls.item, action: walls.action, qty: 416, unit: "SF", how: "52 x 8" } } }; assert.equal(L.itemFixes(filled), null, "measuring is not a correction"); assert.equal(L.itemsNow(filled).find((x) => x.id === walls.id).how, "52 x 8");
+  assert.deepEqual(L.fit({ agreedAt: "x", scope: s, items: r, itemMarks: { i1: "no" } }), { right: r.items.length - 1, of: r.items.length });
 });
 
 test("one next thing at a time, and a scorecard that waits for real numbers", () => {
   const s = B.finish("scope", X.SCOPE, J), j = { scope: s, marks: {} };
-  assert.equal(L.nextFor({}).step, "walk"); assert.equal(L.nextFor(j).step, "check"); j.agreedAt = "x"; assert.equal(L.nextFor(j).step, "items");
-  j.items = { items: [{ id: "i1", item: "a", action: "Paint", qty: 1, unit: "EA" }] }; assert.match(L.nextFor(j).text, /^1 line item left/); j.itemMarks = { i1: "in" }; assert.equal(L.nextFor(j).step, "numbers");
-  j.sentAt = "2026-12-18T16:00"; assert.match(L.nextFor(j).text, /Finish/); assert.equal(L.scorecard([j]).perHour, null);
+  assert.equal(L.nextFor({}).step, "walk"); assert.equal(L.nextFor(j).text, `${s.missing.length} quick questions`); j.marks = Object.fromEntries(s.missing.map((l) => [l.id, "in"])); assert.equal(L.nextFor(j).text, "Make the list");
+  j.items = { items: [{ id: "i1", item: "a", action: "Paint", qty: 1, unit: "EA" }] }; assert.match(L.nextFor(j).text, /^1 item to enter/); j.itemMarks = { i1: "in" }; assert.equal(L.nextFor(j).text, "Ready to send");
+  j.sentAt = "2026-12-18T16:00"; assert.match(L.nextFor(j).text, /price and time/); assert.equal(L.scorecard([j]).perHour, null);
   j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j).step, "budget"); j.numbers.pmBudget = true; assert.equal(L.nextFor(j), null);
   const c = L.scorecard([j, { sentAt: "x", price: 10000, outcome: "lost", numbers: { siteMin: 60, writeMin: 60 } }, { price: 999999 }]); assert.deepEqual([c.hours, c.close, c.size, c.perHour], [2, 0.5, 15000, 3750]);
 });

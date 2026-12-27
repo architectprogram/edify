@@ -5,15 +5,17 @@ export const addWeekdays = (iso, n) => { const d = new Date(iso.length <= 10 ? i
 
 // The next thing a job needs: one thing, never a list. step is the screen it lives on.
 export function nextFor(j) {
-  const n = j.numbers || {};
+  const n = j.numbers || {}, s = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
   if (!j.scope) return { step: "walk", text: j.transcript ? "Read the walkthrough" : "Add the walkthrough" };
-  if (!j.agreedAt) return { step: "check", text: "Check the scope" };
-  if (!j.items) return { step: "items", text: "Make the line items" };
-  if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return left ? { step: "items", text: `${left} line item${left === 1 ? "" : "s"} left to enter` } : { step: "numbers", text: "Log it once it's sent" }; }
-  if (!(n.siteMin > 0 && n.writeMin > 0 && j.price)) return { step: "numbers", text: "Finish its numbers" };
+  if (!j.items) { const q = calls(j).length; return { step: "estimate", text: q ? s(q, "quick question") : "Make the list" }; }
+  if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return { step: "estimate", text: left ? `${s(left, "item")} to enter` : "Ready to send", left }; }
+  if (!(n.siteMin > 0 && n.writeMin > 0 && j.price)) return { step: "estimate", text: "Add its price and time" };
   if (j.outcome === "signed" && !n.pmBudget) return { step: "budget", text: "Set the budget" };
-  return j.outcome ? null : { step: "numbers", text: "Waiting on a yes", idle: true };
+  return j.outcome ? null : { step: "estimate", text: "Waiting on a yes", idle: true };
 }
+// What nobody said out loud and nobody has answered yet.
+export const calls = (j) => (j.scope?.missing || []).filter((l) => !(j.marks || {})[l.id]);
+export const caught = (jobs) => jobs.reduce((n, j) => n + Object.values(j.marks || {}).filter((m) => m === "caught").length, 0);
 
 export const hoursToSend = (j) => (j.walkedAt && j.sentAt ? Math.max(0, (new Date(j.sentAt) - new Date(j.walkedAt)) / 36e5) : null);
 
@@ -69,21 +71,31 @@ export function corrections(j) {
 // How much of the final scope it got right on its own. Plain counting, no AI.
 export function fit(j) {
   if (!j.agreedAt || !j.scope) return null;
-  const c = corrections(j) || { reworded: [], added: [], taken_out: [] }, m = j.marks || {};
+  const no = { reworded: [], added: [], taken_out: [] }, c = corrections(j) || no, m = j.marks || {};
+  if (j.items) { const x = itemFixes(j) || no, all = j.items.items.length, bad = x.reworded.length + x.taken_out.length; return all ? { right: Math.max(0, all - bad), of: all + x.added.length } : null; }
   const named = j.scope.lines.filter((l) => m[l.id] !== "no").length + j.scope.missing.filter((l) => ["in", "caught"].includes(m[l.id])).length, right = Math.max(0, named - c.reworded.length), of = named + c.added.length + c.taken_out.length;
   return of ? { right, of } : null;
 }
 // The item list as the person has it now, and what they changed about it.
 export const itemsNow = (j) => {
-  const M = j.itemMarks || {}, E = j.itemEdits || {}, all = [...(j.items?.items || []).map((x) => ({ ...x, ...(E[x.id] ? { ...E[x.id], how: "", get: E[x.id].qty === "" ? x.get : "", mine: true } : {}) })), ...(j.itemsAdded || []).map((x) => ({ ...x, how: "", get: "", mine: true }))];
+  const M = j.itemMarks || {}, E = j.itemEdits || {}, all = [...(j.items?.items || []).map((x) => ({ ...x, ...(E[x.id] ? { ...E[x.id], how: E[x.id].how || "", get: E[x.id].qty === "" ? x.get : "", mine: true } : {}) })), ...(j.itemsAdded || []).map((x) => ({ ...x, how: x.how || "", get: "", mine: true }))];
   return all.map((x) => ({ ...x, mark: M[x.id] || "" }));
 };
 export const itemText = (x) => `${x.action} ${x.item}${x.qty === "" ? "" : `, ${x.qty} ${x.unit}`}`;
+// "22 x 8" is 176. "44" is 44. Blank when it isn't a size.
+export function sized(v) { const t = String(v ?? "").toLowerCase().replace(/,/g, "").replace(/\s*(square feet|sq ft|feet|ft|sf|lf|ea)\.?\s*$/, "").trim(), n = t.split(/\s*(?:x|×|\*|by)\s*/); if (!t || n.length > 3 || n.some((x) => !/^\d+(\.\d+)?$/.test(x))) return null; const qty = Math.round(n.reduce((a, x) => a * x, 1) * 10) / 10; return qty > 0 ? { qty, how: n.length > 1 ? n.join(" x ") : "" } : null; }
+// Filling in a size that was missing is measuring, not a correction, so it teaches nothing.
 export function itemFixes(j) {
   if (!j.items) return null;
-  const E = j.itemEdits || {}, M = j.itemMarks || {}, rows = j.items.items, c = { reworded: rows.filter((x) => E[x.id] && itemText({ ...x, ...E[x.id] }) !== itemText(x)).map((x) => ({ yours: itemText(x), theirs: itemText({ ...x, ...E[x.id] }) })), added: (j.itemsAdded || []).map((x) => ({ room: x.room, work: itemText(x) })), taken_out: rows.filter((x) => M[x.id] === "no").map(itemText) };
+  const E = j.itemEdits || {}, M = j.itemMarks || {}, rows = j.items.items, c = { reworded: rows.filter((x) => E[x.id] && itemText({ ...x, ...E[x.id] }) !== itemText(x) && !(x.qty === "" && E[x.id].item === x.item && (E[x.id].action || x.action) === x.action)).map((x) => ({ yours: itemText(x), theirs: itemText({ ...x, ...E[x.id] }) })), added: (j.itemsAdded || []).map((x) => ({ room: x.room, work: itemText(x) })), taken_out: rows.filter((x) => M[x.id] === "no").map(itemText) };
   return c.reworded.length || c.added.length || c.taken_out.length ? c : null;
 }
+// The handoff as blocks of [heading, ...lines]. The words are written once; the scope under them always matches the list.
+export function handoffNow(j) {
+  const all = handoffWords(j).split(/\n\s*\n/).map((b) => b.split("\n").filter((x) => x.trim()).map((x) => x.replace(/^[-•]\s*/, ""))).filter((b) => b.length); if (!j.items) return all;
+  const on = itemsNow(j).filter((x) => x.mark !== "no"); return [...all, ...[...new Set(on.map((x) => x.room || "Whole home"))].map((r) => [`Scope: ${r}`, ...on.filter((x) => (x.room || "Whole home") === r).map(itemText)])];
+}
+export const handoffWords = (j) => { const b = j.handoff?.body || ""; return j.items ? b.split(/\n\s*\n/).filter((x) => !/^Scope: /.test(x.trim())).join("\n\n") : b; };
 // "14 x 12" is 168 square feet. Only for whole-surface work, and only from a size somebody said.
 export function area(l) {
   if (!["Ceiling", "Floor", "Tile"].includes(l.section)) return "";
@@ -95,9 +107,11 @@ export function area(l) {
 export function brief(j, extra = {}) {
   const now = scopeNow(j), all = [...now.lines, ...now.missing.map((m) => ({ size: "", note: "", ...m }))];
   const m = { ...Object.fromEntries((j.added || []).map((l) => [l.id, "in"])), ...j.marks }, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: (j.notesFor || {})[l.id] ?? l.note ?? "" }));
+  // Once there's a list, the list is the truth: what they left out of it is out, and what they added is in.
+  const its = j.items ? itemsNow(j) : [], cut = (id) => its.some((x) => x.line === id) && its.every((x) => x.line !== id || x.mark === "no"), more = its.filter((x) => x.id[0] === "x").map((x) => ({ id: x.id, room: x.room, section: x.section, work: `${x.action} ${x.item}`, size: x.qty === "" ? "" : `${x.qty} ${x.unit}`, note: "" }));
   return {
     name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
-    inEstimate: pick((x) => x === "in" || x === "caught"), leftOut: pick((x) => x === "no"), undecided: pick((x) => !x),
+    inEstimate: [...pick((x) => x === "in" || x === "caught").filter((l) => !cut(l.id)), ...more], leftOut: [...pick((x) => x === "no"), ...pick((x) => x === "in" || x === "caught").filter((l) => cut(l.id))], undecided: pick((x) => !x),
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),
     touches: (j.touches || []).slice(-6).map(({ at, to, text }) => ({ on: String(at).slice(0, 10), to, message: String(text || "").slice(0, 1200) })),
@@ -124,22 +138,10 @@ export function needs(jobs, now = new Date()) {
       const last = [j.sentAt, ...(j.touches || []).filter((t) => t.to === "homeowner").map((t) => t.at)].sort((a, b) => new Date(a) - new Date(b)).at(-1), days = weekdaysSince(last, now);
       if (days >= QUIET) { calls.push({ kind: "call", id: j.id, who: j.people?.homeowner || j.name || "the homeowner", job: j.name, price: +j.price || 0, days, about: j.people?.cares?.[0]?.what || "" }); continue; }
     }
-    const n = nextFor(j); if (n && !n.idle) todo.push({ kind: "do", id: j.id, job: j.name || "Untitled job", price: +j.price || 0, step: n.step, text: n.text });
+    const n = nextFor(j); if (n && !n.idle) todo.push({ kind: "do", id: j.id, job: j.name || "Untitled job", price: +j.price || 0, step: n.step, text: n.text, ...(n.left !== undefined ? { left: n.left } : {}) });
   }
   return [...calls.sort((a, b) => b.price - a.price), ...todo];
 }
-// Finished work, counted from the jobs themselves.
-export function finished(jobs) {
-  const out = [], s = (n) => (n === 1 ? "" : "s");
-  for (const j of jobs) {
-    const add = (step, tab, text) => out.push({ id: j.id, job: j.name || "Untitled job", step: tab, text, at: j.did?.[step] || j.createdAt }), miss = j.scope?.missing?.length || 0;
-    if (j.scope) add("scope", "check", `Wrote ${j.scope.lines.length} scope line${s(j.scope.lines.length)}${miss ? ` and found ${miss} thing${s(miss)} nobody said out loud` : ""}`);
-    if (j.items) { const n = j.items.items.length, m = j.items.items.filter((x) => x.how && x.how !== "as said").length; add("items", "items", `Broke the scope into ${n} item${s(n)}${m ? ` and worked out ${m} size${s(m)}` : ""}`); }
-    if (j.handoff) add("handoff", "handoff", "Wrote the project manager's handoff");
-  }
-  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-}
-
 // ---------- find anything anyone said, on any job ----------
 export function find(jobs, q) {
   const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8), out = []; if (!words.length) return out;
@@ -147,7 +149,7 @@ export function find(jobs, q) {
   const cut = (t) => { const i = t.toLowerCase().indexOf(words[0]), a = Math.max(0, i - 50); return (a ? "…" : "") + t.slice(a, a + 160).trim() + (t.length > a + 160 ? "…" : ""); };
   for (const j of jobs) {
     const now = scopeNow(j), rows = [["walk", "Said on the walk", String(j.transcript || "").split("\n")], ["walk", "Your notes", [...String(j.notes || "").split("\n"), ...(j.log || []).map((x) => x.text)]], ["walk", "Promised", (j.people?.promises || []).map((p) => p.what + (p.due ? `, ${p.due}` : ""))],
-      ["check", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["items", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
+      ["estimate", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["estimate", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
     const got = [], seen = new Set(); if (hit(j.name || "")) got.push({ step: "", where: "", text: "" });
     for (const [step, where, list] of rows) { let n = 0; for (const t of list) if (n < 2 && t.trim() && hit(t) && !seen.has(t)) { seen.add(t); n++; got.push({ step, where, text: cut(t.trim()) }); } }
     out.push(...got.slice(0, 5).map((g) => ({ id: j.id, name: j.name || "Untitled job", ...g }))); if (out.length > 30) break;

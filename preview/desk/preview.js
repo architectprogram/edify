@@ -70,12 +70,12 @@ const io = {
     start(onText, onEnd) { off.forEach((f) => f?.()); off = [dict.onFinal(({ text }) => onText(text.trim())), dict.onState(({ state, reason }) => { if (state === "idle") onEnd(reason === "not_granted" ? "The microphone is blocked. Type or paste instead." : ""); })].map((f) => (typeof f === "function" ? f : null)); dict.start().catch(() => onEnd("The microphone didn't start. Type or paste instead.")); }, stop() { dict.stop?.().catch?.(() => {}); } }; },
 };
 
-const TAG = { ex: "Made-up company. Start with Maria: her answers were written ahead so you can see the whole path. Anything new you add is read by the real AI.", me: "Your jobs, saved to this page and read by the real AI on your Claude account." };
+const TAG = { ex: "Made-up company. Open Maria to see a whole job.", me: "Your own jobs, saved and read by the real AI." };
 const app = start(io);
 const flip = (me) => { S = me ? ME : EX; $("#sw-me").setAttribute("aria-pressed", me); $("#sw-ex").setAttribute("aria-pressed", !me); $("#tag").textContent = TAG[me ? "me" : "ex"]; };
 flip(false);
 for (const [b, me] of [["#sw-ex", false], ["#sw-me", true]]) $(b).onclick = () => { flip(me); if (location.hash && location.hash !== "#home") location.hash = "home"; else app.refresh(); };
-const lab = () => { $("#lab").hidden = /^#(job|rhythm|company)/.test(location.hash); }; addEventListener("hashchange", lab); lab();
+const lab = () => { $("#lab").hidden = !/^#(setup|rhythm|company)/.test(location.hash); }; addEventListener("hashchange", lab); lab();
 
 // ---------- the seven tests ----------
 $("#run").onclick = async (e) => {

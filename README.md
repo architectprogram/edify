@@ -77,14 +77,15 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 An AI partner for the estimator, from the front door to the signature. Page: `/portal/desk/`. API: `/api/desk/*`.
 **Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
 
-1. **Walk**: paste, upload or talk in the walkthrough. Returns the homeowner's story, what they care about, every promise made, and one coaching point.
-2. **Scope**: room by room in the estimator's own words, with what nobody said out loud and what still has to be measured. Every fix teaches it.
-3. **Items**: the approved scope broken into plain-word items to enter in Xactimate by hand, ticked off as they go in. The AI picks how each is measured. The code does the math, and only on sizes somebody said. No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`).
-4. **Budget**: the person types labor and material totals by trade (the trades come from the items). Plain math in `logic.js` (`budget`, same as the labor budget sheet) shows the most each trade can cost and the margin left. `brief()` never carries these totals, so the AI never sees a price.
-5. **Handoff**: the project manager's page in the contractor's own name, logo and color, saved as a PDF (`pdf.js`, no library). It shows what each trade can cost and never the price or margin.
-6. **Numbers**: sent time, price, minutes on site and writing, result, QC and PM budget. Saved to the client's metric log and to the scorecard on the first page (close rate x average job / hours per estimate).
+Two pages, **Jobs** and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
 
-Four places around the jobs: **Today** (the biggest open jobs that have gone quiet, the next thing to write, the scorecard, what's been done), **Jobs** (a board by where each stands), **How I work**, and **Company** (paper, goal, shares kept; stored at `deskrhythm/<clientId>/company`). **Find** (the `/` key) searches every walkthrough, note, scope, item and handoff. Notes added after the walk are read by the steps that come after. Nothing is shared between companies.
+1. **Read the walkthrough**: paste, upload or talk it in. What the homeowner cares about and every promise made stay in the side panel for the whole job.
+2. **A few quick questions**: the things nobody said out loud, one at a time. The last answer writes the item list and the handoff.
+3. **Estimate**: one list, worked top to bottom beside Xactimate by hand. The current item opens up with its size and the words behind it, and copies its name. The AI picks how each is measured. The code does the math, only on sizes somebody said or typed ("22 x 8"). No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`). In Chrome or Edge on a computer, "Float over Xactimate" keeps the current item in a small window on top (Document Picture-in-Picture; it can't run inside a frame, so the preview on claude.ai hides it).
+4. **Budget**: the person types labor and material totals by trade. Plain math in `logic.js` (`budget`, same as the labor budget sheet). `brief()` never carries these totals, so the AI never sees a price.
+5. **Handoff**: the project manager's page in the contractor's own name, logo and color, saved as a PDF (`pdf.js`, no library). Its scope always matches the list (`handoffNow`). It shows what each trade can cost and never the price or margin.
+
+"I sent it" asks for the total and the minutes, and fills in the rest. That feeds the client's metric log and the numbers beside the job list (close rate x average job / hours per estimate). **Your way** holds the paper, the shares kept (`deskrhythm/<clientId>/company`), and everything it has learned about how this estimator works. Fixing an item is what teaches it; filling in a missing size isn't. Nothing is shared between companies.
 The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down.
 
 **Look**: black, blue and white (`desk.css`). Blue marks only the work in the scope and the next action. Movement only shows what changed, and is off when the device asks for less motion.
