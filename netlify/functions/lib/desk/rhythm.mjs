@@ -89,4 +89,4 @@ export function rhythmFor(r, job = "") {
   return { lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
 // What the screen shows.
-export const rhythmView = (r) => { const s = shape(r); return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, proposed: s.proposed, questions: QUESTIONS.map(({ id, q, a }) => ({ id, q, a: a.map(([t]) => t), done: !!s.answers[id] })), examples: s.examples.map(({ walk, mine, ...e }) => e) }; };
+export const rhythmView = (r) => { const s = shape(r); return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, proposed: s.proposed, questions: QUESTIONS.map(({ id, q, a }) => ({ id, q, a: a.map(([t]) => t), done: !!s.answers[id], pick: a.findIndex(([, line]) => line === s.rules.find((r) => r.id === s.answers[id])?.text) })), examples: s.examples.map(({ walk, mine, ...e }) => e) }; };

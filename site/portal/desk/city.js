@@ -62,7 +62,7 @@ export function city(T, sky, get) {
     for (const o of nearby) { o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
   }
 
-  let pins = [], held = "", dive = 0, to = 0, target = null, clock = 0; const look = new T.Vector3(), eye = new T.Vector3(), wantLook = new T.Vector3(), wantEye = new T.Vector3(), v = new T.Vector3();
+  let pins = [], held = "", pace = 1.5, dive = 0, to = 0, target = null, clock = 0; const look = new T.Vector3(), eye = new T.Vector3(), wantLook = new T.Vector3(), wantEye = new T.Vector3(), v = new T.Vector3();
   const pinOf = (id) => pins.find((p) => p.id === id);
   // Everything you have, in one look: back up until home and every job is clear of the words.
   let dx = 0, dz = 0, zoom = 1, framed = "", cx = 0, cz = 0, back = 200;
@@ -90,12 +90,12 @@ export function city(T, sky, get) {
     hold(id) { held = id; },
     // Dragging and zooming, in pixels.
     push(px, py, by, h) { const u = (back * zoom * 0.573) / h; held = ""; dx = Math.max(-420, Math.min(420, dx - px * u)); dz = Math.max(-420, Math.min(420, dz - py * u * 1.5)); zoom = Math.max(40 / back, Math.min(Math.max(1300, back) / back, zoom * by)); },
-    go(id, back) { const p = pinOf(id); target = p || null; if (!p) return false; around(p.x, p.z); to = back ? 0 : 1; if (back) dive = 1; return true; },
+    go(id, back, secs = 1.5) { pace = secs; const p = pinOf(id); target = p || null; if (!p) return false; around(p.x, p.z); to = back ? 0 : 1; if (back) dive = 1; return true; },
     rest() { dive = to = 0; target = null; },
     // Moves one step and says where each job is on the screen. Returns true while there is more to see.
     frame(dt, still, small, w, h) {
       clock += still ? 0 : dt; U.uT.value = clock; reveal = still ? 1 : Math.min(1, reveal + dt / 2.6); U.uR.value = 20 + (1 - (1 - reveal) ** 2.2) * 760;
-      overview(small, w, h); if (dive !== to) dive = still ? to : to ? Math.min(1, dive + dt / 1.5) : Math.max(0, dive - dt / 1.5);
+      overview(small, w, h); if (dive !== to) dive = still ? to : to ? Math.min(1, dive + dt / pace) : Math.max(0, dive - dt / pace);
       if (dive > 0 && target) { const e = dive < 0.5 ? 4 * dive ** 3 : 1 - (-2 * dive + 2) ** 3 / 2; wantLook.lerp(v.set(target.x, 0.05, target.z), Math.min(1, e * 1.5)); const d0 = wantEye.distanceTo(wantLook), d = Math.exp(Math.log(d0) * (1 - e) + Math.log(2.6) * e); v.subVectors(wantEye, wantLook).normalize(); v.y = v.y * (1 - e) + 0.32 * e; v.normalize(); wantEye.copy(wantLook).addScaledVector(v, d); look.copy(wantLook); eye.copy(wantEye); }
       else if (!eye.lengthSq() || still) { look.copy(wantLook); eye.copy(wantEye); if (!still) eye.multiplyScalar(1.7); }
       else { const k = 1 - Math.exp(-dt * 1.7); look.lerp(wantLook, k); eye.lerp(wantEye, k); }

@@ -5,6 +5,9 @@ import { atlas } from "./locate.js";
 import { handoffPdf } from "./pdf.js";
 
 const ACTIONS = ["Take out", "Replace", "Take out and replace", "Detach and reset", "Install", "Repair", "Clean", "Seal", "Paint", "Move and store", "Protect", "Labor"];
+// The calls the welcome asks about, each one in the room it belongs to. The rest wait in Your way.
+const ASK = [["cut", "Living room"], ["paint", "Bedroom"], ["floor", "Dining room"], ["cab", "Kitchen"], ["talk", ""]];
+const STEPS = ["open", "meet", "look", ...ASK.map(([id]) => id), "goal", "city", "ready"];
 const LOSS = ["Water", "Fire", "Storm", "Mold", "Other"];
 const KIND = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
 const TITLE = { estimate: "Estimate", budget: "Budget", handoff: "PM handoff", walk: "Job walk", compare: "Yours and mine" };
@@ -51,20 +54,53 @@ export function start(io) {
       ${!jobs.length ? `<ol class="how">${[["Walk the job", "Their story first. Then measure and talk it out loud, ceiling to floor."], ["Answer a few questions", "The little stuff that gets left on the table."], ["Get your scope, budget and PM handoff", "Your logo on it, ready for your crew."]].map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>` : `
       ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}<ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${rows.map(row).join("")}</ul>
       ${stats ? fold("numbers", "Your numbers", `<dl class="stats">${stats}</dl>`) : ""}`}
-      ${H.admin ? access() : ""}${onMap ? '<p class="credit">Map from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://overturemaps.org">Overture Maps</a></p>' : ""}</div></div>`;
+      ${H.admin ? access() : ""}${CREDIT()}</div></div>`;
   }
+  const CREDIT = () => (onMap ? '<p class="credit">Map from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://overturemaps.org">Overture Maps</a></p>' : "");
   // Their zip code puts their real city behind the board, with a house on it for every job.
   const where = () => (editing === "zip" || !H.co?.zip ? `<form class="zip" data-zip><input id="c-zip" value="${esc(H.co?.zip || "")}" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="Your zip code" aria-label="Your zip code" autocomplete="postal-code" required><button>Show my city</button></form>` : `<p class="lead">${town ? `${esc(town.city)}, ${esc(town.state)}` : esc(H.co.zip)} <button class="text in-line" data-do="edit" data-id="zip">Change</button></p>`);
   const fold = (id, title, inside) => `<details class="fold" data-fold="${id}" ${open.has(id) ? "open" : ""}><summary>${title}</summary><div>${inside}</div></details>`;
   const access = () => `<section class="sect"><h2>EDIFY only</h2><p class="mute">${H.open ? `On for ${esc(H.company || "this client")}${H.desk.until ? " through " + nice(H.desk.until) : ""}, ${H.desk.plan === "monthly" ? "paid monthly" : "part of the 30 days"}.` : `Off for ${esc(H.company || "this client")}. They see nothing until you turn it on.`} ${H.use ? `${H.use.runs} of ${H.use.of} reads used this month.` : ""}</p>
       <div class="acts"><button data-do="access" data-v="program">Turn on for 30 days</button><button data-do="access" data-v="monthly">Turn on monthly</button>${H.open ? '<button class="text" data-do="access" data-v="off">Turn off</button>' : ""}</div></section>`;
 
+  // ---------- the welcome: the first time anyone sits down. The house behind it goes up as they answer (street.js). ----------
+  let boot = null; // which step, or null once they're in
+  function welcome() {
+    const s = STEPS[boot], c = H.co, back = boot ? '<button type="button" class="text" data-do="bootback">Back</button>' : "", hi = c.first ? `, ${esc(c.first)}` : "";
+    const page = (when, title, lead, inside, go) => `<form class="boot" data-boot>${when ? `<p class="when">${when}</p>` : ""}<h1>${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ""}${inside}${go ? `<div class="acts"><button class="go big">${go}</button>${back}</div>` : ""}</form>`;
+    const ask = ASK.findIndex(([id]) => id === s), body = {
+      open: () => page("", "Pull up a chair.", "You take care of the people. I'll take the desk work. Give me two minutes and I'll know how you like it done.", `<div class="acts"><button class="go big">Turn the lights on</button><button type="button" class="text" data-do="bootskip">Skip this for now</button></div>`),
+      meet: () => page("", "Who am I working with?", "", `<div class="form"><label>Your first name<input id="c-first" value="${esc(c.first)}" autocomplete="given-name" maxlength="40"></label><label>Your company<input id="c-name" value="${esc(c.name)}" autocomplete="organization" maxlength="80"></label></div>`, "That's me"),
+      look: () => page(c.first ? `Good to meet you${hi}.` : "", "Make it look like yours.", "It goes on every PDF you send. Your sign goes up in front of every house you win, too.", company("welcome"), "Looks good"),
+      goal: () => page(`That's how I'll write it${hi}.`, "What are we shooting for?", "I'll keep score so you don't have to.", `<div class="form"><div class="row"><label>Signed work each month<input id="c-goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label><label>Margin you want<span class="pc"><input id="c-target" inputmode="decimal" value="${c.target}"></span></label></div></div>`, "Let's go get it"),
+      city: () => page("Last one.", "Where's home?", "Every job you walk goes up on your own map.", `<div class="form"><label>Your zip code<input id="c-zip" value="${esc(c.zip)}" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label></div>`, "Show me my city"),
+      ready: () => page(`The lights are on${hi}.`, onMap && town ? `${esc(town.city)}, ${esc(town.state)}` : "You're all set.", real().length ? "Your jobs are right where you left them." : "Every job you walk puts a house on this map. Let's go get the first one.", `<div class="acts"><button type="button" class="go big" data-do="bootjob">Walk my ${real().length ? "next" : "first"} job</button><button type="button" class="text" data-do="bootdone">Go to the Job Board</button></div>${CREDIT()}`),
+    }[s] || (() => { const q = R.questions.find((x) => x.id === s); return page(ask ? `${ask + 1} of ${ASK.length}` : "How do you call it? No wrong answers.", esc(q.q), "", `<div class="opts tall">${q.a.map((a, i) => `<button type="button" data-key="${i + 1}" data-do="bootpick" data-i="${i}" ${q.pick === i ? 'aria-pressed="true"' : ""}>${esc(a)}</button>`).join("")}</div><div class="acts"><button type="button" class="text" data-do="bootnext">${q.done ? "Keep what I said" : "Ask me later"}</button>${back}</div>`); });
+    return `<div class="body"><div class="in">${oops()}${body()}</div></div>`;
+  }
+  function step(n) { boot = Math.max(0, Math.min(STEPS.length - 1, n)); error = ""; draw(true); if (matchMedia("(pointer:fine)").matches) app.querySelector(".boot input:not([type=file]):not([type=color])")?.focus({ preventScroll: true }); }
+  // What each step does when they move on. Everything is saved as they go.
+  const BOOT = {
+    async meet() { H.co = await io.company({ first: $("#c-first").value, name: $("#c-name").value }); },
+    async look() { H.co = await io.company({ phone: $("#c-phone").value, line: $("#c-line").value, color: $("#c-color").value }); },
+    async goal() { H.co = await io.company({ goal: $("#c-goal").value, target: $("#c-target").value }); },
+    async city() {
+      const zip = $("#c-zip").value.trim(), b = app.querySelector(".boot .go"); if (!/^\d{5}$/.test(zip)) { toast("That needs five numbers."); return false; }
+      b.textContent = "Finding it"; b.disabled = true; const at = await map.home(zip).catch(() => undefined);
+      if (at === null) { b.textContent = "Show me my city"; b.disabled = false; toast("I can't find that zip code."); return false; }
+      H.co = await io.company({ zip, welcomed: true }); await locate().catch(() => {});
+    },
+  };
+  const onward = async () => { const now = boot; if ((await BOOT[STEPS[now]]?.()) !== false && boot === now) step(now + 1); };
+  const bootScene = () => { const s = STEPS[boot], n = ASK.findIndex(([id]) => id === s), rooms = ASK.map(([, r]) => r).filter(Boolean), i = STEPS.indexOf(s), done = i >= STEPS.indexOf("goal"); return { jobs: [{ id: "porch", rooms, state: done ? "signed" : "new" }], focus: "porch", open: !done, marks: n < 0 ? {} : Object.fromEntries(rooms.map((r, k) => [r, k < n ? "done" : k === n ? "now" : ""])), city: s === "ready" && onMap, slow: 5, boot: { dark: s === "open", walls: i > 1, sign: i > 0, cam: s === "open" ? "table" : s === "meet" || s === "look" ? "sign" : "" } }; };
+  const brandOf = (c) => ({ name: c.name, logo: c.logo, phone: c.phone, color: c.color, ink: inkOf(c.color) === c.color ? "#fff" : "#10161B" });
+
   // ---------- your way: the paper, the shares, and how they write ----------
   const letter = (c) => `<div class="lh" style="--co:${c.color};--ci:${inkOf(c.color)}"><div class="id">${c.logo ? `<img src="${c.logo}" alt="${esc(c.name || "Your logo")}">` : `<b>${esc(c.name || "Your company")}</b>`}</div><p>${[c.logo && c.name, c.phone, c.line].filter(Boolean).map(esc).join("<br>")}</p></div>`;
-  const company = () => { const c = H.co; return `<div class="form"><div class="paper mini" id="mini">${letter(c)}</div>
-        <div class="acts"><button data-do="picklogo">${c.logo ? "Change the logo" : "Add your logo"}</button><input type="file" id="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>${c.logo ? '<button class="text" data-do="nologo">Remove it</button>' : ""}<label class="sw2"><input type="color" id="c-color" data-co="color" value="${esc(c.color)}"><span>Your color</span></label></div>
-        <div class="row"><label>Company name<input id="c-name" data-co="name" value="${esc(c.name)}" autocomplete="organization"></label><label>Phone<input id="c-phone" data-co="phone" value="${esc(c.phone)}" inputmode="tel" autocomplete="tel"></label></div>
-        <div class="row"><label>License or website<input id="c-line" data-co="line" value="${esc(c.line)}"></label><label>Signed work you want each month<input id="c-goal" data-co="goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label></div></div>`; };
+  const company = (at) => { const c = H.co, first = at === "welcome"; return `<div class="form"><div class="paper mini" id="mini">${letter(c)}</div>
+        <div class="acts"><button type="button" data-do="picklogo">${c.logo ? "Change the logo" : "Add your logo"}</button><input type="file" id="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>${c.logo ? '<button type="button" class="text" data-do="nologo">Remove it</button>' : ""}<label class="sw2"><input type="color" id="c-color" data-co="color" value="${esc(c.color)}"><span>Your color</span></label></div>
+        ${first ? "" : `<div class="row"><label>Your first name<input id="c-first" data-co="first" value="${esc(c.first)}" autocomplete="given-name"></label><label>Company name<input id="c-name" data-co="name" value="${esc(c.name)}" autocomplete="organization"></label></div>`}
+        <div class="row"><label>Phone<input id="c-phone" data-co="phone" value="${esc(c.phone)}" inputmode="tel" autocomplete="tel"></label><label>License or website<input id="c-line" data-co="line" value="${esc(c.line)}"></label></div>${first ? "" : `<label>Signed work you want each month<input id="c-goal" data-co="goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label>`}</div>`; };
   const shares = () => { const c = H.co, pc = (k, v, label) => `<label>${label}<span class="pc"><input inputmode="decimal" data-co="${k}" id="c-${k.replace(/\W/g, "")}" value="${v}"></span></label>`;
     return `<p class="lead">The share of each trade's labor you keep. The rest is the most you pay the trade. Insulation, cleaning and general are guesses until you set them.</p><div class="form pcs">${Object.keys(KEEP).map((t) => pc("keep." + t, c.keep[t], t)).join("")}${pc("material", c.material, "Material")}${pc("op", c.op, "Overhead and profit")}${pc("sub", c.sub, "Markup on a sub")}${pc("target", c.target, "Margin you want")}</div>`; };
   const teach = () => { const done = H.jobs.filter((j) => j.blind), n = done.reduce((a, j) => a + j.blind.got, 0), of = done.reduce((a, j) => a + j.blind.of, 0), kept = new Set(R.examples.map((e) => e.job || e.id)), gone = R.examples.filter((e) => !done.some((j) => j.id === e.job));
@@ -79,7 +115,7 @@ export function start(io) {
     return `<div class="body"><div class="in">${head(`${f ? `Last job, you left ${f.right} of ${f.of} lines alone.` : "Every line you fix makes the next one sound more like you."}`)}${oops()}
       ${p ? noticed(p)
       : q ? `<section class="deck"><p class="when">Question ${n + 1} of ${R.questions.length}</p><h2>${esc(q.q)}</h2><div class="opts">${q.a.map((a, i) => `<button data-key="${i + 1}" data-do="answer" data-q="${q.id}" data-i="${i}">${esc(a)}</button>`).join("")}${own ? "" : `<button data-key="${q.a.length + 1}" data-do="own">It depends</button>`}</div>${own ? `<div class="form"><label>How do you call it?<textarea id="f-own" rows="3"></textarea></label><div class="acts"><button class="go" data-do="answer" data-q="${q.id}">Save it</button></div></div>` : ""}<button class="text" data-do="answer" data-q="${q.id}" data-i="-1">Skip</button></section>` : ""}
-      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "What I've learned from your jobs", teach())}${fold("rules", "How you work", rules())}</div></div></div>`;
+      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "What I've learned from your jobs", teach())}${fold("rules", "How you work", rules())}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
   }
 
   // ---------- a job ----------
@@ -97,11 +133,11 @@ export function start(io) {
     if (d.mine) open.add("mine");
     return `<div class="form intake">${who("f", d.owner || {})}
         <label>The job walk<textarea id="f-transcript" rows="12" placeholder="Paste it from Plaud, or tell it like you'd tell me.">${esc(d.transcript)}</textarea></label>
-        <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden>${io.sample && !d.transcript ? '<button class="text" data-do="sample">Try a sample</button>' : ""}</div>
+        <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden></div>
         ${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
         <label class="tick"><input type="checkbox" id="f-consent" ${d.consent ? "checked" : ""}><span>Everyone there said yes to the note taker, or I didn't run one.</span></label>
         <div class="acts"><button class="go big" data-do="listen">Build the scope</button></div><p class="mute">Their name and address stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div>
-        <details class="more"><summary>Add details</summary><div class="form"><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || "")}" placeholder="First name" autocomplete="off"></label></div>
+        <details class="more"><summary>Add details</summary><div class="form"><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || H.co?.first || "")}" placeholder="First name" autocomplete="off"></label></div>
         <label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label></div></details></div>`;
   }
 
@@ -165,9 +201,9 @@ export function start(io) {
   const answer = (b) => (b.margin === null ? `<h2>Put each trade in its bucket</h2><p class="lead">I'll show you the most you can pay on each one. Your prices are never read by the AI.</p>` : `<h2>You keep ${(Math.round(b.margin * 10) / 10).toFixed(b.margin % 1 ? 1 : 0)}%, ${usd(b.profit)}</h2><p class="lead">${b.short > 0.5 ? `${usd(b.short)} short of your ${b.target}%.` : `That clears your ${b.target}%.`} The price is ${usd(b.price)} before tax, and the job can cost up to ${usd(b.cost)}.</p>`);
   const limits = (r) => (!r.set ? "" : r.sub ? `Pay <b>${usd(r.pay)}</b>` : [r.labor && `Pay up to <b>${usd(r.pay)}</b>`, r.material && `Buy for up to <b>${usd(r.buy)}</b>`].filter(Boolean).join("<br>"));
   function budgetTab() {
-    const b = budget(J, H.co), v = (n) => (n ? n.toLocaleString("en-US") : ""), rest = Object.keys(KEEP).filter((t) => !b.rows.some((r) => r.trade === t)), ex = !b.set && io.exampleBudget?.(J.id);
+    const b = budget(J, H.co), v = (n) => (n ? n.toLocaleString("en-US") : ""), rest = Object.keys(KEEP).filter((t) => !b.rows.some((r) => r.trade === t));
     const box = (r, k, label) => `<label><span>${label}</span><input inputmode="decimal" id="b-${r.trade.replace(/\W/g, "")}-${k}" data-b="${k}" data-t="${esc(r.trade)}" value="${v(r[k])}" placeholder="$" aria-label="${esc(r.trade)}, ${label.toLowerCase()}"></label>`;
-    return `<div class="ans" id="ans" aria-live="polite">${answer(b)}</div>${ex ? '<div class="acts"><button data-do="examplebudget">Fill in made-up totals</button></div>' : ""}
+    return `<div class="ans" id="ans" aria-live="polite">${answer(b)}</div>
       <ul class="bud">${b.rows.map((r) => `<li data-r="${esc(r.trade)}" class="${r.sub ? "sub" : ""}"><div><b>${esc(r.trade)}</b><button class="text" data-do="sub" data-t="${esc(r.trade)}" aria-pressed="${r.sub}">${r.sub ? "Sub's bid" : "My crew"}</button></div>${r.sub ? box(r, "bid", "Their bid") : box(r, "labor", "Labor") + box(r, "material", "Material")}<p class="lim">${limits(r)}</p></li>`).join("")}</ul>
       <div class="budx">${rest.length ? `<label>Add a trade<select id="b-add"><option value="">Pick one</option>${rest.map((t) => `<option>${esc(t)}</option>`).join("")}</select></label>` : ""}<label>Overhead and profit<span class="pc"><input id="b-op" inputmode="decimal" value="${b.op}"></span></label></div>`;
   }
@@ -232,8 +268,8 @@ export function start(io) {
   // ---------- wiring ----------
   // Movement plays when you arrive somewhere (top) or when something was just added (fresh), never on a plain redraw.
   let settle = 0, fresh = "", learned = "";
-  const view = () => (J ? "home" : R && /^#(setup|rhythm|company)$/.test(location.hash) && (H.open || H.admin) ? "setup" : "home");
-  function places() { const el = $("#places"); if (!el) return; el.innerHTML = H && (H.open || H.admin) ? `${[["home", "Job Board"], ["setup", "Your way"]].map(([k, t]) => `<a href="#${k}" ${view() === k ? 'aria-current="page"' : ""}>${t}${k === "setup" && R?.proposed.length ? '<i class="dot" title="Something to check"></i>' : ""}</a>`).join("")}<button data-find aria-label="Find anything on any job">Find<kbd>/</kbd></button>` : ""; }
+  const view = () => (J ? "home" : boot !== null ? "boot" : R && /^#(setup|rhythm|company)$/.test(location.hash) && (H.open || H.admin) ? "setup" : "home");
+  function places() { const el = $("#places"); if (!el) return; el.innerHTML = H && (H.open || H.admin) && view() !== "boot" ? `${[["home", "Job Board"], ["setup", "Your way"]].map(([k, t]) => `<a href="#${k}" ${view() === k ? 'aria-current="page"' : ""}>${t}${k === "setup" && R?.proposed.length ? '<i class="dot" title="Something to check"></i>' : ""}</a>`).join("")}<button data-find aria-label="Find anything on any job">Find<kbd>/</kbd></button>` : ""; }
   // The house behind the page: which one, whether the roof is off, and which rooms are lit.
   let view3 = null, held = "", town = null, onMap = false; const map = atlas((path) => fetch(new URL("./map/" + path, import.meta.url)).then((r) => { if (!r.ok) throw new Error(path); return r.json(); })), found = new Map();
   const pins = document.createElement("div"); pins.id = "pins"; app.before(pins);
@@ -248,8 +284,9 @@ export function start(io) {
     if (!onMap) return; const jobs = real().filter((j) => j.owner?.address);
     for (const j of jobs) { const a = j.owner.address, k = town.zip + a; if (!found.has(k)) found.set(k, await map.find(a, town).catch(() => null)); } if (me !== turn) return;
     const on = jobs.map((j) => ({ ...found.get(town.zip + j.owner.address), id: j.id, j })).filter((p) => p.lat);
-    pins.innerHTML = on.map(({ id, j, exact }) => `<button hidden data-pin="${id}" class="${j.outcome === "signed" ? "lit" : ""} ${exact ? "" : "about"} ${id === held ? "on" : ""}" title="${exact ? esc(j.owner.address) : "My best guess. Add the full address with the zip to put it on the exact spot."}" aria-label="Open ${esc(j.name)}">${HOUSE}<span>${esc(j.owner.last || j.name)}</span></button>`).join(""); pins.className = on.length > 9 ? "many" : "";
-    view3.pins(on.map(({ id, lat, lon }) => ({ id, lat, lon })));
+    const mark = !on.length && H.co.name ? `<button hidden disabled data-pin="porch" class="lit home">${HOUSE}<span>${esc(H.co.name)}</span></button>` : "";
+    pins.innerHTML = mark + on.map(({ id, j, exact }) => `<button hidden data-pin="${id}" class="${j.outcome === "signed" ? "lit" : ""} ${exact ? "" : "about"} ${id === held ? "on" : ""}" title="${exact ? esc(j.owner.address) : "My best guess. Add the full address with the zip to put it on the exact spot."}" aria-label="Open ${esc(j.name)}">${HOUSE}<span>${esc(j.owner.last || j.name)}</span></button>`).join(""); pins.className = on.length > 9 ? "many" : "";
+    view3.pins([{ id: "porch", lat: town.lat, lon: town.lon }, ...on.map(({ id, lat, lon }) => ({ id, lat, lon }))]);
   }
   const hold = (id) => { held = id; view3?.focus(id); for (const x of app.querySelectorAll(".board a")) x.classList.toggle("on", x.dataset.house === id); for (const b of pins.children) b.classList.toggle("on", b.dataset.pin === id); };
   // Drag the map to move it. Pinch or scroll to get closer.
@@ -263,15 +300,15 @@ export function start(io) {
   const roomsOf = (j) => [...new Set((j.items ? itemsNow(j) : [...(j.scope?.lines || []), ...(j.scope?.missing || [])]).map((x) => x.room).filter((x) => x && x !== W))];
   const houseOf = (j) => ({ id: j.id, rooms: roomsOf(j), state: j.outcome === "signed" ? "signed" : j.sentAt && !j.outcome ? "out" : "new" });
   function scene() {
-    if (!view3 || !H) return; const by = new Map(H.jobs.filter((j) => !isBlank(j)).map((j) => [j.id, j])); if (J) by.set(J.id, J);
+    if (!view3 || !H) return; const brand = brandOf(H.co); if (!J && boot !== null) return view3.set({ ...bootScene(), brand }); const by = new Map(H.jobs.filter((j) => !isBlank(j)).map((j) => [j.id, j])); if (J) by.set(J.id, J);
     const ids = [...order.filter((id) => by.has(id)), ...[...by.keys()].filter((id) => !order.includes(id))], marks = {}, up = J?.scope && !J.items ? calls(J)[0] : null;
     if (J?.items) { const list = liveRows(), cur = tab === "estimate" ? current() : null; for (const r of roomsOf(J)) marks[r] = list.filter((x) => x.room === r).every((x) => x.mark === "in") ? "done" : "todo"; if (cur?.room && marks[cur.room]) marks[cur.room] = "now"; } else if (J?.scope) { for (const r of roomsOf(J)) marks[r] = "todo"; if (up?.room) marks[up.room] = "now"; }
-    view3.set({ jobs: ids.map((id) => houseOf(by.get(id))), focus: J ? J.id : held && ids.includes(held) ? held : lead, open: !!J && !!(J.scope || busy), marks, walking: !!busy && !!J, view: J || view() !== "setup" ? "" : "wide", city: onMap && !J && view() === "home" });
+    view3.set({ brand, jobs: ids.map((id) => houseOf(by.get(id))), focus: J ? J.id : held && ids.includes(held) ? held : lead, open: !!J && !!(J.scope || busy), marks, walking: !!busy && !!J, view: J || view() !== "setup" ? "" : "wide", city: onMap && !J && view() === "home" });
   }
   const near = (e) => { const a = e.target.closest?.("[data-house]"); if (!a || J || a.dataset.house === held) return; hold(a.dataset.house); };
   app.addEventListener("pointerover", (e) => e.pointerType === "mouse" && near(e)); app.addEventListener("focusin", near);
   const sky = document.createElement("canvas"); sky.id = "street"; sky.setAttribute("aria-hidden", "true"); document.body.prepend(sky); street(sky).then((v) => { view3 = v; sky.className = "on"; scene(); locate(); }).catch(() => sky.remove());
-  function draw(top) { document.body.dataset.map = onMap && !J && view() === "home" ? "on" : ""; document.body.dataset.at = J ? (J.items && tab === "file" && !busy ? "file" : "work") : view(); app.className = top ? "enter" : ""; app.innerHTML = J ? job() : view() === "setup" ? setup() : home(); places(); drawFloat(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), 1500); } }
+  function draw(top) { document.body.dataset.map = onMap && !J && (view() === "home" || (boot !== null && STEPS[boot] === "ready")) ? "on" : ""; document.body.dataset.bootAt = !J && boot !== null ? STEPS[boot] : ""; document.body.dataset.at = J ? (J.items && tab === "file" && !busy ? "file" : "work") : view(); app.className = top ? "enter" : ""; app.innerHTML = J ? job() : boot !== null ? welcome() : view() === "setup" ? setup() : home(); places(); drawFloat(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), boot !== null ? 5200 : 1500); } }
   // Between screens, the job's name travels from the list to the panel and back. Browsers that can't do this just switch.
   const carry = (id) => { for (const b of app.querySelectorAll(".board b")) b.style.viewTransitionName = ""; const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && a.querySelector("b"); if (el) el.style.viewTransitionName = "job"; };
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".body") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
@@ -304,6 +341,11 @@ export function start(io) {
   });
 
   const DO = {
+    bootnext: () => step(boot + 1), bootback: () => step(boot - 1), bootagain: () => step(0),
+    async bootpick(b) { const now = boot; for (const x of b.parentElement.children) x.setAttribute("aria-pressed", x === b); await keepRhythm({ answer: { q: STEPS[now], i: +b.dataset.i } }); if (boot === now) step(now + 1); },
+    async bootskip() { H.co = await io.company({ welcomed: true }); boot = null; draw(true); },
+    bootdone() { boot = null; H.co.welcomed = true; if (location.hash && location.hash !== "#home") location.hash = "home"; else draw(true); },
+    bootjob() { boot = null; return DO.new(); },
     async new() { const last = real()[0]?.estimator, empty = H.jobs.find(isBlank); J = empty ? await io.get(empty.id) : await io.create(); H.last = last; location.hash = "job-" + J.id; },
     async access(b) { const v = b.dataset.v, d = new Date(); d.setDate(d.getDate() + 30); await io.access({ on: v !== "off", plan: v === "monthly" ? "monthly" : "program", until: v === "program" ? localDay(d) : null }); H = await io.home(); draw(); toast("Saved"); },
     tab(b) { if (tab === "estimate" && J.items) study(); tab = b.dataset.v; error = editing = adding = ""; draw(true); },
@@ -312,7 +354,6 @@ export function start(io) {
     peek() { const p = $("#peek"), t = $("#f-transcript").value; if (!p.hidden) return void (p.hidden = true); if (!t.trim()) return toast("Paste the job walk first."); p.innerHTML = esc(cover(whoIs("f")).text(t)).replace(/(OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (m) => `<mark>${m.startsWith("OWNER") ? "name" : "address"}</mark>`); p.hidden = false; },
     async called(b) { b.disabled = true; await io.save(b.dataset.id, { touch: { to: "homeowner", text: "Called" } }); J = await io.get(b.dataset.id); keepY(draw); toast("Logged. I'll bug you again in a couple of days."); },
     async outcome(b) { const v = b.dataset.v; if (!sure(b, v === "signed" ? "Tap again if they signed" : "Tap again if you lost it")) return; await save({ outcome: v }); tab = "file"; draw(true); if (v === "signed") view3?.signed(J.id); toast(v === "signed" ? "Boom. They signed. Lights are on." : "Saved to your scorecard"); },
-    sample() { $("#f-first").value ||= "Maria"; $("#f-last").value ||= "Delgado"; $("#f-address").value ||= "214 Birch Lane, Example City"; $("#f-transcript").value = io.sample; $("#f-consent").checked = true; keepDraft(); $("[data-do=listen]").focus(); toast("A made-up job walk. Build it and see."); },
     async addlog() { const t = $("#f-log").value; if (!t.trim()) return toast("Write the note first."); await save({ log: { text: t } }); keepY(draw); toast("Saved"); },
     async droplog(b) { if (!sure(b, "Tap again to remove it")) return; await save({ dropLog: b.dataset.id }); keepY(draw); },
     pick(b) { focus = focus === b.dataset.id ? "" : b.dataset.id; editing = adding = ""; keepY(draw); },
@@ -328,7 +369,6 @@ export function start(io) {
     async float() { if (pip) return pip.close(); const w = await documentPictureInPicture.requestWindow({ width: 420, height: 330 }); for (const l of document.querySelectorAll('link[rel="stylesheet"]')) w.document.head.append(l.cloneNode()); w.document.title = "Second Chair"; w.document.addEventListener("click", press); w.document.addEventListener("keydown", sizeKey); w.addEventListener("pagehide", () => { pip = null; }); pip = w; drawFloat(); },
     sheet: () => sheet(),
     async sub(b) { const t = b.dataset.t, r = J.budget?.rows?.[t] || {}; await save({ budget: { rows: { [t]: { ...r, sub: !r.sub } } } }); keepY(draw); },
-    async examplebudget() { await save({ budget: { rows: io.exampleBudget(J.id) } }); keepY(draw); },
     picklogo() { $("#logo").click(); },
     async nologo() { H.co = await io.company({ logo: "" }); keepY(draw); },
     async pdf(b) {
@@ -419,8 +459,10 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || D.open || S.open) return; if (e.key === "Enter" && e.target.id === "f-price") return e.target.blur(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });
   app.addEventListener("input", (e) => {
     if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|last|first|address)$/.test(e.target.id)) keepDraft();
+    // Their name and color go on the sign while they type.
+    if (boot !== null && /^c-(name|phone|color)$/.test(e.target.id)) { const c = { ...H.co, [e.target.id.slice(2)]: e.target.value }; view3?.set({ ...bootScene(), brand: brandOf(c) }); const m = $("#mini .lh"); if (m) m.outerHTML = letter(c); }
   });
-  app.addEventListener("submit", async (e) => { if (!e.target.matches("[data-zip]")) return; e.preventDefault(); try { const zip = $("#c-zip").value.trim(); if (!/^\d{5}$/.test(zip)) return toast("That needs five numbers."); H.co = await io.company({ zip }); editing = ""; $("#c-zip").blur(); await locate(); keepY(draw); } catch (x) { fail(x); } });
+  app.addEventListener("submit", async (e) => { if (e.target.matches("[data-boot]")) { e.preventDefault(); try { await onward(); } catch (x) { fail(x); } return; } if (!e.target.matches("[data-zip]")) return; e.preventDefault(); try { const zip = $("#c-zip").value.trim(); if (!/^\d{5}$/.test(zip)) return toast("That needs five numbers."); H.co = await io.company({ zip }); editing = ""; $("#c-zip").blur(); await locate(); keepY(draw); } catch (x) { fail(x); } });
   app.addEventListener("change", async (e) => {
     const t = e.target;
     try {
@@ -451,7 +493,7 @@ export function start(io) {
     const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; own = false; if (S.open) S.close();
     try {
       if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; }
-      else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; }
+      else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; if (boot === null && H.open && !H.admin && !H.co.welcomed) boot = 0; }
       await glide(id || from); if (!id) locate();
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Back to the Job Board</a></p>`; }
   }

@@ -192,11 +192,12 @@ export function find(jobs, q) {
 // ---------- the company: its name on the paper, and what it keeps from each trade ----------
 // Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
 export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
-const CO = { name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43 };
+const CO = { first: "", welcomed: false, name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43 };
 export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
 export function patchCo(c, p) {
   const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
-  for (const [k, max] of [["name", 80], ["phone", 40], ["line", 120]]) if (k in p) o[k] = String(p[k] ?? "").trim().slice(0, max);
+  if ("welcomed" in p) o.welcomed = !!p.welcomed;
+  for (const [k, max] of [["first", 40], ["name", 80], ["phone", 40], ["line", 120]]) if (k in p) o[k] = String(p[k] ?? "").trim().slice(0, max);
   if ("logo" in p) { const v = String(p.logo || ""); if (!v || (v.length < 9e4 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v))) o.logo = v; }
   if (/^#[0-9a-f]{6}$/i.test(p.color || "")) o.color = p.color;
   if ("zip" in p) { const z = String(p.zip ?? "").trim(); if (/^(\d{5})?$/.test(z)) o.zip = z; }

@@ -161,12 +161,20 @@ body::after,[data-at=work]::after{background:linear-gradient(rgba(28,16,41,.35),
 [data-map=on] .body{margin-top:44vh;min-height:56vh}.work{margin-top:14vh}[data-at=work] #street{height:100%}
 #places{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;gap:0;background:rgba(28,16,41,.985);border-top:1px solid var(--ln);padding:0 6px env(safe-area-inset-bottom)}#places a,#places button{flex:1;text-align:center;justify-content:center;padding:15px 2px;margin:0;font-size:16px;min-height:54px}#places kbd{display:none}.mark{margin-right:auto}body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}.toast{bottom:72px}
 }
+@media(max-width:860px){[data-at=boot]{padding-bottom:0}[data-at=boot] .body{margin-top:calc(34dvh - 72px);min-height:66dvh;padding-bottom:28px}[data-boot-at=look] .body,[data-boot-at=goal] .body{margin-top:calc(27dvh - 72px);min-height:73dvh}.boot h1{font-size:36px}.boot .opts{margin-top:18px}.boot .lead{font-size:18px}.boot>*+*{margin-top:18px}[data-at=boot][data-map=on] .body{margin-top:calc(54dvh - 72px);min-height:46dvh}}
 @media(max-width:620px){
 .row,.row.three{grid-template-columns:minmax(0,1fr)}#sheet .row{grid-template-columns:1fr 1fr}#sheet{padding:22px 20px}
 .deck .opts button:not(.text),.big,.now .go{width:100%}.deck .opts button{justify-content:flex-start}.deck .opts .go:only-child,.now .go{justify-content:center}
 .bud li{grid-template-columns:1fr 1fr;padding:18px 0}.bud li>div{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}.lim{grid-column:1/-1;text-align:left;margin-top:6px}.lim:empty{display:none}.lim br{display:none}.lim b{margin-right:14px}
 .paper section{grid-template-columns:minmax(0,1fr)}.lh{flex-wrap:wrap}.lh p{text-align:left}.cost table{font-size:15px}.cost td+td{font-size:14px}.cost th{font-size:14px;line-height:1.3;vertical-align:bottom}.cost th,.cost td{padding-left:6px}.sw2{margin-left:0}#find{margin-top:12px}
 }
+/* ---- the welcome: one question a screen, while the house behind it goes up ---- */
+.boot>*+*{margin-top:26px}.boot>.when{margin-bottom:-12px;color:var(--b)}.boot h1{font-size:clamp(44px,5.4vw,78px);max-width:11em}.boot .lead{font-size:20px;max-width:30em}.boot .when+h1{margin-top:26px}
+.boot .form{max-width:480px}.boot .form input:not([type=color],[type=file]){font-size:20px;min-height:54px}.boot .pc::after{top:15px}
+.tall{display:grid;max-width:520px;gap:10px}.opts.tall button{justify-content:flex-start;text-align:left;min-height:60px;font-size:19px;background:rgba(42,26,58,.86)}.tall [aria-pressed=true]{border-color:var(--b);color:var(--b)}
+#places:empty{display:none}[data-at=boot] .mark{pointer-events:none}#pins .home{pointer-events:none;opacity:1}
+[data-at=boot] .enter .in>*{animation:none}.enter .boot>*{animation:rise .7s var(--e) backwards}.enter .boot>:nth-child(2){animation-delay:.1s}.enter .boot>:nth-child(3){animation-delay:.2s}.enter .boot>:nth-child(n+4){animation-delay:.3s}
+[data-boot-at=open] .enter .boot>*{animation-duration:1.1s;animation-delay:1.5s}[data-boot-at=open] .enter .boot>:nth-child(n+2){animation-delay:2s}[data-boot-at=open] .enter .boot>:nth-child(n+3){animation-delay:2.5s}[data-boot-at=ready] .enter .boot>*{animation-delay:2.6s;animation-duration:1s}[data-boot-at=ready] .enter .boot>:nth-child(n+3){animation-delay:3.3s}
 /* ---- movement ---- */
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
 .enter .body>.in>*{animation:rise .5s var(--e) backwards}
