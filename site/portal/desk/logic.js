@@ -11,6 +11,7 @@ export function nextFor(j) {
   if (!j.items) return { step: "items", text: "Make the line items" };
   if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return left ? { step: "items", text: `${left} line item${left === 1 ? "" : "s"} left to enter` } : { step: "numbers", text: "Log it once it's sent" }; }
   if (!(n.siteMin > 0 && n.writeMin > 0 && j.price)) return { step: "numbers", text: "Finish its numbers" };
+  if (j.outcome === "signed" && !n.pmBudget) return { step: "budget", text: "Set the budget" };
   return j.outcome ? null : { step: "numbers", text: "Waiting on a yes", idle: true };
 }
 
@@ -95,7 +96,7 @@ export function brief(j, extra = {}) {
   const now = scopeNow(j), all = [...now.lines, ...now.missing.map((m) => ({ size: "", note: "", ...m }))];
   const m = { ...Object.fromEntries((j.added || []).map((l) => [l.id, "in"])), ...j.marks }, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: (j.notesFor || {})[l.id] ?? l.note ?? "" }));
   return {
-    name: j.name, transcript: j.transcript || "", notes: j.notes || "", estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
+    name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
     inEstimate: pick((x) => x === "in" || x === "caught"), leftOut: pick((x) => x === "no"), undecided: pick((x) => !x),
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),
@@ -104,4 +105,96 @@ export function brief(j, extra = {}) {
     first: extra.part === "items" ? (j.items?.items || []).map(itemText) : (j.scope?.lines || []).map(({ room, section, work, size }) => ({ room, section, work, size })), corrections: extra.part === "items" ? itemFixes(j) : corrections(j),
     ...extra,
   };
+}
+
+// ---------- the day: what needs a person, and what's already done ----------
+export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.price || j.sentAt || j.log?.length);
+export const stageOf = (j) => (j.outcome === "signed" ? "signed" : j.outcome === "lost" ? "lost" : j.sentAt ? "waiting" : "writing");
+export function weekdaysSince(iso, to = new Date()) { const d = new Date(iso), end = localDay(to); let n = 0; if (isNaN(d)) return 0; while (localDay(d) < end) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; } return n; }
+export function money(jobs, now = new Date()) {
+  const sum = (xs) => xs.reduce((a, j) => a + (+j.price || 0), 0), open = jobs.filter((j) => stageOf(j) === "waiting"), won = jobs.filter((j) => stageOf(j) === "signed" && String(j.outcomeAt && localDay(j.outcomeAt)).slice(0, 7) === localDay(now).slice(0, 7));
+  return { open: sum(open), openCount: open.length, writing: jobs.filter((j) => stageOf(j) === "writing").length, signed: sum(won) };
+}
+// Biggest open jobs that have gone quiet come first, with something real to ask about. A person makes the call.
+export const QUIET = 2;
+export function needs(jobs, now = new Date()) {
+  const calls = [], todo = [];
+  for (const j of jobs) {
+    if (stageOf(j) === "waiting") {
+      const last = [j.sentAt, ...(j.touches || []).filter((t) => t.to === "homeowner").map((t) => t.at)].sort((a, b) => new Date(a) - new Date(b)).at(-1), days = weekdaysSince(last, now);
+      if (days >= QUIET) { calls.push({ kind: "call", id: j.id, who: j.people?.homeowner || j.name || "the homeowner", job: j.name, price: +j.price || 0, days, about: j.people?.cares?.[0]?.what || "" }); continue; }
+    }
+    const n = nextFor(j); if (n && !n.idle) todo.push({ kind: "do", id: j.id, job: j.name || "Untitled job", price: +j.price || 0, step: n.step, text: n.text });
+  }
+  return [...calls.sort((a, b) => b.price - a.price), ...todo];
+}
+// Finished work, counted from the jobs themselves.
+export function finished(jobs) {
+  const out = [], s = (n) => (n === 1 ? "" : "s");
+  for (const j of jobs) {
+    const add = (step, tab, text) => out.push({ id: j.id, job: j.name || "Untitled job", step: tab, text, at: j.did?.[step] || j.createdAt }), miss = j.scope?.missing?.length || 0;
+    if (j.scope) add("scope", "check", `Wrote ${j.scope.lines.length} scope line${s(j.scope.lines.length)}${miss ? ` and found ${miss} thing${s(miss)} nobody said out loud` : ""}`);
+    if (j.items) { const n = j.items.items.length, m = j.items.items.filter((x) => x.how && x.how !== "as said").length; add("items", "items", `Broke the scope into ${n} item${s(n)}${m ? ` and worked out ${m} size${s(m)}` : ""}`); }
+    if (j.handoff) add("handoff", "handoff", "Wrote the project manager's handoff");
+  }
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+
+// ---------- find anything anyone said, on any job ----------
+export function find(jobs, q) {
+  const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8), out = []; if (!words.length) return out;
+  const hit = (t) => { const l = t.toLowerCase(); return words.every((w) => l.includes(w)); };
+  const cut = (t) => { const i = t.toLowerCase().indexOf(words[0]), a = Math.max(0, i - 50); return (a ? "…" : "") + t.slice(a, a + 160).trim() + (t.length > a + 160 ? "…" : ""); };
+  for (const j of jobs) {
+    const now = scopeNow(j), rows = [["walk", "Said on the walk", String(j.transcript || "").split("\n")], ["walk", "Your notes", [...String(j.notes || "").split("\n"), ...(j.log || []).map((x) => x.text)]], ["walk", "Promised", (j.people?.promises || []).map((p) => p.what + (p.due ? `, ${p.due}` : ""))],
+      ["check", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["items", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
+    const got = [], seen = new Set(); if (hit(j.name || "")) got.push({ step: "", where: "", text: "" });
+    for (const [step, where, list] of rows) { let n = 0; for (const t of list) if (n < 2 && t.trim() && hit(t) && !seen.has(t)) { seen.add(t); n++; got.push({ step, where, text: cut(t.trim()) }); } }
+    out.push(...got.slice(0, 5).map((g) => ({ id: j.id, name: j.name || "Untitled job", ...g }))); if (out.length > 30) break;
+  }
+  return out.slice(0, 30);
+}
+
+// ---------- the company: its name on the paper, and what it keeps from each trade ----------
+// Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
+export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
+const CO = { name: "", phone: "", line: "", logo: "", color: "#0B4F7A", goal: "", material: 20, op: 20, sub: 20, target: 43 };
+export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
+export function patchCo(c, p) {
+  const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
+  for (const [k, max] of [["name", 80], ["phone", 40], ["line", 120]]) if (k in p) o[k] = String(p[k] ?? "").trim().slice(0, max);
+  if ("logo" in p) { const v = String(p.logo || ""); if (!v || (v.length < 9e4 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v))) o.logo = v; }
+  if (/^#[0-9a-f]{6}$/i.test(p.color || "")) o.color = p.color;
+  if ("goal" in p) { const n = Number(String(p.goal).replace(/[$,\s]/g, "")); o.goal = n > 0 && n < 1e9 ? n : ""; }
+  for (const k of ["material", "op", "sub", "target"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
+  if (p.keep && typeof p.keep === "object") for (const [k, v] of Object.entries(p.keep)) if (Object.hasOwn(KEEP, k)) { const n = pct(v); if (n !== null) o.keep = { ...o.keep, [k]: n }; }
+  return o;
+}
+const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// Their color as words on white paper. Falls back to near black when it would be hard to read.
+export const inkOf = (hex) => (1.05 / (lum(hex) + 0.05) >= 4.5 ? hex : "#10161B");
+
+// ---------- the budget: plain math on totals a person types. Never sent to the AI ----------
+const BY = { Ceiling: "Drywall", Walls: "Drywall", Floor: "Flooring", "Millwork & trim": "Trim & carpentry", "Cabinetry & countertops": "Cabinets", Plumbing: "Plumbing", Electrical: "Electrical", HVAC: "HVAC", Tile: "Tile" };
+export function tradeOf(x) {
+  const t = String(x.item || x.work || "").toLowerCase();
+  if (x.action === "Clean" || /\bclean|\bsoot|\bodor/.test(t)) return "Cleaning";
+  if (["Move and store", "Protect"].includes(x.action)) return "General";
+  if (/insulat/.test(t)) return "Insulation";
+  if (x.action === "Paint" || (/^(paint|prime)\b/.test(t) && !x.action)) return "Paint";
+  if (/countertop|\bquartz|\bgranite/.test(t)) return "Countertops";
+  return BY[x.section] || "General";
+}
+// Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is its own cost plus your markup.
+export function budget(j, co) {
+  const c = shapeCo(co), R = j.budget?.rows || {}, op = j.budget?.op ?? c.op, items = itemsNow(j).filter((x) => x.mark !== "no"), m = j.marks || {};
+  const from = items.length ? items : [...scopeNow(j).lines, ...scopeNow(j).missing.filter((l) => ["in", "caught"].includes(m[l.id]))].filter((l) => m[l.id] !== "no"), has = new Set(from.map(tradeOf));
+  const rows = Object.keys(KEEP).filter((t) => has.has(t) || R[t]).map((trade) => {
+    const r = R[trade] || {}, labor = +r.labor || 0, material = +r.material || 0, bid = +r.bid || 0, keep = c.keep[trade];
+    if (r.sub) return { trade, sub: true, bid, keep, pay: bid, buy: 0, price: bid * (1 + c.sub / 100), cost: bid, set: bid > 0, auto: has.has(trade) };
+    const pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100);
+    return { trade, sub: false, labor, material, keep, pay, buy, price: (labor + material) * (1 + op / 100), cost: pay + buy, set: labor + material > 0, auto: has.has(trade) };
+  });
+  const price = rows.reduce((a, r) => a + r.price, 0), cost = rows.reduce((a, r) => a + r.cost, 0), profit = price - cost;
+  return { rows, op, price, cost, profit, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
 }

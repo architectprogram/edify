@@ -80,11 +80,12 @@ An AI partner for the estimator, from the front door to the signature. Page: `/p
 1. **Walk**: paste, upload or talk in the walkthrough. Returns the homeowner's story, what they care about, every promise made, and one coaching point.
 2. **Scope**: room by room in the estimator's own words, with what nobody said out loud and what still has to be measured. Every fix teaches it.
 3. **Items**: the approved scope broken into plain-word items to enter in Xactimate by hand, ticked off as they go in. The AI picks how each is measured. The code does the math, and only on sizes somebody said. No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`).
-4. **Handoff**: one page for the project manager. Promises and scope come from the job itself, the AI writes the order of work and what to watch for.
-5. **Numbers**: sent time, price, minutes on site and writing, result, QC and PM budget. Saved to the client's metric log and to the scorecard on the first page (close rate x average job / hours per estimate).
+4. **Budget**: the person types labor and material totals by trade (the trades come from the items). Plain math in `logic.js` (`budget`, same as the labor budget sheet) shows the most each trade can cost and the margin left. `brief()` never carries these totals, so the AI never sees a price.
+5. **Handoff**: the project manager's page in the contractor's own name, logo and color, saved as a PDF (`pdf.js`, no library). It shows what each trade can cost and never the price or margin.
+6. **Numbers**: sent time, price, minutes on site and writing, result, QC and PM budget. Saved to the client's metric log and to the scorecard on the first page (close rate x average job / hours per estimate).
 
-The first page lists every job, the scorecard, and what it has learned. Nothing is shared between companies.
-The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down to these five steps.
+Four places around the jobs: **Today** (the biggest open jobs that have gone quiet, the next thing to write, the scorecard, what's been done), **Jobs** (a board by where each stands), **How I work**, and **Company** (paper, goal, shares kept; stored at `deskrhythm/<clientId>/company`). **Find** (the `/` key) searches every walkthrough, note, scope, item and handoff. Notes added after the walk are read by the steps that come after. Nothing is shared between companies.
+The adjuster read-through, the messages and the follow-ups (`read`, `send`, `reply`, `nudge`) still work in the API but have no screen since Dec 26 2026, when the page was cut down.
 
 **Look**: black, blue and white (`desk.css`). Blue marks only the work in the scope and the next action. Movement only shows what changed, and is off when the device asks for less motion.
 

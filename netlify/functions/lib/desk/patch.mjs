@@ -1,5 +1,6 @@
 // Changes to one Second Chair job. No storage in here, so the portal and the preview page behave the same.
 import { strip, LIMITS, SECTIONS, ACTIONS } from "./brain.mjs";
+import { KEEP } from "../../../../site/portal/desk/logic.js";
 
 export const now = () => new Date().toISOString();
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
@@ -35,6 +36,16 @@ export function applyPatch(j, p) {
   if ("handoff" in p && j.handoff) j.handoff.body = text(p.handoff, 8000);
   // The numbers behind the scorecard. Same names as the client's job log.
   if (p.numbers) { const n = p.numbers, o = (j.numbers ||= {}); for (const k of ["siteMin", "writeMin", "rooms", "trades"]) if (k in n) o[k] = num(n[k]); if ("location" in n) o.location = str(n.location, 80); if (["Water", "Fire", "Storm", "Mold", "Other"].includes(n.lossType)) o.lossType = n.lossType; for (const k of ["usedQC", "pmBudget"]) if (k in n) o[k] = !!n[k]; }
+  // Notes and calls after the walk. Searchable, and read by the steps that come after.
+  if (p.log) { const t = text(p.log.text, 4000); if (t) j.log = [...(j.log || []), { id: "n" + (Math.max(0, ...(j.log || []).map((x) => +x.id.slice(1))) + 1), at: now(), text: t }].slice(-200); }
+  if (p.dropLog) j.log = (j.log || []).filter((x) => x.id !== p.dropLog);
+  // Totals by trade, typed by a person. brief() never carries these, so the AI never sees them.
+  if (p.budget) {
+    const B = (j.budget ||= { rows: {} });
+    for (const [t, r] of Object.entries(p.budget.rows || {})) if (Object.hasOwn(KEEP, t)) { if (r === null) delete B.rows[t]; else B.rows[t] = { labor: num(r.labor), material: num(r.material), bid: num(r.bid), sub: !!r.sub }; }
+    if ("op" in p.budget) { const n = num(p.budget.op); if (n !== "" && n <= 90) B.op = n; else delete B.op; }
+    (j.numbers ||= {}).pmBudget = Object.values(B.rows).some((r) => r.labor || r.material || r.bid);
+  }
   if (p.dropLine) { j.added = (j.added || []).filter((x) => x.id !== p.dropLine); delete j.marks[p.dropLine]; }
   if (p.agree) { for (const l of j.scope?.lines || []) if (!j.marks[l.id]) j.marks[l.id] = "in"; j.agreedAt = now(); }
   if (p.fixed) { j.fixed ||= {}; for (const [id, v] of Object.entries(p.fixed).slice(0, 20)) if (/^q\d{1,2}$/.test(id)) j.fixed[id] = !!v; }
@@ -55,6 +66,7 @@ export function land(j, step, result, extra = {}, runId = "") {
   if (step === "scope") { j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.read; delete j.send; delete j.items; delete j.handoff; }
   if (step === "items") { j.itemEdits = {}; j.itemsAdded = []; j.itemMarks = {}; }
   if (step === "read") { delete j.send; j.fixed = {}; for (const k of Object.keys(j.notesFor || {})) if (k[0] === "q") delete j.notesFor[k]; }
+  j.did = { ...j.did, [step]: now() };
   j.landed = { ...j.landed, [step]: runId };
   return true;
 }

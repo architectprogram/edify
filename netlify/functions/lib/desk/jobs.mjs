@@ -3,7 +3,7 @@
 import { store, listKeys } from "../store.mjs";
 import { newId } from "../clients.mjs";
 import { now, land, blankJob } from "./patch.mjs";
-import { brief, shopMemory } from "../../../../site/portal/desk/logic.js";
+import { brief, shopMemory, shapeCo } from "../../../../site/portal/desk/logic.js";
 import { run, plainError } from "./ai.mjs";
 import { shape, rhythmFor, landRhythm } from "./rhythm.mjs";
 
@@ -22,7 +22,7 @@ export async function allJobs(c) {
   return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 // The list never carries walkthrough text.
-export const slim = ({ transcript, notes, ...j }) => ({ ...j, hasTranscript: !!transcript });
+export const slim = ({ transcript, notes, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
 
 export async function createJob(c, client, by) {
   return saveJob(c, blankJob(newId(12), client.company || "", by));
@@ -39,6 +39,11 @@ export async function logToScorecard(clientId, j, inspectedAt) {
 // deskrhythm/<clientId>/main = how this company works: what they told it, and what it noticed and they agreed to.
 export const getRhythm = async (c) => shape(await store().get(`deskrhythm/${c}/main`, { type: "json" }));
 export const saveRhythm = async (c, r) => { await store().setJSON(`deskrhythm/${c}/main`, r); return r; };
+
+// deskrhythm/<clientId>/company = the name, logo and color on their handoffs, their goal, and what they keep from each trade.
+export const getCo = async (c) => store().get(`deskrhythm/${c}/company`, { type: "json" });
+export const saveCo = async (c, v) => { await store().setJSON(`deskrhythm/${c}/company`, v); return v; };
+export { shapeCo };
 
 // ---------- AI requests ----------
 // The month is the front of every request's id, so counting is one list and two requests at once can't miscount.

@@ -19,6 +19,9 @@ export function portal(client) {
     del: (id) => api("delete", { id }),
     access: (b) => api("access", b),
     rhythm: async (patch) => (await api("rhythm", { patch })).rhythm,
+    find: async (q) => (await api("find?q=" + encodeURIComponent(q))).hits,
+    company: async (patch) => (await api("company", { patch })).co,
+    async download(filename, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true; },
     ask(id, step, extra = {}) { return this.wait("ask", { id, step, ...extra }); },
     teach(f) { return this.wait("teach", f); },
     async wait(path, body) {

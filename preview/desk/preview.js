@@ -2,15 +2,15 @@
 import { start } from "./desk.js";
 import { ask, finish, strip } from "./brain.js";
 import { applyPatch, blankJob, land } from "./patch.js";
-import { brief, shopMemory } from "./logic.js";
+import { brief, shopMemory, find, shapeCo, patchCo } from "./logic.js";
 import { shape, rhythmFor, rhythmView, patchRhythm, landRhythm, LIMIT } from "./rhythm.js";
-import { seed, seedRhythm, scripted, COMPANY, EXAMPLE_REPLY } from "./company.js";
+import { seed, seedRhythm, seedCo, scripted, COMPANY, EXAMPLE_REPLY, EXAMPLE_BUDGET, SAMPLE } from "./company.js";
 import { CASES, grade } from "./cases.js";
 
 const $ = (s) => document.querySelector(s), copy = (v) => JSON.parse(JSON.stringify(v));
 const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
 const use = (name, ms = 9000) => Promise.race([Promise.resolve(window.claude?.use?.(name) ?? null).catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
-const dbP = use("db"), sampleP = use("sample"); let dict = null; use("dictation", 60000).then((d) => { dict = d; });
+const dbP = use("db"), fileP = use("downloads"), sampleP = use("sample"); let dict = null; use("dictation", 60000).then((d) => { dict = d; });
 
 async function think(step, job, shop) {
   const sample = await sampleP;
@@ -27,18 +27,24 @@ async function think(step, job, shop) {
 }
 
 // ---------- where jobs live ----------
-const memory = (rows, rh) => { const m = new Map(rows.map((j) => [j.id, j])); let r = rh; return { rhythm: async () => copy(shape(r)), putRhythm: async (x) => void (r = copy(x)), all: async () => [...m.values()].map(copy), get: async (i) => (m.has(i) ? copy(m.get(i)) : null), put: async (j) => void m.set(j.id, copy(j)), del: async (i) => void m.delete(i) }; };
+const memory = (rows, rh, c) => { const m = new Map(rows.map((j) => [j.id, j])); let r = rh, co = c; return { co: async () => copy(co), putCo: async (x) => void (co = copy(x)), rhythm: async () => copy(shape(r)), putRhythm: async (x) => void (r = copy(x)), all: async () => [...m.values()].map(copy), get: async (i) => (m.has(i) ? copy(m.get(i)) : null), put: async (j) => void m.set(j.id, copy(j)), del: async (i) => void m.delete(i) }; };
 const cloud = () => {
   const c = async () => { const db = await dbP; if (!db) throw new Error("Your saved jobs didn't load. Open this page on claude.ai while signed in."); return db; };
-  return { rhythm: async () => { const s = await (await c()).doc("rhythm/main").get(); return shape(s.exists ? copy(s.data()) : null); }, putRhythm: async (r) => void (await (await c()).doc("rhythm/main").set(copy(r))), all: async () => (await (await c()).collection("jobs").get()).docs.map((d) => copy(d.data())), get: async (i) => { const s = await (await c()).doc("jobs/" + i).get(); return s.exists ? copy(s.data()) : null; }, put: async (j) => void (await (await c()).doc("jobs/" + j.id).set(copy(j))), del: async (i) => void (await (await c()).doc("jobs/" + i).delete()) };
+  return { co: async () => { const s = await (await c()).doc("rhythm/company").get(); return s.exists ? copy(s.data()) : {}; }, putCo: async (x) => void (await (await c()).doc("rhythm/company").set(copy(x))), rhythm: async () => { const s = await (await c()).doc("rhythm/main").get(); return shape(s.exists ? copy(s.data()) : null); }, putRhythm: async (r) => void (await (await c()).doc("rhythm/main").set(copy(r))), all: async () => (await (await c()).collection("jobs").get()).docs.map((d) => copy(d.data())), get: async (i) => { const s = await (await c()).doc("jobs/" + i).get(); return s.exists ? copy(s.data()) : null; }, put: async (j) => void (await (await c()).doc("jobs/" + j.id).set(copy(j))), del: async (i) => void (await (await c()).doc("jobs/" + i).delete()) };
 };
-const EX = memory(seed(), seedRhythm()), ME = cloud(); let S = EX;
+const EX = memory(seed(), seedRhythm(), seedCo()), ME = cloud(); let S = EX;
 const sorted = (rows) => rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 let line = Promise.resolve(); const queue = (fn) => (line = line.then(fn, fn)); // one write at a time
 
 const io = {
-  mail: false, exampleReply: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_REPLY : ""), draftKey: "second-chair-draft-",
-  home: async () => ({ open: true, admin: false, ready: true, company: S === EX ? COMPANY : "", jobs: sorted(await S.all()), rhythm: rhythmView(await S.rhythm()) }),
+  mail: false, sample: SAMPLE, exampleBudget: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_BUDGET : null), exampleReply: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_REPLY : ""), draftKey: "second-chair-draft-",
+  home: async () => ({ open: true, admin: false, ready: true, company: S === EX ? COMPANY : "", jobs: sorted(await S.all()), rhythm: rhythmView(await S.rhythm()), co: shapeCo(await S.co()) }),
+  find: async (q) => find(sorted(await S.all()), q),
+  company: (patch) => queue(async () => { const w = S, c = patchCo(await w.co(), patch); await w.putCo(c); return shapeCo(c); }),
+  async download(filename, data) {
+    const d = await fileP; if (!d) throw new Error("Saving files isn't available in this window. Copy the words instead.");
+    try { await d.save({ filename, data }); return true; } catch (e) { if (/declin|dismiss|denied|cancel|abort/i.test(`${e?.code} ${e?.message}`)) return false; throw new Error("The file didn't save. Copy the words instead."); }
+  },
   rhythm: (patch) => queue(async () => { const w = S, r = patchRhythm(await w.rhythm(), patch); await w.putRhythm(r); return rhythmView(r); }),
   async teach(f) {
     const w = S, a = strip(f.walk.slice(0, LIMIT.walk)), b = strip(f.mine.slice(0, LIMIT.mine)); if (b.text.length < 20 || a.text.length < 40) throw new Error("Most of that was estimate lines, which Second Chair can't read. Write the scope in your own words.");
@@ -69,7 +75,7 @@ const app = start(io);
 const flip = (me) => { S = me ? ME : EX; $("#sw-me").setAttribute("aria-pressed", me); $("#sw-ex").setAttribute("aria-pressed", !me); $("#tag").textContent = TAG[me ? "me" : "ex"]; };
 flip(false);
 for (const [b, me] of [["#sw-ex", false], ["#sw-me", true]]) $(b).onclick = () => { flip(me); if (location.hash && location.hash !== "#home") location.hash = "home"; else app.refresh(); };
-const lab = () => { $("#lab").hidden = /^#(job-|rhythm)/.test(location.hash); }; addEventListener("hashchange", lab); lab();
+const lab = () => { $("#lab").hidden = /^#(job|rhythm|company)/.test(location.hash); }; addEventListener("hashchange", lab); lab();
 
 // ---------- the seven tests ----------
 $("#run").onclick = async (e) => {

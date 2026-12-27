@@ -8,8 +8,8 @@ import { aiReady } from "./lib/desk/ai.mjs";
 import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm, LIMIT } from "./lib/desk/rhythm.mjs";
-import { corrections, itemFixes } from "../../site/portal/desk/logic.js";
-import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm } from "./lib/desk/jobs.mjs";
+import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
+import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm, getCo, saveCo, shapeCo } from "./lib/desk/jobs.mjs";
 
 export const config = { path: "/api/desk/*" };
 
@@ -46,12 +46,13 @@ export default async (req) => {
   }
   const open = deskOpen(c);
   if (route === "home" && !post) {
-    const [jobs, u, r] = open || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id)]) : [[], { runs: 0 }, null];
-    return json({ open, admin, desk: c.desk || null, company: c.company, ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
+    const [jobs, u, r, co] = open || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id), getCo(c.id)]) : [[], { runs: 0 }, null, null];
+    return json({ open, admin, desk: c.desk || null, company: c.company, co: shapeCo(co, c.company), ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
   }
   if (!open && !admin) return err("Second Chair isn't on for your account. Message EDIFY to turn it on.", 403);
 
   if (route === "job" && !post) { const j = await getJob(c.id, url.searchParams.get("id")); return j ? json({ job: j }) : err("Job not found", 404); }
+  if (route === "find" && !post) return json({ hits: find(await allJobs(c.id), String(url.searchParams.get("q") || "").slice(0, 120)) });
   if (route === "run" && !post) {
     const r = await getRun(c.id, url.searchParams.get("id")); if (!r) return err("Not found", 404);
     if (r.status !== "done" && r.status !== "failed" && Date.now() - Date.parse(r.createdAt) > (r.step === "teach" ? 10 : 6) * 60 * 1000) return json({ status: "failed", error: "That took too long. Your work is saved. Try again." });
@@ -67,6 +68,7 @@ export default async (req) => {
     try { await start(c.id, r.id, origin); } catch (e) { console.error("Second Chair start", e.message); return err("Second Chair didn't start. Your work is saved. Try again.", 502); }
     return json({ run: r.id, removed });
   };
+  if (route === "company") return json({ co: shapeCo(await saveCo(c.id, patchCo(await getCo(c.id), b.patch && typeof b.patch === "object" ? b.patch : {})), c.company) });
   if (route === "rhythm") return json({ rhythm: rhythmView(await saveRhythm(c.id, patchRhythm(await getRhythm(c.id), b.patch && typeof b.patch === "object" ? b.patch : {}))) });
   if (route === "teach") {
     if (!aiReady()) return err("Second Chair isn't connected yet.", 503);

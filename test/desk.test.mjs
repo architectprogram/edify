@@ -122,7 +122,7 @@ test("one next thing at a time, and a scorecard that waits for real numbers", ()
   assert.equal(L.nextFor({}).step, "walk"); assert.equal(L.nextFor(j).step, "check"); j.agreedAt = "x"; assert.equal(L.nextFor(j).step, "items");
   j.items = { items: [{ id: "i1", item: "a", action: "Paint", qty: 1, unit: "EA" }] }; assert.match(L.nextFor(j).text, /^1 line item left/); j.itemMarks = { i1: "in" }; assert.equal(L.nextFor(j).step, "numbers");
   j.sentAt = "2026-12-18T16:00"; assert.match(L.nextFor(j).text, /Finish/); assert.equal(L.scorecard([j]).perHour, null);
-  j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j), null);
+  j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j).step, "budget"); j.numbers.pmBudget = true; assert.equal(L.nextFor(j), null);
   const c = L.scorecard([j, { sentAt: "x", price: 10000, outcome: "lost", numbers: { siteMin: 60, writeMin: 60 } }, { price: 999999 }]); assert.deepEqual([c.hours, c.close, c.size, c.perHour], [2, 0.5, 15000, 3750]);
 });
 
@@ -172,6 +172,9 @@ test("one job from the front door to signed", async () => {
   const n = (await call("new", me, {})).job; await call("save", me, { id: n.id, patch: { transcript: X.WALK, consent: true, estimator: "Ben" } });
   await until((await call("ask", me, { id: n.id, step: "people" })).run, me); assert.match(seen.at(-1)[1], /last_walkthrough_focus/);
   await until((await call("ask", me, { id: n.id, step: "scope" })).run, me); await until((await call("ask", me, { id: n.id, step: "read" })).run, me); assert.match(seen.at(-1)[1], /moisture logs/i);
+  // their paper, and finding a word somebody said
+  assert.equal((await call("home", me)).co.name, "Shop A"); assert.equal((await call("company", me, { patch: { color: "#1D5B4C" } })).co.color, "#1D5B4C"); assert.equal((await call("home", them)).co.color, "#0B4F7A");
+  assert.ok((await call("find?q=hutch", me)).hits.length); assert.equal((await call("find?q=hutch", them)).hits.length, 0);
   // other company sees nothing
   assert.equal((await call("home", them)).jobs.length, 0); assert.equal((await call("job?id=" + job.id, them)).status, 404); assert.equal((await call("delete", them, { id: job.id })).status, 404);
   // erase, then nothing left to read
@@ -209,4 +212,32 @@ test("teaching: it writes blind, compares, and waits for a yes", async () => {
   await call("save", me, { id: job.id, patch: { agree: true } }); assert.match((await call("ask", me, { id: job.id, step: "learn" })).error, /nothing to learn/);
   const j = (await call("save", me, { id: job.id, patch: { line: { id: "s1", work: "Hang a full sheet", size: "" }, addLine: { room: "Kitchen", section: "Tile", work: "Grout" } } })).job; assert.equal(j.added[0].id, "a1"); assert.equal(j.edits.s1.work, "Hang a full sheet");
   LEARN.rules[0].text = "Hang full sheets."; await until((await call("ask", me, { id: job.id, step: "learn" })).run, me); assert.ok(seen.at(-1)[1].includes("Hang a full sheet")); assert.equal((await call("home", me)).rhythm.proposed[0].text, "Hang full sheets.");
+});
+
+test("the budget: same math as the labor sheet, and the AI never sees a price", async () => {
+  const { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs"), j = blankJob("budgetjob1");
+  j.scope = { lines: [{ id: "s1", room: "Kitchen", section: "Floor", work: "New oak", size: "" }], missing: [], unknown: [] }; j.items = { items: [{ id: "i1", section: "Floor", action: "Install", item: "Oak" }, { id: "i2", section: "Walls", action: "Paint", item: "Walls" }, { id: "i3", section: "Cabinetry & countertops", action: "Detach and reset", item: "Quartz countertop with sink" }, { id: "i4", section: "Millwork & trim", action: "Replace", item: "Baseboard, painted" }] };
+  assert.deepEqual(L.budget(j).rows.map((r) => r.trade), ["Paint", "Trim & carpentry", "Flooring", "Countertops"]); assert.equal(L.budget(j).margin, null);
+  applyPatch(j, { budget: { rows: { Flooring: { labor: "$10,000", material: 5000 }, Countertops: { bid: 1000, sub: true }, Bogus: { labor: 9 }, constructor: { labor: 9 } } } });
+  let b = L.budget(j); assert.deepEqual([b.price, b.cost, Math.round(b.margin * 10) / 10, b.set, j.numbers.pmBudget], [19200, 10500, 45.3, 2, true]); assert.equal(b.short, 0);
+  applyPatch(j, { budget: { op: 0 } }); b = L.budget(j); assert.deepEqual([b.price, Math.round(b.short)], [16200, 1266]);
+  assert.ok(!/10000|16200/.test(JSON.stringify(L.brief(j)))); assert.equal(L.budget(j, { keep: { Flooring: 40 } }).rows.find((r) => r.trade === "Flooring").pay, 6000);
+});
+
+test("today: the biggest quiet job first, notes that can be found, and a company record that only takes safe values", async () => {
+  const { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs"), now = new Date("2026-12-21T12:00"), mk = (id, p) => ({ ...blankJob(id), name: id, sentAt: "2026-12-15T10:00", numbers: { siteMin: 1, writeMin: 1 }, agreedAt: "x", scope: { lines: [], missing: [], unknown: [] }, items: { items: [] }, ...p });
+  const a = mk("small", { price: 9000 }), b = mk("big", { price: 60000, people: { homeowner: "Karin", cares: [{ what: "Sleep" }] } }), c = mk("called", { price: 90000, touches: [{ at: "2026-12-18T10:00", to: "homeowner", text: "Called" }] });
+  assert.deepEqual(L.needs([a, b, c], now).map((x) => [x.id, x.kind, x.days]), [["big", "call", 4], ["small", "call", 4]]); assert.equal(L.weekdaysSince("2026-12-18T10:00", now), 1);
+  assert.equal(L.isBlank(blankJob("x")), true); assert.equal(L.isBlank(a), false); assert.equal(L.money([a, b, c], now).open, 159000);
+  assert.equal(applyPatch(b, { log: { text: "Gate code is on the fridge\n120.00 SF @ 2.41" } }), 1); assert.equal(b.log[0].text, "Gate code is on the fridge"); assert.ok(L.brief(b).notes.includes("Gate code"));
+  assert.deepEqual(L.find([a, b], "gate fridge").map((h) => [h.id, h.step]), [["big", "walk"]]); assert.equal(L.find([a], "").length, 0);
+  let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000, keep: { Paint: 45 } });
+  co = L.shapeCo(L.patchCo(co, { logo: "data:image/png;base64,AAAA", color: "#ffee00" })); assert.equal(co.logo.length, 26); assert.equal(L.inkOf(co.color), "#10161B"); assert.equal(co.keep.Drywall, 50);
+});
+
+test("the handoff PDF is a well-formed file and long words still wrap", async () => {
+  const { handoffPdf, wrap, width } = await import("../site/portal/desk/pdf.js");
+  const s = Buffer.from(handoffPdf({ company: "Muñoz & Sons (LLC)", contact: ["555"], color: "#1D5B4C", ink: "#1D5B4C", title: "Kitchen", meta: "", blocks: Array.from({ length: 12 }, (_, i) => [`Part ${i}`, "It’s “done” \\ right".repeat(9)]), budget: { head: ["Trade", "a", "b", "c"], rows: [["Paint", "$1", "$2", "$3"]], total: ["All", "", "", "$3"] }, logo: null })).toString("latin1");
+  const at = +s.match(/startxref\n(\d+)/)[1]; assert.equal(s.slice(at, at + 4), "xref"); for (const [i, m] of [...s.slice(at).matchAll(/(\d{10}) 00000 n/g)].entries()) assert.ok(s.startsWith(`${i + 1} 0 obj`, +m[1]));
+  assert.ok(s.includes("Mu\xf1oz & Sons \\(LLC\\)")); assert.ok(+s.match(/\/Count (\d+)/)[1] > 1); assert.ok(wrap("W".repeat(200), 10, false, 100).every((l) => width(l, 10) <= 100));
 });
