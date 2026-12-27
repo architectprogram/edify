@@ -1,6 +1,7 @@
 // Second Chair: the screen. The street behind it is street.js. Two pages, Job Board and Your way. A job is a few quick questions, then its file: estimate, budget, handoff. Data comes from an adapter (portal.js, or the preview page's own).
 import { isBlank, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK, cover, called, PLAIN } from "./logic.js";
 import { street } from "./street.js";
+import { atlas } from "./locate.js";
 import { handoffPdf } from "./pdf.js";
 
 const ACTIONS = ["Take out", "Replace", "Take out and replace", "Detach and reset", "Install", "Repair", "Clean", "Seal", "Paint", "Move and store", "Protect", "Labor"];
@@ -46,12 +47,14 @@ export function start(io) {
     const stat = (label, value, small = "") => `<div><dt>${label}</dt><dd><b>${value}</b>${small ? ` <span>${small}</span>` : ""}</dd></div>`;
     const stats = [goal || M.signed ? stat("Signed this month", usd(M.signed), goal ? `of ${usd(goal)}` : "") : "", M.open ? stat("Out there waiting on a yes", usd(M.open)) : "", n ? stat("Left off, then caught", plural(n, "item")) : "", C.hours !== null ? stat("Time per estimate", `${hrs(C.hours)} hr`, `goal ${GOAL.hours}`) : "", C.close !== null ? stat("Jobs won", `${C.won} of ${C.decided}`, `goal ${GOAL.close * 100}%`) : "", C.perHour !== null ? stat("Sales per estimating hour", usd(C.perHour)) : ""].join("");
     order = rows.map((j) => j.id); lead = quiet[0]?.id || order[0] || "";
-    return `<div class="body"><div class="in"><div class="head"><h1>Job Board</h1><button class="go" data-do="new">New job walk</button></div>${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
+    return `<div class="body"><div class="in"><div class="head"><div><h1>Job Board</h1>${where()}</div><button class="go" data-do="new">New job walk</button></div>${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
       ${!jobs.length ? `<ol class="how">${[["Walk the job", "Their story first. Then measure and talk it out loud, ceiling to floor."], ["Answer a few questions", "The little stuff that gets left on the table."], ["Get your scope, budget and PM handoff", "Your logo on it, ready for your crew."]].map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>` : `
       ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}<ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${rows.map(row).join("")}</ul>
       ${stats ? fold("numbers", "Your numbers", `<dl class="stats">${stats}</dl>`) : ""}`}
-      ${H.admin ? access() : ""}</div></div>`;
+      ${H.admin ? access() : ""}${onMap ? '<p class="credit">Map from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://overturemaps.org">Overture Maps</a></p>' : ""}</div></div>`;
   }
+  // Their zip code puts their real city behind the board, with a house on it for every job.
+  const where = () => (editing === "zip" || !H.co?.zip ? `<form class="zip" data-zip><input id="c-zip" value="${esc(H.co?.zip || "")}" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="Your zip code" aria-label="Your zip code" autocomplete="postal-code" required><button>Show my city</button></form>` : `<p class="lead">${town ? `${esc(town.city)}, ${esc(town.state)}` : esc(H.co.zip)} <button class="text in-line" data-do="edit" data-id="zip">Change</button></p>`);
   const fold = (id, title, inside) => `<details class="fold" data-fold="${id}" ${open.has(id) ? "open" : ""}><summary>${title}</summary><div>${inside}</div></details>`;
   const access = () => `<section class="sect"><h2>EDIFY only</h2><p class="mute">${H.open ? `On for ${esc(H.company || "this client")}${H.desk.until ? " through " + nice(H.desk.until) : ""}, ${H.desk.plan === "monthly" ? "paid monthly" : "part of the 30 days"}.` : `Off for ${esc(H.company || "this client")}. They see nothing until you turn it on.`} ${H.use ? `${H.use.runs} of ${H.use.of} reads used this month.` : ""}</p>
       <div class="acts"><button data-do="access" data-v="program">Turn on for 30 days</button><button data-do="access" data-v="monthly">Turn on monthly</button>${H.open ? '<button class="text" data-do="access" data-v="off">Turn off</button>' : ""}</div></section>`;
@@ -232,19 +235,43 @@ export function start(io) {
   const view = () => (J ? "home" : R && /^#(setup|rhythm|company)$/.test(location.hash) && (H.open || H.admin) ? "setup" : "home");
   function places() { const el = $("#places"); if (!el) return; el.innerHTML = H && (H.open || H.admin) ? `${[["home", "Job Board"], ["setup", "Your way"]].map(([k, t]) => `<a href="#${k}" ${view() === k ? 'aria-current="page"' : ""}>${t}${k === "setup" && R?.proposed.length ? '<i class="dot" title="Something to check"></i>' : ""}</a>`).join("")}<button data-find aria-label="Find anything on any job">Find<kbd>/</kbd></button>` : ""; }
   // The house behind the page: which one, whether the roof is off, and which rooms are lit.
-  let view3 = null, held = "";
+  let view3 = null, held = "", town = null, onMap = false; const map = atlas((path) => fetch(new URL("./map/" + path, import.meta.url)).then((r) => { if (!r.ok) throw new Error(path); return r.json(); })), found = new Map();
+  const pins = document.createElement("div"); pins.id = "pins"; app.before(pins);
+  const HOUSE = '<svg viewBox="0 0 30 36" width="30" height="36" aria-hidden="true"><path d="M15 1 1 12v15h9l5 8 5-8h9V12z"/><rect x="11" y="13" width="8" height="8"/></svg>';
+  // Where each marker is on the screen right now. The street tells us after every frame.
+  const spots = (list) => { const edge = matchMedia("(max-width:860px)").matches ? 0 : (app.querySelector(".body")?.getBoundingClientRect().right || 0) - 24; for (const b of pins.children) { const p = list.find((x) => x.id === b.dataset.pin), on = !!p && p.on && p.x > edge && p.x < innerWidth - 8 && p.y > 60; b.hidden = !on; if (on) b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; } };
+  // Look up the home zip and every address, all in this browser, then put the houses on the map.
+  let turn = 0;
+  async function locate() {
+    if (!view3 || !H) return; const zip = H.co?.zip || "", me = ++turn;
+    if (zip !== (town?.zip || "")) { onMap = false; town = zip ? await map.home(zip) : null; if (me !== turn) return; const ok = town ? await view3.town(town, spots) : false; if (me !== turn) return; onMap = ok; if (zip && !town) toast("I can't find that zip code."); else if (zip && !ok) toast("I don't have a map there yet."); if (!J && view() === "home") keepY(draw); }
+    if (!onMap) return; const jobs = real().filter((j) => j.owner?.address);
+    for (const j of jobs) { const a = j.owner.address, k = town.zip + a; if (!found.has(k)) found.set(k, await map.find(a, town).catch(() => null)); } if (me !== turn) return;
+    const on = jobs.map((j) => ({ ...found.get(town.zip + j.owner.address), id: j.id, j })).filter((p) => p.lat);
+    pins.innerHTML = on.map(({ id, j, exact }) => `<button hidden data-pin="${id}" class="${j.outcome === "signed" ? "lit" : ""} ${exact ? "" : "about"} ${id === held ? "on" : ""}" title="${exact ? esc(j.owner.address) : "My best guess. Add the full address with the zip to put it on the exact spot."}" aria-label="Open ${esc(j.name)}">${HOUSE}<span>${esc(j.owner.last || j.name)}</span></button>`).join(""); pins.className = on.length > 9 ? "many" : "";
+    view3.pins(on.map(({ id, lat, lon }) => ({ id, lat, lon })));
+  }
+  const hold = (id) => { held = id; view3?.focus(id); for (const x of app.querySelectorAll(".board a")) x.classList.toggle("on", x.dataset.house === id); for (const b of pins.children) b.classList.toggle("on", b.dataset.pin === id); };
+  // Drag the map to move it. Pinch or scroll to get closer.
+  const touch = new Map(); let moved = 0;
+  pins.addEventListener("pointerdown", (e) => { moved = touch.size ? 9 : 0; touch.set(e.pointerId, [e.clientX, e.clientY]); });
+  addEventListener("pointermove", (e) => { const a = touch.get(e.pointerId); if (!a) return; const b = [e.clientX, e.clientY], n = touch.size, other = n > 1 && [...touch].find(([k]) => k !== e.pointerId)[1], gap = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1; moved += Math.hypot(b[0] - a[0], b[1] - a[1]); touch.set(e.pointerId, b); if (moved > 6) { if (held) hold(""); view3?.push((b[0] - a[0]) / n, (b[1] - a[1]) / n, other ? gap(a) / gap(b) : 1); } });
+  for (const kind of ["pointerup", "pointercancel"]) addEventListener(kind, (e) => touch.delete(e.pointerId));
+  pins.addEventListener("wheel", (e) => { e.preventDefault(); view3?.push(0, 0, Math.exp(Math.max(-60, Math.min(60, e.deltaY)) / 400)); }, { passive: false });
+  pins.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && moved < 7) location.hash = "job-" + b.dataset.pin; });
+  for (const kind of ["pointerover", "focusin"]) pins.addEventListener(kind, (e) => { const b = e.target.closest("button"); if (b && b.dataset.pin !== held && e.pointerType !== "touch") hold(b.dataset.pin); });
   const roomsOf = (j) => [...new Set((j.items ? itemsNow(j) : [...(j.scope?.lines || []), ...(j.scope?.missing || [])]).map((x) => x.room).filter((x) => x && x !== W))];
   const houseOf = (j) => ({ id: j.id, rooms: roomsOf(j), state: j.outcome === "signed" ? "signed" : j.sentAt && !j.outcome ? "out" : "new" });
   function scene() {
     if (!view3 || !H) return; const by = new Map(H.jobs.filter((j) => !isBlank(j)).map((j) => [j.id, j])); if (J) by.set(J.id, J);
     const ids = [...order.filter((id) => by.has(id)), ...[...by.keys()].filter((id) => !order.includes(id))], marks = {}, up = J?.scope && !J.items ? calls(J)[0] : null;
     if (J?.items) { const list = liveRows(), cur = tab === "estimate" ? current() : null; for (const r of roomsOf(J)) marks[r] = list.filter((x) => x.room === r).every((x) => x.mark === "in") ? "done" : "todo"; if (cur?.room && marks[cur.room]) marks[cur.room] = "now"; } else if (J?.scope) { for (const r of roomsOf(J)) marks[r] = "todo"; if (up?.room) marks[up.room] = "now"; }
-    view3.set({ jobs: ids.map((id) => houseOf(by.get(id))), focus: J ? J.id : held && ids.includes(held) ? held : lead, open: !!J && !!(J.scope || busy), marks, walking: !!busy && !!J, view: J || view() !== "setup" ? "" : "wide" });
+    view3.set({ jobs: ids.map((id) => houseOf(by.get(id))), focus: J ? J.id : held && ids.includes(held) ? held : lead, open: !!J && !!(J.scope || busy), marks, walking: !!busy && !!J, view: J || view() !== "setup" ? "" : "wide", city: onMap && !J && view() === "home" });
   }
-  const near = (e) => { const a = e.target.closest?.("[data-house]"); if (!a || J || a.dataset.house === held) return; held = a.dataset.house; view3?.focus(held); for (const x of app.querySelectorAll(".board a")) x.classList.toggle("on", x.dataset.house === held); };
+  const near = (e) => { const a = e.target.closest?.("[data-house]"); if (!a || J || a.dataset.house === held) return; hold(a.dataset.house); };
   app.addEventListener("pointerover", (e) => e.pointerType === "mouse" && near(e)); app.addEventListener("focusin", near);
-  const sky = document.createElement("canvas"); sky.id = "street"; sky.setAttribute("aria-hidden", "true"); document.body.prepend(sky); street(sky).then((v) => { view3 = v; sky.className = "on"; scene(); }).catch(() => sky.remove());
-  function draw(top) { document.body.dataset.at = J ? (J.items && tab === "file" && !busy ? "file" : "work") : view(); app.className = top ? "enter" : ""; app.innerHTML = J ? job() : view() === "setup" ? setup() : home(); places(); drawFloat(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), 1500); } }
+  const sky = document.createElement("canvas"); sky.id = "street"; sky.setAttribute("aria-hidden", "true"); document.body.prepend(sky); street(sky).then((v) => { view3 = v; sky.className = "on"; scene(); locate(); }).catch(() => sky.remove());
+  function draw(top) { document.body.dataset.map = onMap && !J && view() === "home" ? "on" : ""; document.body.dataset.at = J ? (J.items && tab === "file" && !busy ? "file" : "work") : view(); app.className = top ? "enter" : ""; app.innerHTML = J ? job() : view() === "setup" ? setup() : home(); places(); drawFloat(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), 1500); } }
   // Between screens, the job's name travels from the list to the panel and back. Browsers that can't do this just switch.
   const carry = (id) => { for (const b of app.querySelectorAll(".board b")) b.style.viewTransitionName = ""; const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && a.querySelector("b"); if (el) el.style.viewTransitionName = "job"; };
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".body") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
@@ -334,7 +361,7 @@ export function start(io) {
     async redo() { const d = { transcript: J.transcript, mine: J.mine || "", notes: J.notes, walkedAt: J.walkedAt, estimator: J.estimator, consent: J.consent }; await save({ transcript: "" }); try { localStorage.setItem(io.draftKey + J.id, JSON.stringify(d)); } catch {} J = { ...J, ...d, transcript: "" }; draw(true); },
     async forget(b) { if (!sure(b, "Tap again to erase it for good")) return; await save({ forget: true }); await keepRhythm({ forget: J.id }); draw(); toast("Erased"); },
     async mark(b) { const { id, v } = b.dataset; J.marks[id] = v; fresh = "next"; const done = !calls(J).length; if (!done) keepY(draw); await save({ mark: { [id]: v } }); if (done) return DO.agree(); },
-    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#i-item") || $("#h-body"))?.focus({ preventScroll: true }); },
+    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#i-item") || $("#h-body") || $("#c-zip"))?.focus({ preventScroll: true }); },
     stopedit() { editing = adding = ""; keepY(draw); },
     add(b) { adding = b.dataset.v; editing = ""; keepY(draw); ($("#i-item") || $("#f-rule"))?.focus({ preventScroll: true }); },
     async agree() { const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); tab = "file"; focus = copied = ""; return build(["items", "handoff", ...(J.mine && !J.compare ? ["teach"] : [])]); },
@@ -393,6 +420,7 @@ export function start(io) {
   app.addEventListener("input", (e) => {
     if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|last|first|address)$/.test(e.target.id)) keepDraft();
   });
+  app.addEventListener("submit", async (e) => { if (!e.target.matches("[data-zip]")) return; e.preventDefault(); try { const zip = $("#c-zip").value.trim(); if (!/^\d{5}$/.test(zip)) return toast("That needs five numbers."); H.co = await io.company({ zip }); editing = ""; $("#c-zip").blur(); await locate(); keepY(draw); } catch (x) { fail(x); } });
   app.addEventListener("change", async (e) => {
     const t = e.target;
     try {
@@ -424,7 +452,7 @@ export function start(io) {
     try {
       if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; }
       else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; }
-      await glide(id || from);
+      await glide(id || from); if (!id) locate();
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Back to the Job Board</a></p>`; }
   }
   addEventListener("hashchange", route);

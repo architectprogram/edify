@@ -1,5 +1,6 @@
 // The street at dusk behind every screen. Each job is a house. Its porch light is on while you wait for an answer, and every window lights up once they sign.
 // Opening a job takes the roof off and shows the rooms you're working on. It only draws when something moves, so it's easy on a phone.
+import { city } from "./city.js";
 const NIGHT = "#1c1029", LAMP = "#ffc56e", ROSE = "#f0604c", GAP = 12.4;
 const SIDING = ["#e9d9d2", "#9fb0c9", "#d98f7f", "#f1c9a5", "#c9c3dd", "#d8b3bd"], ROOFS = ["#6b3b52", "#39305a", "#4a2b4d", "#7b3a4d", "#533a6d"];
 const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -14,12 +15,12 @@ export function plan(names) {
 
 const load = () => new Promise((ok, no) => { if (window.THREE) return ok(window.THREE); const s = document.createElement("script"); s.src = new URL("./three.min.js", import.meta.url); s.onload = () => ok(window.THREE); s.onerror = no; document.head.append(s); });
 
-// Returns { set(state), focus(id), signed(id), walk(on) }. Without WebGL it throws, and the page keeps its painted sky.
+// Returns { set(state), focus(id), signed(id), town(home, pins), pins(list) }. Without WebGL it throws, and the page keeps its painted sky.
 export async function street(canvas) {
   const T = await load(), still = matchMedia("(prefers-reduced-motion: reduce)"), narrow = matchMedia("(max-width: 860px)");
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.25;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 300); scene.fog = new T.Fog("#4a2a55", 38, 100);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 300); scene.fog = new T.Fog("#4a2a55", 38, 100); scene.background = scene.fog.color;
   const cache = {}, mat = (c, o) => (o ? new T.MeshStandardMaterial({ color: c, roughness: 0.92, flatShading: true, ...o }) : (cache[c] ||= new T.MeshStandardMaterial({ color: c, roughness: 0.92, flatShading: true })));
   const box = (w, h, d, m, x = 0, y = 0, z = 0, shadow = true) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), typeof m === "string" ? mat(m) : m); b.position.set(x, y + h / 2, z); b.castShadow = shadow; b.receiveShadow = true; return b; };
   const picture = (w, h, fill) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = fill(g); g.fillRect(0, 0, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
@@ -78,6 +79,10 @@ export async function street(canvas) {
   }
   const drop = (h) => { scene.remove(h.all); h.all.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(cache).includes(o.material)) o.material.dispose(); }); };
 
+  // The city your jobs are in (city.js). It takes the street's place on the Job Board once there's a zip code.
+  const town = city(T, sky, (path) => fetch(new URL("./map/" + path, import.meta.url)).then((r) => { if (!r.ok) throw new Error(path); return r.json(); }));
+  const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { a: { value: 0 } }, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform float a; void main(){ gl_FragColor = vec4(0.33, 0.13, 0.2, a);\n#include <colorspace_fragment>\n}", transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; const over = new T.Scene(), flatCam = new T.Camera(); over.add(veil);
+  let up = false, spots = null, haze = 0;
   let jobs = [], at = 0, opened = false, marks = {}, view = "", walking = false, party = 0, busy = false, last = 0, dirty = true, tilt = 0; const houses = new Map();
   const look = new T.Vector3(-14, 1.6, 0), eye = new T.Vector3(-22, 9, 36), toLook = new T.Vector3(), toEye = new T.Vector3(), dark = new T.Color("#33234a"), warm = new T.Color(LAMP), rose = new T.Color("#f08a7c");
   // Only the houses near the one you're looking at exist.
@@ -93,7 +98,8 @@ export async function street(canvas) {
   }
   const near = (from, to, k) => (still.matches || Math.abs(to - from) < 0.002 ? to : from + (to - from) * k);
   function frame(now) {
-    busy = false; const dt = Math.min(0.05, (now - last) / 1000 || 0.016), k = still.matches ? 1 : 1 - Math.exp(-dt * 2.9), fast = 1 - Math.exp(-dt * 6); last = now; aim(); let moving = false;
+    busy = false; if ((up || town.diving || town.depth > 0) && town.ready) return above(now);
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016), k = still.matches ? 1 : 1 - Math.exp(-dt * 2.9), fast = 1 - Math.exp(-dt * 6); last = now; aim(); let moving = false;
     if (look.distanceTo(toLook) + eye.distanceTo(toEye) > 0.02) { look.lerp(toLook, k); eye.lerp(toEye, k); moving = true; } else { look.copy(toLook); eye.copy(toEye); }
     jobs.forEach((j, i) => {
       const h = houses.get(j.id); if (!h) return; const want = opened && i === at && !party ? 1 : 0, step = still.matches ? 1 : dt / 1.25;
@@ -107,17 +113,37 @@ export async function street(canvas) {
     });
     const w = innerWidth, t = innerHeight, small = narrow.matches; cam.position.copy(eye); cam.position.x += tilt; cam.lookAt(look); cam.setViewOffset(w, t, small ? 0 : -w * 0.27, small ? t * 0.3 : 0, w, t);
     sky.position.x = eye.x; const shift = Math.round(look.x / GAP) * GAP; if (block.position.x !== shift) { block.position.x = shift; dirty = true; } if (Math.abs(sun.target.position.x - look.x) > 0.5 || dirty) { sun.position.set(look.x - 26, 13, 9); sun.target.position.x = look.x; sun.target.updateMatrixWorld(); gl.shadowMap.needsUpdate = true; dirty = false; }
-    gl.render(scene, cam); if ((moving || walking || party) && !document.hidden) wake();
+    if (haze) { haze = Math.max(0, haze - dt / 0.8); moving = true; }
+    gl.render(scene, cam); mist(haze); if ((moving || walking || party) && !document.hidden) wake();
+  }
+  const mist = (a) => { if (a <= 0) return; veil.material.uniforms.a.value = a; gl.autoClear = false; gl.render(over, flatCam); gl.autoClear = true; };
+  // One frame of the city. At the bottom of the dive it hands over to the street, with the camera coming down out of the haze.
+  function above(now) {
+    if (now - last < 24) return wake(); const dt = Math.min(0.05, (now - last) / 1000), w = innerWidth, h = innerHeight, small = narrow.matches; last = now;
+    const more = town.frame(dt, still.matches, small, w, h); gl.render(town.scene, town.cam); if (haze) haze = Math.max(0, haze - dt / 0.8);
+    mist(Math.max(haze, Math.min(1, Math.max(0, (town.depth - 0.86) / 0.14)))); spots?.(up && !town.diving ? town.spots(w, h) : []);
+    if (!up && !town.diving) { town.rest(); haze = still.matches ? 0 : 1; aim(); look.copy(toLook); eye.copy(toEye); if (!still.matches) { eye.y += 16; eye.z += 12; } dirty = true; return wake(); }
+    if (more && !document.hidden) wake();
   }
   const wake = () => { if (!busy) { busy = true; requestAnimationFrame(frame); } };
+  // Up to the city, or down to one house. Without a marker to fly to, it just switches.
+  function rise(on, id) {
+    if (on === up || !town.ready) return; up = on; if (on) spots?.([]);
+    if (still.matches || !town.go(id, on)) { town.rest(); haze = still.matches ? 0 : 1; }
+    dirty = true; wake();
+  }
   const size = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); wake(); };
   addEventListener("resize", size); document.addEventListener("visibilitychange", () => { last = performance.now(); wake(); });
   if (matchMedia("(hover:hover) and (pointer:fine)").matches && !still.matches) addEventListener("pointermove", (e) => { const v = (e.clientX / innerWidth - 0.5) * 1.6; if (Math.abs(v - tilt) > 0.02) { tilt += (v - tilt) * 0.12; wake(); } }, { passive: true });
   aim(); eye.copy(toEye).add(new T.Vector3(-9, 6, 14)); look.copy(toLook); size();
   return {
     // jobs: [{ id, rooms: [names], state: "new" | "out" | "signed" }]
-    set(s) { jobs = s.jobs.length ? s.jobs : [{ id: "yours", rooms: [], state: "new" }]; at = Math.max(0, jobs.findIndex((j) => j.id === s.focus)); opened = !!s.open; marks = s.marks || {}; view = s.view || ""; walking = !!s.walking; if (party && (!opened || jobs[at].id !== party.id)) { clearTimeout(party.end); party = 0; } settle(); },
-    focus(id) { const i = jobs.findIndex((j) => j.id === id); if (i >= 0 && i !== at) { at = i; settle(); } },
+    set(s) { const was = opened || !up ? jobs[at]?.id : ""; jobs = s.jobs.length ? s.jobs : [{ id: "yours", rooms: [], state: "new" }]; at = Math.max(0, jobs.findIndex((j) => j.id === s.focus)); opened = !!s.open; marks = s.marks || {}; view = s.view || ""; walking = !!s.walking; if (party && (!opened || jobs[at].id !== party.id)) { clearTimeout(party.end); party = 0; } settle(); rise(!!s.city, s.city ? was : s.focus); },
+    // The map for a zip code. Resolves false when there is no map there.
+    async town(home, onSpots) { spots = onSpots; const ok = home ? await town.load(home, narrow.matches) : false; wake(); return ok; },
+    pins(list) { town.pins(list); wake(); },
+    push(px, py, by = 1) { if (up) { town.push(px, py, by, innerHeight); wake(); } },
+    focus(id) { town.hold(id); if (up) wake(); const i = jobs.findIndex((j) => j.id === id); if (i >= 0 && i !== at) { at = i; settle(); } },
     // They signed: the roof goes back on and the windows light up, one after another.
     signed(id) { const h = houses.get(id); if (!h || still.matches) return; if (party) clearTimeout(party.end); h.lit = 0; party = { id, end: 0 }; wake(); },
   };

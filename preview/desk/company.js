@@ -68,7 +68,7 @@ export const SAMPLE = X.WALK;
 // Made-up totals, so the budget can be tried without typing.
 function row(labor, material) { return { labor, material, bid: "", sub: false }; }
 export const EXAMPLE_BUDGET = { Drywall: row(1450, 380), Paint: row(1320, 260), "Trim & carpentry": row(980, 540), Flooring: row(9800, 6400), Cabinets: row(740, 1150), Countertops: { labor: "", material: "", bid: 1250, sub: true }, Plumbing: row(680, 120), General: row(2100, 350) };
-export const seedCo = () => ({ name: COMPANY, phone: "(555) 010-0142", line: "Licensed and insured", color: "#1D5B4C", goal: 120000 });
+export const seedCo = () => ({ name: COMPANY, phone: "(555) 010-0142", line: "Licensed and insured", color: "#1D5B4C", zip: "60523", goal: 120000 });
 
 // What this made-up team has taught it so far, plus one thing it noticed and is waiting to hear about.
 export const seedRhythm = () => ({ off: {}, answers: {}, examples: [],

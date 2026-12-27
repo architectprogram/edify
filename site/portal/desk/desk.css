@@ -143,12 +143,22 @@ a.text{display:inline-flex;align-items:center}
 .err{margin-bottom:22px;font-weight:600;border:1px solid var(--tx);background:var(--pan);padding:12px 16px;border-radius:4px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,70px);opacity:0;background:var(--tx);color:var(--bg);border:0;padding:11px 18px;border-radius:4px;font-weight:500;transition:all .2s;z-index:9;pointer-events:none;max-width:calc(100vw - 32px);width:max-content}.toast.on{transform:translate(-50%,0);opacity:1}
 [hidden]{display:none!important}
+/* ---- your city, with a house on it for every job ---- */
+.zip{display:flex;gap:10px;margin-top:12px}.zip input{width:9.5em}
+#pins{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}nav,.tag,.lab{position:relative;z-index:2}#app{position:relative;z-index:1}[data-map=on] #app{pointer-events:none}[data-map=on] .body{pointer-events:auto}[data-map=on] #pins{pointer-events:auto;touch-action:none;cursor:grab}[data-map=on] #pins:active{cursor:grabbing}body:not([data-map=on]) #pins{display:none}
+#pins button{position:absolute;left:0;top:0;width:44px;height:50px;min-height:0;margin:-47px 0 0 -22px;padding:0;border:0;background:none;pointer-events:auto;overflow:visible;transition:none;animation:pin .5s var(--e) backwards}#pins button[hidden]{display:none}
+#pins svg{fill:var(--tx);stroke:var(--bg);stroke-width:1.5;flex:none;transform-origin:50% 100%;transition:transform .3s var(--e),fill var(--k)}#pins rect{fill:var(--bg);stroke:none}
+#pins .lit svg{fill:var(--b)}#pins .about svg{fill:var(--deep);stroke:var(--tx);stroke-dasharray:3 2}#pins .about rect{fill:var(--tx)}
+#pins span{position:absolute;left:41px;top:10px;font-weight:600;font-size:17px;white-space:nowrap;color:var(--tx);text-shadow:0 0 3px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}#pins.many span{opacity:0}
+#pins button:is(:hover,:focus-visible,.on){z-index:2}#pins button:is(:hover,:focus-visible,.on) svg{transform:scale(1.35);fill:var(--b)}#pins button:is(:hover,:focus-visible,.on) span{opacity:1;color:var(--b);left:46px;top:4px}
+.in>.head+.how{margin-top:34px}.credit{font-size:14px;color:var(--mut)}.credit a{color:inherit}
+@keyframes pin{from{opacity:0}}
 @media(max-width:860px){
 /* The house sits on top, the words slide up over it. */
 body::after,[data-at=work]::after{background:linear-gradient(rgba(28,16,41,.35),rgba(28,16,41,0) 90px)}
 #app{display:block;min-height:0}.body,.work{width:auto;box-sizing:border-box;margin:24vh 0 0;padding:52px var(--pad) 48px;min-height:76vh;background:linear-gradient(rgba(28,16,41,0),rgba(28,16,41,.93) 84px,var(--bg) 150px)}
 .in>*+*{margin-top:20px}h1{font-size:40px}.addr{font-size:17px;margin-top:4px}.board a{--s:29px;padding:11px 0 12px}.open b{font-size:29px}.price{font-size:29px;margin-top:10px!important}
-.work{margin-top:14vh}[data-at=work] #street{height:100%}
+[data-map=on] .body{margin-top:44vh;min-height:56vh}.work{margin-top:14vh}[data-at=work] #street{height:100%}
 #places{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;gap:0;background:rgba(28,16,41,.985);border-top:1px solid var(--ln);padding:0 6px env(safe-area-inset-bottom)}#places a,#places button{flex:1;text-align:center;justify-content:center;padding:15px 2px;margin:0;font-size:16px;min-height:54px}#places kbd{display:none}.mark{margin-right:auto}body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}.toast{bottom:72px}
 }
 @media(max-width:620px){
