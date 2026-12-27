@@ -8,7 +8,8 @@
 //  - Building, scope, price and status only. No coverage, policy or claim-value talk (unlicensed public adjusting).
 //  - A person reads and sends every message. Nothing here sends anything.
 
-import { TRADES } from "./trades.mjs";
+import { TRADES, forgotten, twice } from "./trades.mjs";
+import { BLANK } from "../../../../site/portal/desk/logic.js";
 
 export const SECTIONS = ["Ceiling", "Walls", "Floor", "Millwork & trim", "Cabinetry & countertops", "Plumbing", "Electrical", "HVAC", "Tile", "Whole job", "Misc"];
 export const TOPICS = {
@@ -72,7 +73,7 @@ export const SCHEMAS = {
   }),
   scope: O({
     lines: A(O({ id: S, room: S, section: E(SECTIONS), work: S, size: S, unusual: B, note: S, quote: S })),
-    missing: A(O({ id: S, room: S, section: E(SECTIONS), work: S, why: S, quote: S })),
+    missing: A(O({ id: S, room: S, section: E(SECTIONS), work: S, why: S, quote: S, note: S, photo: S })),
     unknown: A(O({ what: S, how: S })),
   }),
   items: O({ items: A(O({ line: S, action: E(ACTIONS), item: S, measure: E(Object.keys(MEASURES)), a: S, b: S, h: S, get: S })) }),
@@ -115,9 +116,12 @@ const TASKS = {
     tag("walkthrough", j.transcript), has(j.notes) && tag("estimator_notes", j.notes),
     `${TRADES}
 
+What estimators forget most on jobs like this one. It is a list of places to look, not a list to add:
+${forgotten(`${j.transcript}\n${j.notes || ""}`)}
+
 Build the scope from this walkthrough, the way this estimator would write it. If how_this_estimator_works says how they break work down, how far a repair goes or what they always include, do it their way. When examples of scopes they wrote are given, match their level of detail, their order and their words. Take facts only from this walkthrough, never from an example.
 - lines: every repair that was said, one per line, in the order the rooms were walked, then section order (ceiling, walls, floor and so on). Where they called for a repair, the steps that repair cannot be done without belong in its line or beside it, at their level of detail. id is "s1", "s2". work is what to do, in the estimator's own words. size is only a measurement or count that was said, else "". unusual is true when a reviewer who never saw the house would wonder why it is there. note is one or two plain sentences to put under an unusual item: what was seen, and why this repair. note is "" when not unusual.
-- missing: work this job very likely needs that nobody said, ids "m1", "m2". Tie each to something that WAS said (that is the quote) and explain in one sentence. Judge like a careful builder: leave out anything already in lines and anything that does not follow from this house. Fewer good ones beat a long list. Never more than 8.
+- missing: work this job very likely needs that nobody said, ids "m1", "m2". Tie each to something that WAS said (that is the quote) and explain in one sentence. Judge like a careful builder: leave out anything already in lines and anything that does not follow from this house. Give the few that matter most, the ones that cost the most or stall the job if forgotten, biggest first. Three good ones beat five, and never more than 5. Small things done in one visit by one trade go in one entry. Before you add one, check it is not already part of a line, or part of what a builder means by that repair (light paint prep, grout with new tile, casing with a new door, hauling with a tear-out). If it is, leave it out. Overhead, profit and minimum charges are pricing, so leave them out. note is what to put under the item if it is added, two plain sentences: what was found here, then why the work is needed. Where the note needs a fact nobody gave, put the missing fact in square brackets in a few words ("[how many openings]"), one at most, and never guess it. photo is the one picture that would prove it, in a few words, without saying it was taken.
 - unknown: measurements, materials or facts someone still has to get before this can be sent, and the quickest way to get each one.`,
   ],
   items: (j) => [
@@ -318,7 +322,7 @@ export function finish(step, raw, job) {
     // A line with no real quote, or a size nobody said, is shown as unconfirmed rather than as fact.
     const known = numbersIn(spoken);
     const flag = (l) => ({ ...l, sizeUnsure: !!l.size && [...numbersIn(l.size)].some((n) => !known.has(n)), checks: l.note ? checkDraft(l.note, spoken) : [] });
-    r.lines = uniq(inOrder(r.lines.map(flag)), "s"); r.missing = uniq(r.missing.slice(0, 8), "m");
+    r.lines = uniq(inOrder(r.lines.map(flag)), "s"); r.missing = uniq(r.missing.slice(0, 5), "m").map((l, i, all) => ({ ...l, twice: twice(l, [...r.lines, ...all.slice(0, i)]), checks: l.note ? checkDraft(l.note.replace(BLANK, ""), spoken) : [] }));
   }
   if (step === "items") {
     // Quantities are math on numbers somebody said or typed. Anything else stays blank with a way to get it.

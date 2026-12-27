@@ -247,3 +247,22 @@ test("the handoff PDF is a well-formed file and long words still wrap", async ()
   const at = +s.match(/startxref\n(\d+)/)[1]; assert.equal(s.slice(at, at + 4), "xref"); for (const [i, m] of [...s.slice(at).matchAll(/(\d{10}) 00000 n/g)].entries()) assert.ok(s.startsWith(`${i + 1} 0 obj`, +m[1]));
   assert.ok(s.includes("Mu\xf1oz & Sons \\(LLC\\)")); assert.ok(+s.match(/\/Count (\d+)/)[1] > 1); assert.ok(wrap("W".repeat(200), 10, false, 100).every((l) => width(l, 10) <= 100));
 });
+
+test("forgotten items: only what fits the job is sent, five questions at most, and a double charge is raised by code", async () => {
+  const { forgotten, twice } = await import("../netlify/functions/lib/desk/trades.mjs"), k = forgotten(X.WALK), u = B.ask("scope", J).user;
+  assert.match(k, /Cabinets and tops/); assert.match(k, /transitions/); for (const no of [/Roof:/, /Mold:/, /Fire and smoke:/, /Tile:/]) assert.doesNotMatch(k, no);
+  assert.match(forgotten("Smoke all through the attic"), /Fire and smoke/); assert.ok(u.includes(k)); assert.doesNotMatch(k + twice.toString(), /\$\d|\b[A-Z]{3} [A-Z0-9]{3,}\b/);
+  const l = (work, room = "Bath") => ({ work, room }), T = (w, ...o) => twice(l(w), o.map((x) => l(x)));
+  assert.match(T("Grout and seal the new tile", "Replace the floor tile"), /Grout may already/); assert.equal(T("Grout the cracked joints"), "");
+  assert.match(T("Haul off the debris"), /not both/); assert.equal(T("Detach and reset the garbage disposal"), ""); assert.match(T("Prime the new drywall"), /once/); assert.match(T("Get the permit"), /Call the city/);
+  assert.match(T("Disconnect and reconnect the sink", "Detach and reset the top and sink"), /sink is also in/); assert.equal(twice(l("Reset the sink", "Bath"), [l("Reset the sink", "Kitchen")]), "");
+  assert.match(T("Move the contents of the closet", "Pack and move the furniture"), /once per real room/); assert.equal(T("Replace the baseboard", "Hang drywall"), "");
+  const many = structuredClone(X.SCOPE); many.missing.push(...many.missing.map((m) => ({ ...m, note: "It was 412 feet away." }))); const s = B.finish("scope", many, J); assert.equal(s.missing.length, 5);
+  assert.match(s.missing[2].twice, /sink is also in "Detach and reset the quartz/); for (const m of s.missing) assert.deepEqual(m.checks, [], m.note);
+  const lie = structuredClone(X.SCOPE); lie.missing[0].note = "The hutch is 412 pounds."; assert.match(B.finish("scope", lie, J).missing[0].checks[0].why, /412/);
+});
+
+test("a note's blank is filled by a person, and never reaches the AI unfilled", () => {
+  const j = { transcript: X.WALK, scope: B.finish("scope", X.SCOPE, J), marks: { m4: "caught" } }, note = () => L.brief(j).inEstimate.find((l) => l.id === "m4").note;
+  assert.equal(note(), "The whole kitchen floor is being replaced and the fridge and range stand on it."); j.notesFor = { m4: j.scope.missing[3].note.replace(L.BLANK, "the garage") }; assert.match(note(), /They move to the garage and come back/);
+});

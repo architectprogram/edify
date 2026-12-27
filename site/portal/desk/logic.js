@@ -103,10 +103,14 @@ export function area(l) {
   return m ? `${Math.round(m[1] * m[2]).toLocaleString("en-US")} sq ft` : "";
 }
 
+// "[how many openings]" is a fact only the estimator has. The page asks for it before the note can be copied.
+export const BLANK = /\[([^\]]{1,80})\]/;
+// A note with a blank still in it isn't a fact yet, so the sentence with the blank stays home.
+const whole = (t) => (t.includes("[") ? t.split(/(?<=[.!?])\s+/).filter((s) => !/[[\]]/.test(s)).join(" ") : t);
 // The part of a job each AI step needs.
 export function brief(j, extra = {}) {
   const now = scopeNow(j), all = [...now.lines, ...now.missing.map((m) => ({ size: "", note: "", ...m }))];
-  const m = { ...Object.fromEntries((j.added || []).map((l) => [l.id, "in"])), ...j.marks }, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: (j.notesFor || {})[l.id] ?? l.note ?? "" }));
+  const m = { ...Object.fromEntries((j.added || []).map((l) => [l.id, "in"])), ...j.marks }, pick = (f) => all.filter((l) => f(m[l.id])).map((l) => ({ id: l.id, room: l.room, section: l.section, work: l.work, size: l.size || "", note: whole((j.notesFor || {})[l.id] ?? l.note ?? "") }));
   // Once there's a list, the list is the truth: what they left out of it is out, and what they added is in.
   const its = j.items ? itemsNow(j) : [], cut = (id) => its.some((x) => x.line === id) && its.every((x) => x.line !== id || x.mark === "no"), more = its.filter((x) => x.id[0] === "x").map((x) => ({ id: x.id, room: x.room, section: x.section, work: `${x.action} ${x.item}`, size: x.qty === "" ? "" : `${x.qty} ${x.unit}`, note: "" }));
   return {

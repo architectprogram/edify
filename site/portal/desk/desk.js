@@ -1,5 +1,5 @@
 // Second Chair: the screen. Two pages, Jobs and Your way. A job is a few quick questions, then three tabs: estimate, budget, handoff. Data comes from an adapter (portal.js, or the preview page's own).
-import { isBlank, stageOf, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL } from "./logic.js";
+import { isBlank, stageOf, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK } from "./logic.js";
 import { room } from "./room.js";
 import { handoffPdf } from "./pdf.js";
 
@@ -106,7 +106,7 @@ export function start(io) {
   function questions() {
     const miss = J.scope.missing, up = calls(J), at = up[0], need = J.scope.unknown || [];
     if (!at) return `<section class="deck"><h2>${J.scope.lines.length ? "Your list isn't made yet" : "I didn't hear any work to do"}</h2><p class="lead">${J.scope.lines.length ? "Your answers are saved." : "Add what you saw, room by room, and read it again."}</p><div class="opts">${J.scope.lines.length ? '<button class="go" data-do="agree">Make the list</button>' : '<button class="go" data-do="redo">Add to the walkthrough</button>'}</div></section>`;
-    return `<section class="deck ${fresh ? "next" : ""}"><p class="when">${miss.length - up.length + 1} of ${miss.length}. Nobody said this out loud</p><h2>${esc(at.work)}</h2><p class="lead">${esc(at.room || W)}. ${esc(at.why)}</p>${heard(at)}<div class="opts"><button data-key="1" class="go" data-do="mark" data-id="${at.id}" data-v="caught">Good catch. Add it</button><button data-key="2" data-do="mark" data-id="${at.id}" data-v="in">I had it</button><button data-key="3" data-do="mark" data-id="${at.id}" data-v="no">Not needed</button></div></section>
+    return `<section class="deck ${fresh ? "next" : ""}"><p class="when">${miss.length - up.length + 1} of ${miss.length}. Nobody said this out loud</p><h2>${esc(at.work)}</h2><p class="lead">${esc(at.room || W)}. ${esc(at.why)}</p>${heard(at)}${at.twice ? `<p class="twice"><b>Check first</b> ${esc(at.twice)}</p>` : ""}<div class="opts"><button data-key="1" class="go" data-do="mark" data-id="${at.id}" data-v="caught">Good catch. Add it</button><button data-key="2" data-do="mark" data-id="${at.id}" data-v="in">I had it</button><button data-key="3" data-do="mark" data-id="${at.id}" data-v="no">Not needed</button></div></section>
       ${need.length ? `<section class="sect"><h2>Get these before you send it</h2><ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul></section>` : ""}`;
   }
 
@@ -116,11 +116,15 @@ export function start(io) {
   const current = () => { const all = rows(), i = all.findIndex((x) => x.id === focus); return (i >= 0 && all[i]) || all.find((x) => !x.mark) || null; };
   const amount = (x) => (x.qty === "" ? "" : `<b>${x.qty.toLocaleString("en-US")}</b> ${esc(x.unit)}`);
   const itemForm = (x, rm) => `<div class="edit form"><label>The item<textarea rows="2" id="i-item">${esc(x.item || "")}</textarea></label><div class="row three"><label>Do what<select id="i-action">${ACTIONS.map((a) => `<option ${a === x.action ? "selected" : ""}>${a}</option>`).join("")}</select></label><label>How much<input id="i-qty" value="${esc(x.how || (x.qty ?? ""))}" placeholder="22 x 8"></label><label>Unit<select id="i-unit">${["", "SF", "LF", "SY", "EA", "HR"].map((u) => `<option ${u === (x.unit || "") ? "selected" : ""}>${u}</option>`).join("")}</select></label></div><div class="acts"><button class="go" data-do="saveitem" data-id="${x.id || ""}" data-room="${esc(rm)}">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>`;
+  // The note that goes under an item. A fact nobody gave is asked for right there, and the note can't be copied without it.
+  const noteText = (l) => [J.notesFor[l.id] ?? l.note, l.photo && `Photo: ${l.photo.replace(/\.$/, "")}.`].filter(Boolean).join(" ");
+  const noteBox = (l, n) => { const gap = n.match(BLANK), t = noteText(l);
+    return `<div class="under"><p><span>Note to put under it</span>${esc(t).replace(BLANK, "<mark>$1</mark>")}</p>${gap ? `<div class="measure wide"><input data-blank="${l.id}" maxlength="80" placeholder="${esc(gap[1])}" aria-label="Fill in: ${esc(gap[1])}" autocomplete="off"><button data-do="fillnote" data-id="${l.id}">Add it</button></div>` : `<button class="text" data-do="copynote" data-id="${l.id}">Copy the note</button>`}</div>${checks(l.checks, n)}`; };
   // The item being entered, on the page and in the floating window.
   const now = (x, small) => { const l = from(x) || {}, n = J.notesFor[l.id] ?? l.note, out = x.mark === "no", inn = x.mark === "in";
     return `<div class="now ${fresh ? "next" : ""}"><p class="when">${small ? esc(x.room || W) + ". " : ""}${esc(x.action)}</p><h2>${esc(x.item)}</h2>
       ${x.qty !== "" ? `<p class="amt">${amount(x)}${x.how && x.how !== "as said" ? `<span>${esc(x.how)}</span>` : ""}</p>` : out ? "" : `<p class="nosay">${esc(x.get || "Get this size.")}</p><div class="measure"><input data-size placeholder="22 x 8" aria-label="Size of ${esc(x.item)}" autocomplete="off"><select data-unit aria-label="Unit">${["SF", "LF", "SY", "EA", "HR"].map((u) => `<option ${u === (x.unit || "SF") ? "selected" : ""}>${u}</option>`).join("")}</select><button data-do="size" data-id="${x.id}">Add it</button></div>`}
-      ${small ? "" : heard(l)}${!small && l.unusual && n ? `<div class="under"><p><span>Note to put under it</span>${esc(n)}</p><button class="text" data-do="copynote" data-id="${l.id}">Copy the note</button></div>${checks(l.checks, n)}` : ""}
+      ${small ? "" : heard(l)}${!small && !out && (l.unusual || l.photo) && n && rows().find((y) => y.line === x.line && y.mark !== "no")?.id === x.id ? noteBox(l, n) : ""}
       <div class="opts">${out ? `<button data-do="markitem" data-id="${x.id}" data-v="no">Put it back</button>` : inn ? `<button data-do="markitem" data-id="${x.id}" data-v="in">It isn't in yet</button>` : copied === x.id ? `<button class="go" data-key="1" data-do="nextitem" data-id="${x.id}">It's in. Next</button>` : `<button class="go" data-key="1" data-do="copyitem" data-id="${x.id}">Copy it</button>`}${small ? `<button data-do="later" data-id="${x.id}">Skip</button>` : out ? "" : `<button class="text" data-do="edit" data-id="${x.id}">Fix it</button><button class="text" data-do="markitem" data-id="${x.id}" data-v="no">Leave it out</button>`}</div></div>`; };
   function estimateTab() {
     const all = rows(), on = liveRows(), inn = on.filter((x) => x.mark === "in").length, cur = current(), blank = on.filter((x) => x.qty === "" && !x.mark).length, got = on.filter((x) => J.marks[x.line] === "caught").length, places = [...new Set(all.map((x) => x.room || W))];
@@ -325,7 +329,8 @@ export function start(io) {
     async saverule(b) { await keepRhythm({ edit: { id: b.dataset.id, text: $("#f-rule").value } }); editing = ""; keepY(draw); },
     async droprule(b) { await keepRhythm({ drop: b.dataset.id }); editing = ""; keepY(draw); },
     async addrule(b) { await keepRhythm({ add: { kind: b.dataset.k, text: $("#f-rule").value } }); adding = ""; keepY(draw); toast("Got it"); },
-    copynote(b) { const l = from({ line: b.dataset.id }); return copy(J.notesFor[l.id] ?? l.note); },
+    copynote(b) { const l = from({ line: b.dataset.id }); return copy(noteText(l)); },
+    async fillnote(b) { const l = from({ line: b.dataset.id }), v = $(`[data-blank="${l.id}"]`).value.trim().replace(/[[\]]/g, ""); if (!v) return toast("Type the missing part first."); await save({ noteFor: { [l.id]: (J.notesFor[l.id] ?? l.note).replace(BLANK, () => v) } }); keepY(draw); toast("Added to the note"); },
     async del(b) { if (!sure(b, "Tap again to delete it")) return; await io.del(J.id); location.hash = "home"; toast("Deleted"); },
   };
   // Once the list has settled, look at what they changed about it. Each set of fixes is only sent once.
@@ -349,7 +354,7 @@ export function start(io) {
   app.addEventListener("click", (e) => { const a = e.target.closest("a[data-open]"); if (a) open.add(a.dataset.open); });
   app.addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (k) e.target.open ? open.add(k) : open.delete(k); }, true);
   const press = async (e) => { const b = e.target.closest("[data-do]"); if (!b || b.disabled) return; if (b.dataset.do === "listen") keepDraft(); try { await DO[b.dataset.do](b); } catch (x) { fail(x); } };
-  const sizeKey = (e) => { if (e.key === "Enter" && e.target.matches("[data-size]")) { e.preventDefault(); e.target.closest(".now").querySelector("[data-do=size]").click(); } };
+  const sizeKey = (e) => { if (e.key === "Enter" && e.target.matches("[data-size],[data-blank]")) { e.preventDefault(); e.target.closest(".measure").querySelector("button").click(); } };
   app.addEventListener("click", press); app.addEventListener("keydown", sizeKey); S.addEventListener("click", press); S.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); S.querySelector(".go").click(); } });
   // Number keys answer the question on the screen. Enter in the job's name saves it.
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || D.open || S.open) return; if (e.key === "Enter" && e.target.id === "f-name") { e.preventDefault(); return e.target.blur(); } if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });

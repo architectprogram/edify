@@ -109,6 +109,7 @@ details[open]>summary::before{background:linear-gradient(currentColor,currentCol
 .cur{margin:-1px 0 0;background:var(--pan);border:1px solid var(--tx);border-radius:3px;box-shadow:var(--hi)}.now{padding:clamp(18px,2.4vw,28px)}.now .when{margin-bottom:8px}.now h2{font-size:clamp(24px,2.5vw,33px);max-width:22em}
 .amt{font-family:var(--mono);margin-top:10px;font-size:18px}.amt b{font-weight:500;font-size:34px;letter-spacing:-.06em;color:var(--b)}.amt span{color:var(--mut);margin-left:16px;font-size:16px}
 .now .nosay{margin-top:12px}.measure{display:flex;gap:10px;margin-top:12px;max-width:380px}.measure input{font-family:var(--mono);flex:1}.measure select{width:86px;flex:none}.measure button{flex:none}
+.twice{margin-top:16px;color:var(--mut);max-width:40em}.twice b{color:var(--b);font-weight:600;margin-right:4px}.under mark{background:none;color:var(--b);border-bottom:1px dashed var(--b)}.measure.wide{max-width:520px}
 .under{margin-top:18px;border-top:1px solid var(--ln);padding-top:12px}.under span{display:block;color:var(--mut);font-size:15px;font-family:var(--mono);letter-spacing:-.02em}.row.three{grid-template-columns:2fr 1fr 1fr}
 .float{padding:18px 20px}.float .now{padding:0}.float .now h2{font-size:25px}.float .cnt{color:var(--mut);font-size:15px;margin-bottom:12px}.float .opts{margin-top:18px}
 /* ---- it went out ---- */
