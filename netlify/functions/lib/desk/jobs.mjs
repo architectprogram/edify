@@ -5,9 +5,9 @@ import { newId } from "../clients.mjs";
 import { now, land, blankJob } from "./patch.mjs";
 import { brief, shopMemory, shapeCo } from "../../../../site/portal/desk/logic.js";
 import { run, plainError } from "./ai.mjs";
-import { shape, rhythmFor, landRhythm } from "./rhythm.mjs";
+import { shape, rhythmFor, landRhythm, teaching, example } from "./rhythm.mjs";
 
-export const STEPS = ["people", "scope", "items", "handoff", "read", "send", "reply", "nudge", "learn"];
+export const STEPS = ["people", "scope", "items", "handoff", "read", "send", "reply", "nudge", "learn", "teach"];
 export const MONTHLY_RUNS = () => Number(process.env.DESK_MONTHLY_RUNS) || 600;
 const KEEP_DAYS = 90; // the walkthrough text is erased this long after a job is signed or lost
 const key = (c, id) => `desk/${c}/${id}`;
@@ -22,7 +22,7 @@ export async function allJobs(c) {
   return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 // The list never carries walkthrough text.
-export const slim = ({ transcript, notes, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
+export const slim = ({ transcript, notes, mine, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
 
 export async function createJob(c, client, by) {
   return saveJob(c, blankJob(newId(12), client.company || "", by));
@@ -65,21 +65,14 @@ export async function doRun(clientId, runId) {
   const save = (p) => store().setJSON(`deskruns/${clientId}/${runId}`, Object.assign(r, p));
   await save({ status: "running", startedAt: now() });
   try {
-    const rhythm = rhythmFor(await getRhythm(clientId));
-    if (r.step === "teach") { // write the scope blind first, then compare it with theirs
-      const base = { transcript: r.extra.walk, notes: "" }, shop = { asked: [], lastFocus: "", rhythm };
-      const a = await run("scope", base, shop), b = await run("teach", { ...base, mine: r.extra.mine, first: a.result.lines.map(({ room, section, work, size }) => ({ room, section, work, size })) }, shop);
-      await saveRhythm(clientId, landRhythm(await getRhythm(clientId), b.result, { from: r.extra.name, example: r.extra }));
-      return void await save({ status: "done", result: null, extra: {}, tokens: { in: a.usage.in + b.usage.in, out: a.usage.out + b.usage.out }, finishedAt: now() });
-    }
     const jobs = await allJobs(clientId), j = jobs.find((x) => x.id === r.jobId);
     if (!j) throw new Error("job deleted");
     const heard = j.transcript;
-    const { result, usage: used } = await run(r.step, brief(j, r.extra), shopMemory(jobs, j.estimator, j.id, rhythm));
+    const { result, usage: used } = await run(r.step, brief(j, r.step === "teach" ? teaching(j) : r.extra), shopMemory(jobs, j.estimator, j.id, rhythmFor(await getRhythm(clientId), j.id)));
     const fresh = await getJob(clientId, r.jobId);
     if (!fresh) throw new Error("job deleted");
     if (fresh.transcript !== heard && !fresh.erased) throw new Error("walkthrough changed while reading");
-    if (r.step === "learn") await saveRhythm(clientId, landRhythm(await getRhythm(clientId), result, { from: j.name || "a job" }));
+    if (["learn", "teach"].includes(r.step)) await saveRhythm(clientId, landRhythm(await getRhythm(clientId), result, { from: j.name || "a job", job: j.id, example: r.step === "teach" ? example(j) : null }));
     // Two answers can land in the same second. Write, look again, and write once more if the other one won.
     for (let i = 0, f = fresh; i < 4; i++) {
       const stamp = land(f, r.step, result, r.extra, r.id); if (!stamp) break;

@@ -30,7 +30,7 @@ export const MEASURES = {
   length: { unit: "LF", by: ["a"], do: (a) => a, how: () => "as said" }, area: { unit: "SF", by: ["a"], do: (a) => a, how: () => "as said" },
   count: { unit: "EA", by: ["a"], do: (a) => a, how: () => "" }, hours: { unit: "HR", by: ["a"], do: (a) => a, how: () => "as said" }, unknown: { unit: "", by: [], do: () => 0, how: () => "" },
 };
-export const LIMITS = { transcript: 120000, notes: 8000, reply: 12000 };
+export const LIMITS = { transcript: 120000, mine: 20000, notes: 8000, reply: 12000 };
 
 // ---------- the method (from EDIFY's own training, in the AI's words) ----------
 const SYSTEM = `You are Second Chair, the quiet partner who sat through the walkthrough with a restoration estimator. You work for EDIFY, which trains estimators at property damage contractors (water, fire, storm, mold rebuilds) to send an accurate estimate within two hours of the walkthrough, win the job, and protect a healthy margin.
@@ -206,7 +206,8 @@ Never more than 3 rules.`,
     `The estimator is teaching you with a job they already know. Compare the two scopes by the work itself, not the wording.
 - got: work in their scope that yours has too, a few plain words each.
 - missed: work in their scope that yours does not have. Count everything in their scope once, in got or in missed.
-- extra: work in your lines that they left out.
+- extra: work in your lines that they left out. Leave out anything marked raised_as_a_question here.
+Something marked raised_as_a_question is work you asked them about instead of writing it down. If their scope has it, it counts as got.
 ${RULES}
 Never more than 6 rules. Look at how far they take a repair, how they split it into lines, what they always include, what they leave out, and how they word it.`,
   ],

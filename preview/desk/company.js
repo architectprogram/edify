@@ -20,9 +20,21 @@ function make(o) {
   return j;
 }
 
+// The scope the made-up estimator wrote for the same kitchen, so the comparison can be tried too.
+const MINE = `Hang and finish bottom two feet of drywall
+Match the hand texture
+Paint kitchen walls corner to corner
+Replace oak in kitchen and dining, sand and finish as one floor
+Seal the subfloor before the new oak
+Replace painted baseboard
+Replace sink base and toe kick
+Detach and reset quartz top and sink
+Pack, move and store hutch and china
+Final clean`;
+const TEACH = { got: ["Drywall, bottom two feet", "Hand texture", "Kitchen walls painted corner to corner", "Oak in both rooms, finished as one floor", "Painted baseboard", "Sink base and toe kick", "Quartz top and sink", "Hutch and china"], missed: ["Seal the subfloor before the new oak", "Final clean"], extra: ["Fridge and range moved out and reset", "Dust walls while the floor is sanded"], rules: [{ kind: "scope", text: "Seal the subfloor before new wood goes down.", why: "It was in your scope and not in mine." }] };
 export function seed() {
   const maria = { ...blankJob("mariakitchen", COMPANY), name: "Delgado, Maria", owner: { last: "Delgado", first: "Maria", address: "214 Birch Lane, Riverside" }, createdAt: new Date().toISOString() };
-  maria.estimator = "Ben"; maria.walkedAt = localDay() + "T08:30"; maria.consent = true; maria.transcript = X.WALK;
+  maria.estimator = "Ben"; maria.walkedAt = localDay() + "T08:30"; maria.consent = true; maria.transcript = X.WALK; maria.mine = MINE;
   return [maria,
     make({ id: "hughesbasement", owner: { last: "Hughes", first: "Tom", address: "88 Alder Court, Wheaton" }, who: "Tom", by: "Ana", loss: "Water", ago: 1, text: "Ana: Hi Tom, okay if I record this?\nTom: Sure.\nAna: What happened down here?\nTom: Sump pump quit in the storm. I run a music school down here, so every week it's closed I'm refunding kids.\nAna: Let's get the carpet and pad out, all of it. Drywall was cut at four feet, so we hang and finish that and paint. I'll send you a start date tomorrow.",
       story: "The sump pump quit during the storm and the basement took on water. Tom teaches music down there, and every closed week costs him refunds.", cares: [{ what: "His music school is closed and he's refunding students", quote: "every week it's closed I'm refunding kids" }], promises: [{ what: "Send Tom a start date", due: "tomorrow", quote: "I'll send you a start date tomorrow" }],
@@ -49,7 +61,7 @@ export function scripted(j, step, extra) {
   if (j.id !== "mariakitchen" || j.transcript !== X.WALK) return null;
   if (step === "reply") return extra.reply.trim() === X.ADJUSTER_REPLY ? X.REPLY : null;
   if (step === "nudge") return X.NUDGE[extra.to];
-  return { people: X.PEOPLE, scope: X.SCOPE, items: X.ITEMS, handoff: X.HANDOFF, read: X.READ, send: X.SEND }[step];
+  return { people: X.PEOPLE, scope: X.SCOPE, items: X.ITEMS, handoff: X.HANDOFF, read: X.READ, send: X.SEND, teach: j.mine === MINE && TEACH }[step];
 }
 export const EXAMPLE_REPLY = X.ADJUSTER_REPLY;
 export const SAMPLE = X.WALK;

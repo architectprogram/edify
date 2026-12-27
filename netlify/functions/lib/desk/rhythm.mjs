@@ -2,6 +2,7 @@
 // BASE is the EDIFY method, in the words of the Dec 2026 training interview. Each company can switch a line off, and adds its own on top.
 // A line is only added when a person says yes to it. No network and no storage in here.
 import { strip } from "./brain.mjs";
+import { cover, PLAIN } from "../../../../site/portal/desk/logic.js";
 
 export const KINDS = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
 
@@ -42,7 +43,8 @@ export const QUESTIONS = [
 const str = (v, n) => strip(String(v ?? "").slice(0, n)).text.replace(/\s+/g, " ").trim();
 const rid = () => Math.random().toString(36).slice(2, 9);
 const kind = (k) => (k in KINDS ? k : "scope");
-export const LIMIT = { rules: 60, examples: 3, walk: 40000, mine: 8000 };
+// Scopes they wrote are kept for the last seven jobs. The job walks behind them only go along while they fit: a request has a size limit, and an hour of talking is about 55,000 characters.
+export const LIMIT = { rules: 60, examples: 7, walks: 80000 };
 export const blankRhythm = () => ({ off: {}, rules: [], proposed: [], answers: {}, examples: [] });
 export const shape = (r) => ({ ...blankRhythm(), ...(r || {}) });
 
@@ -61,24 +63,30 @@ export function patchRhythm(r, p) {
       if (picked || own) { const id = "r" + rid(); r.rules.push({ id, kind: q.kind, text: picked ? picked[1] : `${q.q} ${own}`, from: "You answered" }); r.answers[q.id] = id; } else r.answers[q.id] = "skip";
     }
   }
-  if (p.forget) r.examples = r.examples.filter((x) => x.id !== p.forget);
+  if (p.forget) r.examples = r.examples.filter((x) => x.id !== p.forget && x.job !== p.forget);
   r.rules = r.rules.slice(-LIMIT.rules);
   return r;
 }
 
 const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Newest first, a whole walk or none of it. Half a walk beside a whole scope would teach it to make things up.
+function fitWalks(list) { let room = LIMIT.walks; return [...list].reverse().map((e) => { const walk = e.walk && e.walk.length <= room ? e.walk : ""; room -= walk.length; return { ...e, walk }; }).reverse(); }
+// A job and the scope they wrote for it, ready to compare. The things it asked about count as things it had.
+export const teaching = (j) => ({ mine: j.mine || "", first: [...(j.scope?.lines || []).map(({ room, section, work, size }) => ({ room, section, work, size })), ...(j.scope?.missing || []).map(({ room, work }) => ({ room, work, size: "", raised_as_a_question: true }))] });
+// What is kept from that job afterward: the words, without the name or address.
+export const example = (j) => { const hide = cover(j.owner, PLAIN).text; return { walk: hide(j.transcript || ""), mine: hide(j.mine || "") }; };
 // Puts what the AI noticed in front of the person. Nothing is used until they say yes.
-export function landRhythm(r, result, { from, example }) {
-  for (const x of result.rules) if (![...r.rules, ...r.proposed, ...BASE].some((y) => same(y.text, x.text))) r.proposed.push({ id: "p" + rid(), kind: kind(x.kind), text: str(x.text, 400), why: x.why, from });
+export function landRhythm(r, result, { from, job = "", example }) {
+  for (const x of result.rules) if (![...r.rules, ...r.proposed, ...BASE].some((y) => same(y.text, x.text))) r.proposed.push({ id: "p" + rid(), kind: kind(x.kind), text: str(x.text, 400), why: x.why, from, job });
   r.proposed = r.proposed.slice(-12);
-  if (example) r.examples = [...r.examples, { id: "e" + rid(), at: new Date().toISOString(), name: example.name, walk: example.walk, mine: example.mine, got: result.got, missed: result.missed, extra: result.extra }].slice(-LIMIT.examples);
+  if (example) r.examples = fitWalks([...r.examples.filter((x) => !job || x.job !== job), { id: "e" + rid(), job, at: new Date().toISOString(), walk: example.walk, mine: example.mine }].slice(-LIMIT.examples));
   return r;
 }
 
-// What the AI is told before it reads.
-export function rhythmFor(r) {
-  const s = shape(r);
-  return { lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ walkthrough: walk, scope_they_wrote: mine })) };
+// What the AI is told before it reads. A job never gets its own scope back as an example, so a second run is still a fair one.
+export function rhythmFor(r, job = "") {
+  const s = shape(r); s.examples = s.examples.filter((x) => !job || x.job !== job);
+  return { lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
 // What the screen shows.
 export const rhythmView = (r) => { const s = shape(r); return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, proposed: s.proposed, questions: QUESTIONS.map(({ id, q, a }) => ({ id, q, a: a.map(([t]) => t), done: !!s.answers[id] })), examples: s.examples.map(({ walk, mine, ...e }) => e) }; };

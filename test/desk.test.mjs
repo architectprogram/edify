@@ -89,7 +89,9 @@ test("it learns only what a person agrees to, and follows it on the next job", (
   R.patchRhythm(r, { answer: { q: "paint", i: 1 } }); assert.ok(told().includes("paint every wall")); R.patchRhythm(r, { answer: { q: "paint", i: 0 } }); assert.ok(!told().includes("paint every wall"), "a new answer replaces the old one");
   const id = r.rules.at(-1).id; R.patchRhythm(r, { drop: id }); assert.equal(R.rhythmView(r).questions.find((q) => q.id === "paint").done, false);
   R.patchRhythm(r, { add: { kind: "scope", text: "R&R drywall 120.00 SF @ 2.41" } }); assert.ok(!told().includes("2.41"));
-  for (let i = 0; i < 5; i++) R.landRhythm(r, { rules: [], got: ["a"], missed: [], extra: [] }, { from: "x", example: { name: "n" + i, walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 3);
+  for (let i = 0; i < 9; i++) R.landRhythm(r, { rules: [] }, { from: "x", job: "job" + i, example: { walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 7);
+  R.landRhythm(r, { rules: [] }, { from: "x", job: "job8", example: { walk: "the walk", mine: "the scope" } }); assert.equal(r.examples.length, 7, "the same job twice is one example");
+  assert.equal(R.rhythmFor(r, "job8").examples.length, 6, "a job never sees its own scope"); R.patchRhythm(r, { forget: "job8" }); assert.equal(r.examples.length, 6);
   assert.equal(R.rhythmView(r).examples[0].walk, undefined);
   const q = B.ask("scope", J, { asked: [], lastFocus: "", rhythm: R.rhythmFor(r) }).user; assert.ok(q.includes("subfloor") && q.includes("the scope") && q.includes("<how_this_estimator_works>"));
   assert.ok(!B.ask("read", J, { rhythm: R.rhythmFor(r) }).user.includes("scopes_they_wrote_before"));
@@ -208,16 +210,26 @@ test("teaching: it writes blind, compares, and waits for a yes", async () => {
   await call(`access?client=${id}`, cookie("boss@edify.test", "admin"), { on: true });
   const seen = [], LEARN = { rules: [{ kind: "scope", text: "Seal every subfloor.", why: "You added it." }] };
   setClaude(async (step, q) => { seen.push([step, q.user]); return { value: structuredClone({ ...ANSWERS, learn: LEARN, teach: { got: ["drywall", "oak"], missed: ["seal the subfloor"], extra: [], ...LEARN } }[step]) }; });
-  assert.match((await call("teach", me, { walk: X.WALK, mine: "Hang drywall, new oak, seal the subfloor" })).error, /recorded/);
-  assert.equal((await until((await call("teach", me, { name: "Kitchen", walk: X.WALK, mine: "Hang drywall, new oak, seal the subfloor\n12.00 SF @ 4", consent: true })).run, me)).status, "done");
-  assert.deepEqual(seen.map(([s]) => s), ["scope", "teach"]); assert.ok(!seen[0][1].includes("seal the subfloor"), "blind"); assert.ok(seen[1][1].includes("seal the subfloor") && !seen[1][1].includes("12.00 SF"));
-  let r = (await call("home", me)).rhythm; assert.deepEqual([r.proposed.length, r.rules.length, r.examples[0].got.length], [1, 0, 2]);
+  const first = (await call("new", me, {})).job.id, get = async () => (await call(`job?id=${first}`, me)).job, run = async (step) => { const r = await call("ask", me, { id: first, step }); return r.run ? until(r.run, me) : r; };
+  await call("save", me, { id: first, patch: { owner: { last: "Delgado", first: "Maria", address: "214 Birch Lane, Riverside" }, transcript: X.WALK, consent: true } }); await run("scope");
+  assert.match((await run("teach")).error, /Paste the scope/);
+  await call("save", me, { id: first, patch: { mine: "Hang drywall at Maria's, new oak, seal the subfloor\n12.00 SF @ 4" } }); await run("scope"); assert.ok(!seen.at(-1)[1].includes("seal the subfloor"), "blind");
+  assert.equal((await run("teach")).status, "done"); assert.ok(seen.at(-1)[1].includes("seal the subfloor") && !seen.at(-1)[1].includes("12.00 SF") && !seen.at(-1)[1].includes("Maria"));
+  assert.deepEqual((await get()).blind, { got: 2, of: 3 }); assert.deepEqual((await get()).compare.missed, ["seal the subfloor"]);
+  let r = (await call("home", me)).rhythm; assert.deepEqual([r.proposed.length, r.proposed[0].job, r.rules.length, r.examples.length], [1, first, 0, 1]); assert.ok(!JSON.stringify((await call("home", me)).jobs).includes("new oak, seal"));
   r = (await call("rhythm", me, { patch: { keep: { id: r.proposed[0].id } } })).rhythm; assert.equal(r.rules[0].text, "Seal every subfloor.");
   const { job } = await call("new", me, {}); await call("save", me, { id: job.id, patch: { transcript: X.WALK, consent: true } });
   await until((await call("ask", me, { id: job.id, step: "scope" })).run, me); assert.ok(seen.at(-1)[1].includes("Seal every subfloor."));
   await call("save", me, { id: job.id, patch: { agree: true } }); assert.match((await call("ask", me, { id: job.id, step: "learn" })).error, /nothing to learn/);
   const j = (await call("save", me, { id: job.id, patch: { line: { id: "s1", work: "Hang a full sheet", size: "" }, addLine: { room: "Kitchen", section: "Tile", work: "Grout" } } })).job; assert.equal(j.added[0].id, "a1"); assert.equal(j.edits.s1.work, "Hang a full sheet");
   LEARN.rules[0].text = "Hang full sheets."; await until((await call("ask", me, { id: job.id, step: "learn" })).run, me); assert.ok(seen.at(-1)[1].includes("Hang a full sheet")); assert.equal((await call("home", me)).rhythm.proposed[0].text, "Hang full sheets.");
+});
+
+test("seven hour-long job walks still fit in one request", () => {
+  const r = R.blankRhythm(), talk = (n) => "Ben: That wall is about twelve feet and it all has to come out. ".repeat(Math.ceil(n / 64)).slice(0, n);
+  for (let i = 0; i < 7; i++) R.landRhythm(r, { rules: [] }, { from: "x", job: "j" + i, example: { walk: talk(60000), mine: talk(9000) } });
+  const q = B.ask("scope", { ...J, transcript: talk(90000) }, { asked: [], lastFocus: "", rhythm: R.rhythmFor(r) }), size = Buffer.byteLength(q.system + q.user + JSON.stringify(q.schema));
+  assert.equal(r.examples.filter((e) => e.walk).length, 1); assert.ok(size < 262144, String(size)); assert.ok(Buffer.byteLength(JSON.stringify(r)) < 262144);
 });
 
 test("the budget: same math as the labor sheet, and the AI never sees a price", async () => {

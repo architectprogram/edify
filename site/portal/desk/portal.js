@@ -23,7 +23,6 @@ export function portal(client) {
     company: async (patch) => (await api("company", { patch })).co,
     async download(filename, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true; },
     ask(id, step, extra = {}) { return this.wait("ask", { id, step, ...extra }); },
-    teach(f) { return this.wait("teach", f); },
     async wait(path, body) {
       const { run, removed } = await api(path, body);
       for (let ms = 1500, lost = 0; ; ms = Math.min(ms + 300, 4000)) {

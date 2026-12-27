@@ -7,7 +7,7 @@ import { SITE } from "./lib/onboarding.mjs";
 import { aiReady } from "./lib/desk/ai.mjs";
 import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch } from "./lib/desk/patch.mjs";
-import { rhythmView, patchRhythm, LIMIT } from "./lib/desk/rhythm.mjs";
+import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
 import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm, getCo, saveCo, shapeCo } from "./lib/desk/jobs.mjs";
 
@@ -70,13 +70,6 @@ export default async (req) => {
   };
   if (route === "company") return json({ co: shapeCo(await saveCo(c.id, patchCo(await getCo(c.id), b.patch && typeof b.patch === "object" ? b.patch : {})), c.company) });
   if (route === "rhythm") return json({ rhythm: rhythmView(await saveRhythm(c.id, patchRhythm(await getRhythm(c.id), b.patch && typeof b.patch === "object" ? b.patch : {}))) });
-  if (route === "teach") {
-    if (!aiReady()) return err("Second Chair isn't connected yet.", 503);
-    const w = strip(String(b.walk || "").slice(0, LIMIT.walk)), m = strip(String(b.mine || "").slice(0, LIMIT.mine)), removed = w.removed + m.removed;
-    if (!b.consent) return err("Confirm everyone knew they were being recorded first.");
-    if (w.text.length < 40 || m.text.length < 20) return err(removed ? "Most of that was estimate lines, which Second Chair can't read. Write the scope in your own words." : "Add the walkthrough and the scope you'd write for it.");
-    return go({ id: "" }, "teach", { name: String(b.name || "").trim().slice(0, 80) || "A job you taught me", walk: w.text, mine: m.text }, removed);
-  }
   const j = await getJob(c.id, b.id); if (!j) return err("Job not found", 404);
 
   if (route === "save") {
@@ -95,6 +88,7 @@ export default async (req) => {
     const extra = {}; let removed = 0;
     if (b.step === "reply") { const s = strip(String(b.reply || "").slice(0, LIMITS.reply)); removed = s.removed; if (!s.text) return err(removed ? "That was all estimate lines, which Second Chair can't read. Paste just their message." : "Paste their message first."); extra.reply = s.text; }
     if (b.step === "nudge") Object.assign(extra, { to: b.to === "homeowner" ? "homeowner" : "adjuster", why: String(b.why || "").slice(0, 300), daysSinceSent: j.sentAt ? Math.max(0, Math.round((Date.now() - Date.parse(j.sentAt)) / 864e5)) : 0 });
+    if (b.step === "teach" && !(j.mine || "").trim()) return err("Paste the scope you wrote first.");
     if (b.step === "learn" && b.part === "items") extra.part = "items";
     if (b.step === "learn" && !(extra.part ? itemFixes(j) : corrections(j))) return err("Nothing was changed, so there's nothing to learn.");
     return go(j, b.step, extra, removed);

@@ -18,7 +18,9 @@ export function applyPatch(j, p) {
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
   if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; }
-  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; } }
+  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; } }
+  // The scope they wrote themselves. brief() never carries it, so the AI writes its own without seeing this one.
+  if ("mine" in p) { const t = text(p.mine, LIMITS.mine); if (t !== (j.mine || "")) { j.mine = t; delete j.compare; delete j.blind; } }
   if ("notes" in p) j.notes = text(p.notes, LIMITS.notes);
   if (p.mark) for (const [id, v] of Object.entries(p.mark).slice(0, 200)) { if (!/^[sma]\d{1,3}$/.test(id)) continue; if (["in", "caught", "no"].includes(v)) j.marks[id] = v; else delete j.marks[id]; }
   if (p.noteFor) for (const [id, v] of Object.entries(p.noteFor).slice(0, 50)) if (/^[smaq]\d{1,3}$/.test(id)) j.notesFor[id] = text(v, 600);
@@ -55,17 +57,21 @@ export function applyPatch(j, p) {
   if (p.touch) j.touches = [...(j.touches || []), { at: when(p.touch.at) || now(), to: str(p.touch.to, 20), text: str(p.touch.text, 4000), ...(Number.isInteger(p.touch.step) ? { step: p.touch.step } : {}) }].slice(-60);
   if (p.handled && (j.replies || [])[p.handled.i]) j.replies[p.handled.i].handled = true;
   if ("outcome" in p) { j.outcome = ["signed", "lost"].includes(p.outcome) ? p.outcome : ""; j.outcomeAt = j.outcome ? now() : ""; j.outcomeWhy = str(p.outcomeWhy, 400); }
-  if (p.forget) { j.transcript = ""; j.erased = true; }
+  if (p.forget) { j.transcript = ""; j.mine = ""; j.erased = true; }
   return removed;
 }
 
 // Puts a finished AI answer on the job. Returns false when the step keeps nothing on the job (a check-in draft).
 export function land(j, step, result, extra = {}, runId = "") {
-  if (["nudge", "learn", "teach"].includes(step)) return false;
+  if (["nudge", "learn"].includes(step)) return false;
   if (step === "reply") j.replies = [...(j.replies || []), { at: now(), text: extra.reply || "", ...result }].slice(-30);
+  else if (step === "teach") {
+    j.compare = { got: result.got, missed: result.missed, extra: result.extra };
+    j.blind ||= { got: result.got.length, of: result.got.length + result.missed.length }; // the first score is the honest one: after that it has seen the answers
+  }
   else j[step] = result;
   if (step === "people" && !j.name) j.name = result.homeowner || "";
-  if (step === "scope") { j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.read; delete j.send; delete j.items; delete j.handoff; }
+  if (step === "scope") { delete j.compare; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.read; delete j.send; delete j.items; delete j.handoff; }
   if (step === "items") { j.itemEdits = {}; j.itemsAdded = []; j.itemMarks = {}; }
   if (step === "read") { delete j.send; j.fixed = {}; for (const k of Object.keys(j.notesFor || {})) if (k[0] === "q") delete j.notesFor[k]; }
   j.did = { ...j.did, [step]: now() };

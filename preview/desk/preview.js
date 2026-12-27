@@ -3,7 +3,7 @@ import { start } from "./desk.js";
 import { ask, finish, strip } from "./brain.js";
 import { applyPatch, blankJob, land } from "./patch.js";
 import { brief, shopMemory, find, shapeCo, patchCo } from "./logic.js";
-import { shape, rhythmFor, rhythmView, patchRhythm, landRhythm, LIMIT } from "./rhythm.js";
+import { shape, rhythmFor, rhythmView, patchRhythm, landRhythm, teaching, example } from "./rhythm.js";
 import { seed, seedRhythm, seedCo, scripted, COMPANY, EXAMPLE_REPLY, EXAMPLE_BUDGET, SAMPLE } from "./company.js";
 import { CASES, grade } from "./cases.js";
 
@@ -21,6 +21,8 @@ async function think(step, job, shop) {
     catch (e) {
       if (e?.code === "not_granted" || e?.code === "dismissed") throw new Error("Claude needs your OK to read this. Try again and choose Allow.");
       if (e?.code === "rate_limited") throw new Error("Your Claude account is at its limit for now. Your work is saved. Try again later.");
+      if (e?.code === "prompt_too_large") throw new Error("That job walk is too long to read in one go. Cut the small talk out and try again.");
+      if (e?.code === "session_expired") throw new Error("You got signed out of Claude. Sign in, then try again. Your work is saved.");
       if (i) throw new Error("That didn't come back right. Your work is saved. Try again.");
     }
   }
@@ -37,7 +39,7 @@ const sorted = (rows) => rows.sort((a, b) => String(b.createdAt).localeCompare(S
 let line = Promise.resolve(); const queue = (fn) => (line = line.then(fn, fn)); // one write at a time
 
 const io = {
-  mail: false, sample: SAMPLE, exampleBudget: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_BUDGET : null), exampleReply: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_REPLY : ""), draftKey: "second-chair-draft-",
+  mail: false, stay: true, get sample() { return S === EX ? SAMPLE : ""; }, exampleBudget: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_BUDGET : null), exampleReply: (i) => (S === EX && i === "mariakitchen" ? EXAMPLE_REPLY : ""), draftKey: "second-chair-draft-",
   home: async () => ({ open: true, admin: false, ready: true, company: S === EX ? COMPANY : "", jobs: sorted(await S.all()), rhythm: rhythmView(await S.rhythm()), co: shapeCo(await S.co()) }),
   find: async (q) => find(sorted(await S.all()), q),
   company: (patch) => queue(async () => { const w = S, c = patchCo(await w.co(), patch); await w.putCo(c); return shapeCo(c); }),
@@ -46,12 +48,6 @@ const io = {
     try { await d.save({ filename, data }); return true; } catch (e) { if (/declin|dismiss|denied|cancel|abort/i.test(`${e?.code} ${e?.message}`)) return false; throw new Error("The file didn't save. Copy the words instead."); }
   },
   rhythm: (patch) => queue(async () => { const w = S, r = patchRhythm(await w.rhythm(), patch); await w.putRhythm(r); return rhythmView(r); }),
-  async teach(f) {
-    const w = S, a = strip(f.walk.slice(0, LIMIT.walk)), b = strip(f.mine.slice(0, LIMIT.mine)); if (b.text.length < 20 || a.text.length < 40) throw new Error("Most of that was estimate lines, which Second Chair can't read. Write the scope in your own words.");
-    const base = { transcript: a.text, notes: "" }, shop = { asked: [], lastFocus: "", rhythm: rhythmFor(await w.rhythm()) };
-    const mine = await think("scope", base, shop), res = await think("teach", { ...base, mine: b.text, first: mine.lines.map(({ room, section, work, size }) => ({ room, section, work, size })) }, shop), name = f.name.trim().slice(0, 80) || "A job you taught me";
-    return queue(async () => { await w.putRhythm(landRhythm(await w.rhythm(), res, { from: name, example: { name, walk: a.text, mine: b.text } })); return { removed: a.removed + b.removed }; });
-  },
   get: (i) => S.get(i),
   create: async () => { const j = blankJob(id(), S === EX ? COMPANY : ""); await S.put(j); return j; },
   save: (i, patch) => queue(async () => { const j = await S.get(i), removed = applyPatch(j, patch); await S.put(j); return { job: j, removed }; }),
@@ -60,10 +56,11 @@ const io = {
     const where = S, rows = await where.all(), j = rows.find((x) => x.id === i); let removed = 0;
     if (step === "reply") { const s = strip(extra.reply); removed = s.removed; if (!s.text) throw new Error("That was all estimate lines, which Second Chair can't read. Paste just their message."); extra.reply = s.text; }
     if (step === "nudge") extra.daysSinceSent = j.sentAt ? Math.max(0, Math.round((Date.now() - new Date(j.sentAt)) / 864e5)) : 0;
-    const job = brief(j, extra), ready = where === EX && scripted(j, step, extra);
+    const job = brief(j, step === "teach" ? teaching(j) : extra), ready = where === EX && scripted(j, step, extra);
     if (ready) await new Promise((r) => setTimeout(r, 2600));
-    const result = ready ? finish(step, copy(ready), job) : await think(step, job, shopMemory(rows, j.estimator, j.id, rhythmFor(await where.rhythm())));
-    if (step === "learn") return queue(async () => { await where.putRhythm(landRhythm(await where.rhythm(), result, { from: j.name || "a job" })); return { job: await where.get(i), result, removed }; });
+    const result = ready ? finish(step, copy(ready), job) : await think(step, job, shopMemory(rows, j.estimator, j.id, rhythmFor(await where.rhythm(), j.id)));
+    if (["learn", "teach"].includes(step)) await queue(async () => where.putRhythm(landRhythm(await where.rhythm(), result, { from: j.name || "a job", job: i, example: step === "teach" ? example(j) : null })));
+    if (step === "learn") return { job: await where.get(i), result, removed };
     return queue(async () => { const f = await where.get(i); if (land(f, step, result, extra)) await where.put(f); return { job: f, result, removed }; });
   },
   mic() { if (!dict) return null; let off = []; return {

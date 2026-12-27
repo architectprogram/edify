@@ -6,12 +6,12 @@ import { handoffPdf } from "./pdf.js";
 const ACTIONS = ["Take out", "Replace", "Take out and replace", "Detach and reset", "Install", "Repair", "Clean", "Seal", "Paint", "Move and store", "Protect", "Labor"];
 const LOSS = ["Water", "Fire", "Storm", "Mold", "Other"];
 const KIND = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
-const TITLE = { estimate: "Estimate", budget: "Budget", handoff: "PM handoff", walk: "Job walk" };
+const TITLE = { estimate: "Estimate", budget: "Budget", handoff: "PM handoff", walk: "Job walk", compare: "Yours and mine" };
 const W = "Whole home";
 const THINK = {
   walk: ["Hearing their story out", "Writing down what you promised", "Going room by room, ceiling to floor", "Looking for what gets left on the table"],
   build: ["Breaking the scope down", "Running your sizes", "Writing it up for your PM"],
-  teach: ["Writing this one without peeking at yours", "Putting the two side by side", "Working out what you do that I missed"],
+  compare: ["Putting yours next to mine", "Working out what you do that I missed"],
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const $ = (s) => document.querySelector(s);
@@ -24,7 +24,7 @@ const heard = (x) => (!x?.quote ? "" : x.verified ? `<p class="heard">${esc(x.qu
 export function start(io) {
   const app = $("#app");
   let H = null, J = null, tab = "file", busy = null, error = "", tick = 0, mic = null, R = null;
-  let editing = "", adding = "", own = false, teaching = false, focus = "", copied = "", jump = "", open = new Set(); // what is open on the screen right now
+  let editing = "", adding = "", own = false, focus = "", copied = "", jump = "", open = new Set(); // what is open on the screen right now
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 3000); };
   const fail = (e) => { error = e.message || "That didn't work. Try again."; if (S.open) { $("#s-err").textContent = error; error = ""; } else draw(); };
   const save = async (patch) => { const r = await io.save(J.id, patch); if (J && r.job.id === J.id) J = r.job; if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}. Xactimate pages stay in Xactimate.`); return r; };
@@ -41,14 +41,13 @@ export function start(io) {
     if (!H.open && !H.admin) return `<div class="body"><div class="in"><h1>Second Chair isn't on yet</h1><p class="lead">Message EDIFY and we'll turn it on for your team.</p></div></div>`;
     const jobs = real(), M = money(jobs), C = scorecard(jobs), n = caught(jobs), goal = +H.co?.goal || 0, quiet = needs(jobs).filter((x) => x.kind === "call");
     const rows = sort === "name" ? [...jobs].sort((a, b) => (a.name || "~").localeCompare(b.name || "~")) : sort === "price" ? [...jobs].sort((a, b) => priceOf(b) - priceOf(a)) : jobs;
-    const row = (j) => { const p = priceOf(j); return `<li><a href="#job-${j.id}" data-house="${j.id}"><b>${esc(j.name || "No name yet")}</b><em>${p ? usd(p) : "Not priced"}</em><span>${esc(j.owner?.address || "No address yet")}</span></a></li>`; };
+    const row = (j) => { const p = priceOf(j); return `<li><a href="#job-${j.id}" data-house="${j.id}"><b>${esc(j.name || "No name yet")}</b><em>${p ? usd(p) : "Not priced"}</em><span>${esc(j.owner?.address || "No address yet")}</span>${quiet.some((x) => x.id === j.id) ? "<i>Time to call</i>" : ""}</a></li>`; };
     const by = (k, t) => `<button class="text" data-do="sort" data-v="${k}" aria-pressed="${sort === k}">${t}</button>`;
     const stat = (label, value, small = "") => `<div><dt>${label}</dt><dd><b>${value}</b>${small ? ` <span>${small}</span>` : ""}</dd></div>`;
     const stats = [goal || M.signed ? stat("Signed this month", usd(M.signed), goal ? `of ${usd(goal)}` : "") : "", M.open ? stat("Out there waiting on a yes", usd(M.open)) : "", n ? stat("Left off, then caught", plural(n, "item")) : "", C.hours !== null ? stat("Time per estimate", `${hrs(C.hours)} hr`, `goal ${GOAL.hours}`) : "", C.close !== null ? stat("Jobs won", `${C.won} of ${C.decided}`, `goal ${GOAL.close * 100}%`) : "", C.perHour !== null ? stat("Sales per estimating hour", usd(C.perHour)) : ""].join("");
     order = rows.map((j) => j.id); lead = quiet[0]?.id || order[0] || "";
     return `<div class="body"><div class="in"><div class="head"><h1>Job Board</h1><button class="go" data-do="new">New job walk</button></div>${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
       ${!jobs.length ? `<ol class="how">${[["Walk the job", "Their story first. Then measure and talk it out loud, ceiling to floor."], ["Answer a few questions", "The little stuff that gets left on the table."], ["Get your scope, budget and PM handoff", "Your logo on it, ready for your crew."]].map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>` : `
-      ${quiet.length ? `<p class="squeak"><b>Time to be the squeaky wheel</b> ${quiet.map((x) => `<a href="#job-${x.id}" data-house="${x.id}">${esc(x.job || "No name yet")}</a>`).join("")}</p>` : ""}
       ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}<ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${rows.map(row).join("")}</ul>
       ${stats ? fold("numbers", "Your numbers", `<dl class="stats">${stats}</dl>`) : ""}`}
       ${H.admin ? access() : ""}</div></div>`;
@@ -65,23 +64,23 @@ export function start(io) {
         <div class="row"><label>License or website<input id="c-line" data-co="line" value="${esc(c.line)}"></label><label>Signed work you want each month<input id="c-goal" data-co="goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label></div></div>`; };
   const shares = () => { const c = H.co, pc = (k, v, label) => `<label>${label}<span class="pc"><input inputmode="decimal" data-co="${k}" id="c-${k.replace(/\W/g, "")}" value="${v}"></span></label>`;
     return `<p class="lead">The share of each trade's labor you keep. The rest is the most you pay the trade. Insulation, cleaning and general are guesses until you set them.</p><div class="form pcs">${Object.keys(KEEP).map((t) => pc("keep." + t, c.keep[t], t)).join("")}${pc("material", c.material, "Material")}${pc("op", c.op, "Overhead and profit")}${pc("sub", c.sub, "Markup on a sub")}${pc("target", c.target, "Margin you want")}</div>`; };
-  const teach = () => { const ex = R.examples.at(-1); return `<p class="lead">Give me a job walk and the scope you wrote for it. I'll take a swing without looking at yours, then learn from what I missed.</p>
-        ${ex ? `<p class="score"><b class="mono">${ex.got.length} of ${ex.got.length + ex.missed.length}</b> of your lines on ${esc(ex.name)}, without seeing yours.${ex.missed.length ? ` I missed: ${esc(ex.missed.slice(0, 5).join("; "))}.` : ""}</p>` : ""}
-        ${teaching ? `<div class="form"><label>Call it something<input id="t-name" placeholder="Kitchen and hall bath, water" autocomplete="off"></label>${who("t", {})}<label>The job walk<textarea id="t-walk" rows="8" placeholder="Paste it from Plaud, or tell it room by room"></textarea></label><label>The scope you wrote<textarea id="t-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages."></textarea></label><label class="tick"><input type="checkbox" id="t-consent"><span>Everyone there said yes to the note taker, or I didn't run one.</span></label><p class="mute">I keep the last three jobs you teach me, without the name or address, until you remove them.</p><div class="acts"><button class="go" data-do="teach">Take a swing at it</button></div></div>` : `<div class="acts"><button data-do="openteach">Teach me with a job</button></div>`}
-        ${R.examples.length ? `<ul class="list">${R.examples.map((e) => `<li class="split"><span>${esc(e.name)}</span><button class="text" data-do="unteach" data-id="${e.id}">Remove</button></li>`).join("")}</ul>` : ""}`; };
+  const teach = () => { const done = H.jobs.filter((j) => j.blind), n = done.reduce((a, j) => a + j.blind.got, 0), of = done.reduce((a, j) => a + j.blind.of, 0), kept = new Set(R.examples.map((e) => e.job || e.id)), gone = R.examples.filter((e) => !done.some((j) => j.id === e.job));
+    return `${of ? `<p class="score"><b>${n} of ${of}</b> of your lines, first try, across ${plural(done.length, "job")}.</p>` : `<p class="lead">On a new job walk, paste the scope you wrote for it too. I'll write mine without looking, then learn from what I missed.</p>`}
+        ${done.length || gone.length ? `<ul class="list">${done.map((j) => `<li class="split"><a href="#job-${j.id}">${esc(j.name || "No name yet")}</a><span>${j.blind.got} of ${j.blind.of}</span>${kept.has(j.id) ? `<button class="text" data-do="unteach" data-id="${j.id}">Forget it</button>` : ""}</li>`).join("")}${gone.map((e) => `<li class="split"><span>${esc(e.name || "A job that's gone")}</span><button class="text" data-do="unteach" data-id="${e.id}">Forget it</button></li>`).join("")}</ul><p class="mute">I keep your last seven scopes to learn from, without the name or address.</p>` : ""}`; };
   const rules = () => Object.entries(KIND).map(([k, t]) => `<h3 class="kind">${t}</h3><ul class="know">${R.rules.filter((x) => x.kind === k).map((x) => `<li class="own">${editing === x.id ? `<textarea rows="2" id="f-rule" aria-label="Change this">${esc(x.text)}</textarea><div class="acts"><button class="go" data-do="saverule" data-id="${x.id}">Save</button><button class="text" data-do="droprule" data-id="${x.id}">Forget it</button></div>` : `<span>${esc(x.text)}</span><button class="text" data-do="editrule" data-id="${x.id}">Change</button>`}</li>`).join("")}${R.base.filter((b) => b.kind === k).map((b) => `<li class="${b.off ? "off" : ""}"><span>${esc(b.text)}</span><button class="text" data-do="off" data-id="${b.id}" data-v="${b.off ? "" : 1}">${b.off ? "Use it again" : "Not me"}</button></li>`).join("")}</ul>${adding === "k-" + k ? `<div class="form addrule"><textarea rows="2" id="f-rule" aria-label="Something I should always do" placeholder="Something you always do"></textarea><div class="acts"><button class="go" data-do="addrule" data-k="${k}">Save it</button></div></div>` : `<button class="text" data-do="add" data-v="k-${k}">Add one</button>`}`).join("");
+  // Something it noticed. Nothing is used until they say yes.
+  const noticed = (p) => `<section class="deck"><p class="when">Is this how you do it?</p><textarea rows="2" class="qh" data-prop="${p.id}" aria-label="What I noticed">${esc(p.text)}</textarea><p class="lead">${esc(p.why)}</p><div class="opts"><button class="go" data-key="1" data-do="keep" data-id="${p.id}">Yes, every job</button><button data-key="2" data-do="pass" data-id="${p.id}">Just that once</button></div></section>`;
   function setup() {
     const head = (sub) => `<div class="head"><div><h1>Your way</h1>${sub ? `<p class="lead">${sub}</p>` : ""}</div></div>`;
-    if (busy === "teach") return `<div class="body"><div class="in">${head("")}${thinking("teach")}</div></div>`;
     const p = R.proposed[0], q = R.questions.find((x) => !x.done), n = R.questions.filter((x) => x.done).length, f = [...H.jobs].map(fit).find(Boolean);
     return `<div class="body"><div class="in">${head(`${f ? `Last job, you left ${f.right} of ${f.of} lines alone.` : "Every line you fix makes the next one sound more like you."}`)}${oops()}
-      ${p ? `<section class="deck"><p class="when">Is this how you do it?</p><textarea rows="2" class="qh" data-prop="${p.id}" aria-label="What I noticed">${esc(p.text)}</textarea><p class="lead">${esc(p.why)}</p><div class="opts"><button class="go" data-key="1" data-do="keep" data-id="${p.id}">Yes, every job</button><button data-key="2" data-do="pass" data-id="${p.id}">Just that once</button></div></section>`
+      ${p ? noticed(p)
       : q ? `<section class="deck"><p class="when">Question ${n + 1} of ${R.questions.length}</p><h2>${esc(q.q)}</h2><div class="opts">${q.a.map((a, i) => `<button data-key="${i + 1}" data-do="answer" data-q="${q.id}" data-i="${i}">${esc(a)}</button>`).join("")}${own ? "" : `<button data-key="${q.a.length + 1}" data-do="own">It depends</button>`}</div>${own ? `<div class="form"><label>How do you call it?<textarea id="f-own" rows="3"></textarea></label><div class="acts"><button class="go" data-do="answer" data-q="${q.id}">Save it</button></div></div>` : ""}<button class="text" data-do="answer" data-q="${q.id}" data-i="-1">Skip</button></section>` : ""}
-      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "Teach me with a job you know", teach())}${fold("rules", "How you work", rules())}</div></div></div>`;
+      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "What I've learned from your jobs", teach())}${fold("rules", "How you work", rules())}</div></div></div>`;
   }
 
   // ---------- a job ----------
-  const thinking = (k) => `<div class="think"><h2 id="think">${THINK[k][Math.min(THINK[k].length - 1, Math.floor(tick / 7))]}…</h2><p class="mute">Takes a minute or two. Go grab a coffee, it'll be here.</p></div>`;
+  const thinking = (k) => `<div class="think"><h2 id="think">${THINK[k][Math.min(THINK[k].length - 1, Math.floor(tick / 7))]}…</h2><p class="mute">${io.stay ? "Takes a few minutes. Keep this page open." : "Takes a minute or two. Go grab a coffee, it'll be here."}</p></div>`;
   const checks = (list, text) => { const l = live(list, text); return l.length ? `<ul class="chk">${l.map((c) => `<li class="${c.level}"><b>${c.level === "stop" ? "Change this before you use it" : "Double-check"}</b>${esc(c.why)}${c.text ? ` <em>${esc(c.text)}</em>` : ""}</li>`).join("")}</ul>` : ""; };
   // A stop stays until the words that caused it are gone.
   const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
@@ -92,11 +91,13 @@ export function start(io) {
   const whoIs = (p) => ({ last: $(`#${p}-last`).value, first: $(`#${p}-first`).value, address: $(`#${p}-address`).value });
   function intake() {
     const d = J.transcript ? J : { ...J, ...draftOf(J.id) };
-    return `<div class="form intake">${who("f", d.owner || {})}<p class="mute">These come out of the job walk before the AI reads it, and go back in after. Check it below with See what gets read.</p>
-        <label>The job walk<textarea id="f-transcript" rows="12" placeholder="Paste it from Plaud, or tell it like you'd tell me. Their story first, then each room with sizes, ceiling to floor, and what you promised.">${esc(d.transcript)}</textarea></label>
-        <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden><button class="text" data-do="peek">See what gets read</button>${io.sample && !d.transcript ? '<button class="text" data-do="sample">Try a sample</button>' : ""}</div><div id="peek" class="pre" hidden></div>
+    if (d.mine) open.add("mine");
+    return `<div class="form intake">${who("f", d.owner || {})}
+        <label>The job walk<textarea id="f-transcript" rows="12" placeholder="Paste it from Plaud, or tell it like you'd tell me.">${esc(d.transcript)}</textarea></label>
+        <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden>${io.sample && !d.transcript ? '<button class="text" data-do="sample">Try a sample</button>' : ""}</div>
+        ${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
         <label class="tick"><input type="checkbox" id="f-consent" ${d.consent ? "checked" : ""}><span>Everyone there said yes to the note taker, or I didn't run one.</span></label>
-        <div class="acts"><button class="go big" data-do="listen">Build the scope</button></div>
+        <div class="acts"><button class="go big" data-do="listen">Build the scope</button></div><p class="mute">Their name and address stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div>
         <details class="more"><summary>Add details</summary><div class="form"><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || "")}" placeholder="First name" autocomplete="off"></label></div>
         <label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label></div></details></div>`;
   }
@@ -117,9 +118,18 @@ export function start(io) {
     return `<div class="price"><label class="sr" for="f-price">Scope price</label><span>$</span><input id="f-price" inputmode="decimal" value="${p ? p.toLocaleString("en-US") : ""}" placeholder="Not priced"><p>${st === "signed" ? "Signed" : st === "lost" ? "Lost" : sent ? "Sent " + nice(sent) : ""}</p></div>
       ${quiet ? `<div class="squeak"><b>Quiet for ${plural(quiet.days, "workday")}</b> ${quiet.about ? `Give them a call. Ask about this: ${esc(quiet.about.replace(/\.$/, ""))}.` : "Give them a call."} <button class="text" data-do="called" data-id="${J.id}">I called</button></div>` : ""}
       <ul class="files">${row("estimate", blank ? `${blank} ${blank === 1 ? "needs" : "need"} a size` : inn && inn === on.length ? "All in" : inn ? `${inn} of ${on.length} in` : plural(on.length, "item"), on.length)}
-      ${row("budget", b.set ? `You keep ${(Math.round(b.margin * 10) / 10).toFixed(b.margin % 1 ? 1 : 0)}%` : "", b.set)}${row("handoff", J.handoff ? "" : "Not written yet", J.handoff)}${row("walk", J.people?.promises.length ? plural(J.people.promises.length, "promise") : "")}</ul>
+      ${row("budget", b.set ? `You keep ${(Math.round(b.margin * 10) / 10).toFixed(b.margin % 1 ? 1 : 0)}%` : "", b.set)}${row("handoff", J.handoff ? "" : "Not written yet", J.handoff)}${row("walk", J.people?.promises.length ? plural(J.people.promises.length, "promise") : "")}${J.mine ? row("compare", J.compare ? `${J.compare.got.length} of ${J.compare.got.length + J.compare.missed.length}` : "Not compared yet") : ""}</ul>
       <div class="acts">${sent ? (st ? "" : '<button class="go" data-do="outcome" data-v="signed">They signed</button><button class="text" data-do="outcome" data-v="lost">Lost it</button>') + `<button class="text" data-do="sheet">${workHours(J) && J.price ? "Edit" : "Add price and time"}</button>` : '<button class="go" data-do="sheet">I sent it</button>'}</div>
       ${need.length ? fold("need", `Still need to get ${plural(need.length, "thing")}`, `<ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul>`) : ""}`;
+  }
+
+  // ---------- yours and mine: the scope they wrote beside the one it wrote blind ----------
+  function compareTab() {
+    const c = J.compare, p = R?.proposed.find((x) => x.job === J.id), list = (t, xs) => (xs.length ? `<section class="sect"><h2>${t}</h2><ul class="list">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : "");
+    if (!c) return `<section class="deck"><h2>${J.mine ? "These two haven't been compared yet" : "Paste the scope you wrote"}</h2><div class="form"><label>The scope you wrote<textarea id="c-mine" rows="10" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(J.mine)}</textarea></label></div><div class="opts"><button class="go" data-do="compare">Compare them</button></div></section>`;
+    const of = c.got.length + c.missed.length;
+    return `<h2 class="tally"><b>${c.got.length} of ${of}</b> of your lines</h2><p class="lead">I wrote mine without seeing yours. Things I asked you about count as mine.</p>
+      ${p ? noticed(p) : ""}${list("What I missed", c.missed)}${list("What I had that you didn't", c.extra)}${c.got.length ? fold("got", "What we both had", `<ul class="list">${c.got.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : ""}`;
   }
 
   // ---------- the estimate: one list, worked top to bottom beside Xactimate ----------
@@ -139,11 +149,11 @@ export function start(io) {
       ${small ? "" : heard(l)}${!small && !out && (l.unusual || l.photo) && n && rows().find((y) => y.line === x.line && y.mark !== "no")?.id === x.id ? noteBox(l, n) : ""}
       <div class="opts">${out ? `<button data-do="markitem" data-id="${x.id}" data-v="no">Put it back</button>` : inn ? `<button data-do="markitem" data-id="${x.id}" data-v="in">It isn't in yet</button>` : copied === x.id ? `<button class="go" data-key="1" data-do="nextitem" data-id="${x.id}">It's in. Next</button>` : `<button class="go" data-key="1" data-do="copyitem" data-id="${x.id}">Copy it</button>`}${small ? `<button data-do="later" data-id="${x.id}">Skip</button>` : out ? "" : `<button class="text" data-do="edit" data-id="${x.id}">Fix it</button><button class="text" data-do="markitem" data-id="${x.id}" data-v="no">Leave it out</button>`}</div></div>`; };
   function estimateTab() {
-    const all = rows(), on = liveRows(), inn = on.filter((x) => x.mark === "in").length, cur = current(), blank = on.filter((x) => x.qty === "" && !x.mark).length, got = on.filter((x) => J.marks[x.line] === "caught").length, places = [...new Set(all.map((x) => x.room || W))];
+    const all = rows(), on = liveRows(), inn = on.filter((x) => x.mark === "in").length, cur = current(), blank = on.filter((x) => x.qty === "" && !x.mark).length, places = [...new Set(all.map((x) => x.room || W))];
     const row = (x) => { if (editing === x.id) return `<li>${itemForm(x, x.room)}</li>`; if (x.id === cur?.id) return `<li class="cur">${now(x)}</li>`;
       return `<li class="it ${x.mark ? "is-" + x.mark : ""}"><button data-do="pick" data-id="${x.id}"><span class="ck" aria-hidden="true"></span><span class="tx">${esc(x.item)}<small>${esc(x.action)}${J.marks[x.line] === "caught" ? '<i>Baked in</i>' : ""}</small></span><span class="sz">${x.mark === "no" ? "Left out" : amount(x) || (x.mark ? "" : '<i class="need">Needs a size</i>')}</span></button></li>`; };
     const finished = on.length && inn === on.length;
-    return `<div class="bar2"><p><b class="mono">${inn}</b> of ${on.length} in${got ? `, ${got} baked in` : ""}${blank ? `, ${blank} ${blank === 1 ? "needs" : "need"} a size` : ""}</p><div>${canFloat && inn < on.length ? '<button data-do="float">Float over Xactimate</button>' : ""}<button class="text" data-do="copyitems">Copy the whole list</button></div></div><i class="run" style="--w:${on.length ? (inn / on.length) * 100 : 0}%"></i>
+    return `<div class="bar2"><p><b class="mono">${inn}</b> of ${on.length} in${blank ? `, ${blank} ${blank === 1 ? "needs" : "need"} a size` : ""}</p><div>${canFloat && inn < on.length ? '<button data-do="float">Float over Xactimate</button>' : ""}<button class="text" data-do="copyitems">Copy the whole list</button></div></div><i class="run" style="--w:${on.length ? (inn / on.length) * 100 : 0}%"></i>
       ${finished && !J.sentAt ? '<section class="deck"><h2>Boom. Every item is in.</h2><p class="lead">Step away for five minutes. Then read it top to bottom like you&rsquo;re the homeowner.</p><div class="opts"><button class="go" data-do="sheet">I sent it</button></div></section>' : ""}
       ${places.map((r) => `<section class="rm"><h3>${esc(r)}</h3><ul>${all.filter((x) => (x.room || W) === r).map(row).join("")}</ul>${adding === "i-" + r ? itemForm({ action: "Replace" }, r) : `<button class="text" data-do="add" data-v="i-${esc(r)}">Add an item</button>`}</section>`).join("")}`;
   }
@@ -181,18 +191,18 @@ export function start(io) {
       ${p?.cares.length ? `<section class="sect"><h2>What matters to them</h2><ul class="list">${p.cares.map(li).join("")}</ul></section>` : ""}${p?.promises.length ? `<section class="sect"><h2>What you promised</h2><ul class="list">${p.promises.map(li).join("")}</ul></section>` : ""}
       <section class="sect"><h2>Add a note</h2><div class="form addnote"><textarea id="f-log" rows="2" aria-label="Add a note" placeholder="Karin called. The kids are back upstairs."></textarea><div class="acts"><button data-do="addlog">Save the note</button></div></div>
         ${feed().length ? `<ul class="list feed">${feed().map((x) => `<li class="split"><span>${esc(x.text)}<small class="mono">${nice(x.at)}</small></span>${x.id ? `<button class="text" data-do="droplog" data-id="${x.id}">Remove</button>` : ""}</li>`).join("")}</ul>` : ""}</section>
-      ${p ? `<section class="sect"><h2>Next time</h2><p class="lead">${esc(p.focus.moment)} ${esc(p.focus.why)}</p><p class="say">“${esc(p.focus.say)}”</p></section>` : ""}
+      ${p ? fold("next", "One thing for next time", `<p class="lead">${esc(p.focus.moment)} ${esc(p.focus.why)}</p><p class="say">“${esc(p.focus.say)}”</p>`) : ""}
       ${fold("words", "The whole job walk", J.transcript ? `<div class="pre">${esc(J.transcript)}</div><div class="acts"><button class="text" data-do="redo">Change it and run it again</button><button class="text" data-do="forget">Erase these words</button></div>` : '<p class="mute">Erased. The scope and the rest are still here.</p>')}
-      ${editing === "owner" ? `<div class="form owned">${who("o", J.owner || {})}<div class="acts"><button class="go" data-do="saveowner">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>` : ""}<div class="acts end">${editing === "owner" ? "" : `<button class="text" data-do="edit" data-id="owner">${J.owner?.last ? "Change name or address" : "Add name and address"}</button>`}<button class="text" data-do="del">Delete this job</button></div>`;
+      ${editing === "owner" ? `<div class="form owned">${who("o", J.owner || {})}<div class="acts"><button class="go" data-do="saveowner">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>` : ""}<div class="acts end">${editing === "owner" ? "" : `<button class="text" data-do="edit" data-id="owner">${J.owner?.last ? "Change name or address" : "Add name and address"}</button>`}${J.items && !J.mine ? '<button class="text" data-do="tab" data-v="compare">Compare it with the scope you wrote</button>' : ""}<button class="text" data-do="del">Delete this job</button></div>`;
   }
 
   // The top of a job. On its file the name is as big as it gets. Inside a deliverable it steps back so the work has the room.
   function head() {
-    const deep = TITLE[tab] && (J.items || tab === "walk") && !busy;
-    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a></p><h1 class="name">${esc(J.name || "New job")}</h1>${J.owner?.address ? `<p class="addr">${esc(J.owner.address)}</p>` : ""}`}</div>`;
+    const deep = TITLE[tab] && (J.items || tab === "walk") && !busy, blank = !busy && !J.scope && !J.people, asking = !busy && !blank && J.scope && !J.items; // while it asks, the question is the biggest thing on the screen
+    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a></p>${asking ? `<p class="when small">${esc(J.name)}</p>` : `<h1 class="name">${blank ? "New job walk" : esc(J.name || "New job")}</h1>`}${J.owner?.address && !asking && !blank ? `<p class="addr">${esc(J.owner.address)}</p>` : ""}`}</div>`;
   }
   function job() {
-    const main = busy ? thinking(busy) : !J.scope && !J.people ? intake() : tab === "walk" ? walkTab() : !J.scope ? `<section class="deck"><h2>The scope didn't come through</h2><p class="lead">Your job walk is saved.</p><div class="opts"><button class="go" data-do="again" data-step="scope">Run it again</button></div></section>` : !J.items ? questions() : { file: fileTab, estimate: estimateTab, budget: budgetTab, handoff: handoffTab }[tab]();
+    const main = busy ? thinking(busy) : !J.scope && !J.people ? intake() : tab === "walk" ? walkTab() : !J.scope ? `<section class="deck"><h2>The scope didn't come through</h2><p class="lead">Your job walk is saved.</p><div class="opts"><button class="go" data-do="again" data-step="scope">Run it again</button></div></section>` : !J.items ? questions() : { file: fileTab, estimate: estimateTab, budget: budgetTab, handoff: handoffTab, compare: compareTab }[tab]();
     return `<div class="body ${J.items && tab === "file" && !busy ? "" : "work"}"><div class="in">${head()}${oops()}${main}</div></div>`;
   }
 
@@ -236,11 +246,11 @@ export function start(io) {
   const sky = document.createElement("canvas"); sky.id = "street"; sky.setAttribute("aria-hidden", "true"); document.body.prepend(sky); street(sky).then((v) => { view3 = v; sky.className = "on"; scene(); }).catch(() => sky.remove());
   function draw(top) { document.body.dataset.at = J ? (J.items && tab === "file" && !busy ? "file" : "work") : view(); app.className = top ? "enter" : ""; app.innerHTML = J ? job() : view() === "setup" ? setup() : home(); places(); drawFloat(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), 1500); } }
   // Between screens, the job's name travels from the list to the panel and back. Browsers that can't do this just switch.
-  const carry = (id) => { const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && a.querySelector("b"); if (el) el.style.viewTransitionName = "job"; };
+  const carry = (id) => { for (const b of app.querySelectorAll(".board b")) b.style.viewTransitionName = ""; const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && a.querySelector("b"); if (el) el.style.viewTransitionName = "job"; };
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".body") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
   const draftOf = (id) => { try { return JSON.parse(localStorage.getItem(io.draftKey + id) || "{}"); } catch { return {}; } };
   const keepDraft = () => { if (!J || !$("#f-transcript")) return; try { localStorage.setItem(io.draftKey + J.id, JSON.stringify(form())); } catch {} };
-  const form = () => ({ owner: whoIs("f"), transcript: $("#f-transcript").value, notes: $("#f-notes").value, walkedAt: $("#f-walkedAt").value, estimator: $("#f-estimator").value, consent: $("#f-consent").checked });
+  const form = () => ({ owner: whoIs("f"), transcript: $("#f-transcript").value, mine: $("#f-mine").value, notes: $("#f-notes").value, walkedAt: $("#f-walkedAt").value, estimator: $("#f-estimator").value, consent: $("#f-consent").checked });
   async function think(kind, fn) {
     if (busy) return; const id = J.id; busy = kind; error = ""; tick = 0; draw(true);
     const t = setInterval(() => { tick++; const el = $("#think"); if (el && THINK[kind]) el.textContent = THINK[kind][Math.min(THINK[kind].length - 1, Math.floor(tick / 7))] + "…"; }, 1000);
@@ -259,9 +269,10 @@ export function start(io) {
     tab = "file";
     if (bad) throw bad.reason;
   }).then(() => { if (!error && J?.scope?.lines.length && !J.items && !calls(J).length) return DO.agree(); });
-  const build = (steps) => think("build", async (id) => {
+  const build = (steps) => think(steps[0] === "teach" ? "compare" : "build", async (id) => {
     const rs = await Promise.allSettled(steps.map((s) => io.ask(id, s))), bad = rs.find((r) => r.status === "rejected");
     if (rs.some((r) => r.status === "fulfilled")) land(id, { job: await io.get(id) });
+    if (steps.includes("teach")) R = (await io.home()).rhythm;
     if (bad) throw bad.reason;
   });
 
@@ -311,6 +322,7 @@ export function start(io) {
     async listen() {
       const f = form(); error = "";
       if (f.transcript.trim().length < 40) return fail(new Error("Add the job walk first. Even two minutes of talking helps."));
+      for (const [k, max, what] of [["transcript", 120000, "job walk"], ["mine", 20000, "scope you wrote"]]) if (f[k].length > max) return fail(keepErr(`That ${what} is ${Math.round((f[k].length / max - 1) * 100) || 1}% too long to read in one go. Cut some small talk and try again.`));
       if (!f.consent) return fail(keepErr("Check the box about the note taker first."));
       if (!f.owner.last.trim() && !f.owner.first.trim()) return fail(keepErr("Add their name first, so it can be kept out of what gets read."));
       mic?.stop?.();
@@ -319,14 +331,15 @@ export function start(io) {
       await listen(["people", "scope"]);
     },
     again: (b) => listen([b.dataset.step]),
-    async redo() { const d = { transcript: J.transcript, notes: J.notes, walkedAt: J.walkedAt, estimator: J.estimator, consent: J.consent }; await save({ transcript: "" }); try { localStorage.setItem(io.draftKey + J.id, JSON.stringify(d)); } catch {} J = { ...J, ...d, transcript: "" }; draw(true); },
-    async forget(b) { if (!sure(b, "Tap again to erase it for good")) return; await save({ forget: true }); draw(); toast("Erased"); },
+    async redo() { const d = { transcript: J.transcript, mine: J.mine || "", notes: J.notes, walkedAt: J.walkedAt, estimator: J.estimator, consent: J.consent }; await save({ transcript: "" }); try { localStorage.setItem(io.draftKey + J.id, JSON.stringify(d)); } catch {} J = { ...J, ...d, transcript: "" }; draw(true); },
+    async forget(b) { if (!sure(b, "Tap again to erase it for good")) return; await save({ forget: true }); await keepRhythm({ forget: J.id }); draw(); toast("Erased"); },
     async mark(b) { const { id, v } = b.dataset; J.marks[id] = v; fresh = "next"; const done = !calls(J).length; if (!done) keepY(draw); await save({ mark: { [id]: v } }); if (done) return DO.agree(); },
     edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#i-item") || $("#h-body"))?.focus({ preventScroll: true }); },
     stopedit() { editing = adding = ""; keepY(draw); },
     add(b) { adding = b.dataset.v; editing = ""; keepY(draw); ($("#i-item") || $("#f-rule"))?.focus({ preventScroll: true }); },
-    async agree() { const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); tab = "file"; focus = copied = ""; return build(["items", "handoff"]); },
+    async agree() { const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); tab = "file"; focus = copied = ""; return build(["items", "handoff", ...(J.mine && !J.compare ? ["teach"] : [])]); },
     build: (b) => build([b.dataset.step]),
+    async compare() { const v = $("#c-mine").value; if (v.trim().length < 20) return toast("Paste the scope you wrote first."); if (v.length > 20000) return toast("That's too long to read in one go."); await save({ mine: v }); if (!J.mine) return toast("That was all estimate lines. Write it in your own words."); tab = "compare"; return build(["teach"]); },
     async markitem(b) { const { id, v } = b.dataset, M = (J.itemMarks ||= {}), nv = M[id] === v ? "" : v; if (nv) M[id] = nv; else delete M[id]; if (id[0] === "x" && nv === "no") J.itemsAdded = J.itemsAdded.filter((x) => x.id !== id); focus = nv === "no" ? "" : id; copied = editing = ""; keepY(draw); await save({ itemMark: { [id]: nv } }); },
     async saveitem(b) { const { id } = b.dataset, raw = $("#i-qty").value, z = sized(raw); if (!$("#i-item").value.trim()) return toast("What's the item?"); if (raw.trim() && !z) return toast("Type a size, like 22 x 8 or 44."); const x = { item: $("#i-item").value, action: $("#i-action").value, qty: z?.qty ?? "", how: z?.how || "", unit: $("#i-unit").value }; await save(id ? { item: { id, ...x } } : { addItem: { ...x, room: b.dataset.room } }); editing = adding = ""; focus = id || J.itemsAdded?.at(-1)?.id || ""; copied = ""; keepY(draw); toast(id ? "Got it. I'll remember that." : "Added"); },
     copyitems: () => copy([...new Set(itemsNow(J).map((x) => x.room || W))].map((r) => [r, ...liveRows().filter((x) => (x.room || W) === r).map((x) => `- ${itemText(x)}${x.how ? ` (${x.how})` : ""}${x.qty === "" ? " (needs a size)" : ""}`)].join("\n")).join("\n\n")),
@@ -342,17 +355,6 @@ export function start(io) {
     async pass(b) { await keepRhythm({ pass: b.dataset.id }); keepY(draw); },
     own() { own = true; keepY(draw); $("#f-own").focus({ preventScroll: true }); },
     async answer(b) { const i = b.dataset.i === undefined ? -1 : +b.dataset.i, text = b.dataset.i === undefined ? $("#f-own").value : ""; if (b.dataset.i === undefined && !text.trim()) return toast("Say how you call it, or skip it."); await keepRhythm({ answer: { q: b.dataset.q, i, text } }); own = false; keepY(draw); },
-    openteach() { teaching = true; keepY(draw); $("#t-name").focus({ preventScroll: true }); },
-    async teach() {
-      const f = { name: $("#t-name").value, walk: $("#t-walk").value, mine: $("#t-mine").value, consent: $("#t-consent").checked };
-      if (f.walk.trim().length < 40 || f.mine.trim().length < 20) return toast("Add the job walk and the scope you wrote.");
-      const o = whoIs("t"), hide = cover(o, PLAIN).text, sent = { ...f, name: hide(f.name), walk: hide(f.walk), mine: hide(f.mine) };
-      if (!f.consent) return toast("Check the box about the note taker first.");
-      busy = "teach"; error = ""; tick = 0; draw(true); const t = setInterval(() => { tick++; const el = $("#think"); if (el) el.textContent = THINK.teach[Math.min(2, Math.floor(tick / 25))] + "…"; }, 1000);
-      try { const r = await io.teach(sent); if (r.removed) toast(`Left out ${plural(r.removed, "estimate line")}.`); H = { ...(await io.home()), last: H.last }; R = H.rhythm; teaching = false; } catch (e) { error = e.message; }
-      clearInterval(t); busy = null; draw(true);
-      if (error && !J) for (const [k, v] of Object.entries(f)) { const el = $("#t-" + k); if (el) el.type === "checkbox" ? (el.checked = v) : (el.value = v); }
-    },
     async unteach(b) { if (!sure(b, "Tap again to remove it")) return; await keepRhythm({ forget: b.dataset.id }); keepY(draw); },
     async off(b) { await keepRhythm({ off: { id: b.dataset.id, v: !!b.dataset.v } }); keepY(draw); },
     editrule(b) { editing = b.dataset.id; adding = ""; keepY(draw); },
@@ -361,7 +363,7 @@ export function start(io) {
     async addrule(b) { await keepRhythm({ add: { kind: b.dataset.k, text: $("#f-rule").value } }); adding = ""; keepY(draw); toast("Got it"); },
     copynote(b) { const l = from({ line: b.dataset.id }); return copy(noteText(l)); },
     async fillnote(b) { const l = from({ line: b.dataset.id }), v = $(`[data-blank="${l.id}"]`).value.trim().replace(/[[\]]/g, ""); if (!v) return toast("Type the missing part first."); await save({ noteFor: { [l.id]: (J.notesFor[l.id] ?? l.note).replace(BLANK, () => v) } }); keepY(draw); toast("Added to the note"); },
-    async del(b) { if (!sure(b, "Tap again to delete it")) return; await io.del(J.id); location.hash = "home"; toast("Deleted"); },
+    async del(b) { if (!sure(b, "Tap again to delete it")) return; await io.del(J.id); await keepRhythm({ forget: J.id }); location.hash = "home"; toast("Deleted"); },
   };
   // Once the list has settled, look at what they changed about it. Each set of fixes is only sent once.
   const study = () => { const f = J.items && itemFixes(J), key = J.id + JSON.stringify(f); if (f && learned !== key) { learned = key; learnFrom(J.id, { part: "items" }); } };
@@ -389,7 +391,7 @@ export function start(io) {
   // Number keys answer the question on the screen. Enter in the price saves it.
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || D.open || S.open) return; if (e.key === "Enter" && e.target.id === "f-price") return e.target.blur(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });
   app.addEventListener("input", (e) => {
-    if (/^f-(transcript|notes|walkedAt|estimator|consent|last|first|address)$/.test(e.target.id)) keepDraft();
+    if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|last|first|address)$/.test(e.target.id)) keepDraft();
   });
   app.addEventListener("change", async (e) => {
     const t = e.target;
@@ -418,7 +420,7 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { e.preventDefault(); openFind(); } });
 
   async function route() {
-    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; own = teaching = false; if (S.open) S.close();
+    const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; own = false; if (S.open) S.close();
     try {
       if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; }
       else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; }
