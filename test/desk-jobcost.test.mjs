@@ -61,7 +61,7 @@ test("insurance money comes in pieces", () => {
 test("the week: worst first, and what moved", () => {
   const a = signed(), b = { ...signed(), id: "job222222", name: "Loser" }; spend(b, "sub", 7000, "Tile"); applyPatch(b, { extra: { what: "x", price: 50 } }); a.outcomeAt = new Date(Date.now() - 12 * 864e5).toISOString();
   let W = C.week([a, b], CO); assert.equal(W.rows[0].j.name, "Loser"); assert.match(W.todo[0].head, /Headed to lose \$1,000/); assert.equal(W.todo.filter((t) => t.id === b.id).length, 2, "the loss, and the extra nobody signed"); assert.match(W.todo.at(-1).head, /Signed 12 days ago, and no costs yet/); assert.equal(W.left, 3000 - 1000); assert.equal(W.spent, 7000);
-  const co = L.patchCo(CO, { week: C.stampWeek(W, "18,400", 9000) }); assert.equal(co.weeks[0].bank, 18400); assert.equal(L.patchCo(co, { week: C.stampWeek(W, 5, 5) }).weeks.length, 1, "twice in a day is one week"); spend(b, "sub", 400, "Tile"); W = C.week([a, b], co); assert.equal(W.rows[0].moved, -400); assert.equal(W.rows[1].moved, 0);
+  const co = L.patchCo(CO, { week: C.stampWeek(W, "18,400", 9000) }); assert.equal(co.weeks[0].bank, 18400); assert.equal(L.patchCo(co, { week: C.stampWeek(W, 5, 5) }).weeks.length, 1, "twice in a day is one week"); assert.equal(C.week([a, b], co).last, null, "today is never compared with today"); co.weeks[0].at = L.localDay(new Date(Date.now() - 7 * 864e5)); spend(b, "sub", 400, "Tile"); W = C.week([a, b], co); assert.equal(W.rows[0].moved, -400); assert.equal(W.rows[1].moved, 0);
 });
 
 test("a bank file, whatever shape the bank gives it", () => {

@@ -66,7 +66,7 @@ export function reason(L) {
 // Worth stopping for, and not just worth showing on the job.
 export const big = (r) => r.over >= Math.max(250, r.planned * 0.05);
 export function week(jobs, co, now = new Date()) {
-  const rows = jobs.filter(isLive).map((j) => ({ j, L: live(j, co, now) })), M = moneyOut(jobs, now), last = (co?.weeks || []).at(-1) || null, todo = [], add = (rank, j, tab, head, text, amt = 0) => todo.push({ rank, id: j.id, name: j.name || "No name yet", tab, head, text, amt });
+  const rows = jobs.filter(isLive).map((j) => ({ j, L: live(j, co, now) })), M = moneyOut(jobs, now), last = (co?.weeks || []).filter((x) => x.at < localDay(now)).at(-1) || null, todo = [], add = (rank, j, tab, head, text, amt = 0) => todo.push({ rank, id: j.id, name: j.name || "No name yet", tab, head, text, amt });
   for (const { j, L } of rows) {
     if (L.left !== null && L.left < -0.5) add(1, j, "costs", `Headed to lose ${money(-L.left)}`, reason(L) || (L.hoped < 0 ? "It was signed under your floor." : "Your jobs usually run over the plan."), -L.left);
     else if (L.bad.some(big)) add(3, j, "costs", reason(L).split(". ")[0].replace(/\.$/, ""), L.left !== null ? `Still headed to keep ${money(L.left)}.` : "", L.bad[0].over);
