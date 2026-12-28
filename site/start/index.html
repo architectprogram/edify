@@ -29,6 +29,7 @@ button[disabled]{opacity:.6;cursor:wait}
 <div class="kick">The 30-Day Estimating Transformation · $2,500</div>
 <h1>Sign your agreement</h1>
 <p>Two quick steps to reserve your spot: sign the Client Services Agreement here, then pay your $1,250 deposit at secure Stripe checkout. The other $1,250 is due on completion, after your Final Review.</p>
+<p><b>$2,500 for our first ten clients.<span data-spots style="white-space:nowrap"></span></b></p>
 <div class="progress" aria-label="Steps"><span class="on">1. Sign the agreement</span><span>2. Pay the $1,250 deposit</span><span>3. Set up your portal</span></div>
 
 <h2>Read the agreement</h2>
@@ -69,6 +70,7 @@ button[disabled]{opacity:.6;cursor:wait}
 <script>
 const $=(s)=>document.querySelector(s);
 const f=$('#f');let VERSION='1.4';
+fetch('/api/spots').then(r=>r.ok?r.json():Promise.reject()).then(({left})=>document.querySelectorAll('[data-spots]').forEach(e=>{e.textContent=left?` ${left} ${left===1?'spot':'spots'} left.`:' All ten are taken.'})).catch(()=>{});
 // Show the live agreement text from /legal/agreement/ so there is one source.
 fetch('/legal/agreement/').then(r=>r.text()).then(html=>{
   const d=new DOMParser().parseFromString(html,'text/html');const w=d.querySelector('main .w');if(!w)throw 0;
