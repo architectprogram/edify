@@ -3,6 +3,7 @@
 Netlify deploys this repo from `main`. Pages live in `site/`.
 
 - `site/index.html`: main one-page site (form `check-request`)
+- Look: same as Second Chair (dusk plum `#1c1029`, lamplight `#ffc56e`, rose `#ff9d8c`, Familjen Grotesk). Inner pages and the portal share `site/assets/page.css`; the home page and calculator carry their own styles. The street in `site/assets/street/` is rendered from Second Chair's houses with a see-through sky, so the page's own gradient shows behind it.
 - `site/calculator/`: free estimating health calculator (form `calculator`)
 - `site/start/`: sign the Client Services Agreement online (replaces DocuSign), then on to the Stripe deposit. Every purchase button points here.
 - `site/welcome/`: post-payment page (Stripe success URL), points to the client portal.
