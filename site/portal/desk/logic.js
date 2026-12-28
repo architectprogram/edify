@@ -199,13 +199,14 @@ export function tradeOf(x) {
   if (/countertop|\bquartz|\bgranite/.test(t)) return "Countertops";
   return BY[x.section] || "General";
 }
-// Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is its own cost plus your markup.
+// Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is the cost, and the estimate's total for that trade is still the price.
 export function budget(j, co) {
   const c = shapeCo(co), R = j.budget?.rows || {}, op = j.budget?.op ?? c.op, items = itemsNow(j).filter((x) => x.mark !== "no"), m = j.marks || {};
   const from = items.length ? items : [...scopeNow(j).lines, ...scopeNow(j).missing.filter((l) => ["in", "caught"].includes(m[l.id]))].filter((l) => m[l.id] !== "no"), has = new Set(from.map(tradeOf));
   const rows = Object.keys(KEEP).filter((t) => has.has(t) || R[t]).map((trade) => {
     const r = R[trade] || {}, labor = +r.labor || 0, material = +r.material || 0, bid = +r.bid || 0, keep = c.keep[trade];
-    if (r.sub) return { trade, sub: true, bid, keep, pay: bid, buy: 0, price: bid * (1 + c.sub / 100), cost: bid, set: bid > 0, auto: has.has(trade) };
+    // The estimate already sells this trade for something. Subbing it out changes the cost, not what they're paid. Only with no total to go by is it the bid plus a markup.
+    if (r.sub) { const sold = (labor + material) * (1 + op / 100); return { trade, sub: true, bid, keep, pay: bid, buy: 0, sold, most: sold * (1 - c.target / 100), price: !bid ? 0 : sold || bid * (1 + c.sub / 100), cost: bid, set: bid > 0, auto: has.has(trade) }; }
     const pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100);
     return { trade, sub: false, labor, material, keep, pay, buy, price: (labor + material) * (1 + op / 100), cost: pay + buy, set: labor + material > 0, auto: has.has(trade) };
   });

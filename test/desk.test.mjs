@@ -290,3 +290,13 @@ test("names and addresses never reach the AI, and come back in what it writes", 
   const q = structuredClone(X.PEOPLE), w = B.finish("people", q, { ...J, owner: { first: "Maria", last: "Delgado", address: "" } }); assert.equal(w.promises.length, 4); assert.equal(w.homeowner, "Maria"); assert.match(w.promises[3].what, /Maria/);
   for (const t of [JSON.stringify(X.SCOPE), JSON.stringify(X.HANDOFF), JSON.stringify(X.SEND)]) assert.doesNotMatch(t, B.STIFF);
 });
+
+test("a sub on a trade the estimate already prices changes the cost, never the price", async () => {
+  const { budget } = await import("../site/portal/desk/logic.js");
+  const rows = { Drywall: { labor: 6000, material: 2000 }, Paint: { labor: 3000, material: 1000 }, Flooring: { labor: 4000, material: 4000 } }, of = (f) => budget({ scope: { lines: [], missing: [] }, marks: {}, budget: { rows: { ...rows, Flooring: { ...rows.Flooring, ...f } } } }, {});
+  const own = of({}), sub = of({ sub: true, bid: 6500 }), F = (b) => b.rows.find((r) => r.trade === "Flooring");
+  assert.equal(own.price, 24000); assert.equal(sub.price, 24000); assert.equal(Math.round(sub.cost), 13400);
+  assert.equal(Math.round(F(sub).most), 5472); // $8,000 sells for $9,600, and 57% of that keeps 43%
+  assert.equal(F(of({ sub: true })).set, false); assert.equal(of({ sub: true }).price, 14400); // no bid yet, so it isn't profit
+  assert.equal(budget({ scope: { lines: [], missing: [] }, marks: {}, budget: { rows: { Tile: { sub: true, bid: 1000 } } } }, {}).price, 1200); // nothing to go by: the bid plus the markup
+});
