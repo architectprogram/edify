@@ -102,9 +102,9 @@ export function tasksFor(c, jobCount = 0) {
 }
 
 // ---------- metrics ----------
-// Terms below follow Client Services Agreement v1.2, Section 6 (see /legal/agreement/#s6).
+// Terms below follow Client Services agreement v1.3, Section 6 (see /legal/agreement/#s6).
 export const PAYBACK = {
-  target: 3000,            // "Make your $3,000 back in 30 days, or you don't pay."
+  target: 5000,            // "Make your $5,000 back in 30 days, or you don't pay."
   hourRate: 50,            // 6(c): fixed $50 per estimator hour, never the client's payroll
   minJobs: 8,              // 6(e)(3): at least 8 qualifying jobs logged Day 1 to Day 30
   logWithinHours: 24,      // 6(e)(3): every qualifying job logged within 24 h of sending
@@ -212,7 +212,7 @@ export function payback(c, jobs, today = new Date()) {
   const reviewsDone = (c.reviews || []).filter((r) => r.done).length;
   const dayN = start ? Math.floor((new Date(today.toISOString().slice(0, 10)) - new Date(start)) / 86400000) + 1 : null;
   const conditions = [
-    { id: "paid", label: "Fee paid in full", ok: c.balancePaid === true ? true : null, note: "Mark when the $1,500 balance is paid" },
+    { id: "paid", label: "Fee paid in full", ok: c.balancePaid === true ? true : null, note: "Mark when the $2,500 balance is paid" },
     { id: "training", label: "Estimators attended all three bootcamp hours", ok: c.trainingAttended === true ? true : c.trainingAttended === false ? false : null },
     { id: "jobs", label: `At least ${PAYBACK.minJobs} qualifying jobs logged, Day 1 to Day 30`, ok: q.length >= PAYBACK.minJobs, note: `${q.length} logged` },
     { id: "late", label: `Every qualifying job logged within ${PAYBACK.logWithinHours} hours of sending`, ok: late.length === 0, note: late.length ? `${late.length} late` : "none late" },
