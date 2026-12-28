@@ -36,7 +36,8 @@ const call = async (path, body) => {
 const run = (form, err, wait, fn) => form.addEventListener("submit", async (e) => { e.preventDefault(); const b = form.querySelector(".go"), t = b.textContent; err.textContent = ""; b.disabled = true; b.textContent = wait; try { await fn(); } catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = t; } });
 // Still signed in from last time: straight to the board.
 fetch("/api/desk/pass", { credentials: "same-origin" }).then((r) => r.ok && location.replace(here)).catch(() => {});
-run($("#in"), $("#err"), "Turning the lights on", async () => { const { go } = await call("login", { email: $("#email").value, password: $("#pw").value }); location.href = go === "/portal/admin/" ? "/portal/admin/chair/" : here; });
+run($("#in"), $("#err"), "Turning the lights on", async () => { const { go } = await call("login", { email: $("#email").value, password: $("#pw").value }); // EDIFY's own sign-in opens its own Second Chair if it has one, otherwise the list of companies.
+  const mine = go !== "/portal/admin/" || (await fetch("/api/desk/home", { credentials: "same-origin" }).then((r) => r.ok, () => false)); location.href = mine ? here : "/portal/admin/chair/"; });
 run($("#link"), $("#err2"), "Sending it", async () => { await call("password/forgot", { email: $("#email2").value }); $("#link").hidden = true; $("#sent").hidden = false; });
 $("#show").addEventListener("click", (e) => { const i = $("#pw"), on = i.type === "password"; i.type = on ? "text" : "password"; e.target.textContent = on ? "Hide" : "Show"; });
 const swap = (a, b, from, to) => { $(a).hidden = true; $(b).hidden = false; $(to).value ||= $(from).value; $(to).focus(); };
