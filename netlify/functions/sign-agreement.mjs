@@ -14,7 +14,7 @@ import { shell, SITE } from "./lib/onboarding.mjs";
 
 export const config = { path: "/api/sign" };
 
-export const DEPOSIT_LINK = () => process.env.STRIPE_DEPOSIT_LINK || "https://buy.stripe.com/9B6bJ3gse6UC41JcdX2VG01";
+export const DEPOSIT_LINK = () => process.env.STRIPE_DEPOSIT_LINK || "https://buy.stripe.com/7sY5kF7VIfr82XFfq92VG02";
 export const EDIFY_INBOX = "edifyconstructionservices@gmail.com";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -55,8 +55,8 @@ async function mailSigned(sig, pdf) {
     subject: "Your signed EDIFY Client Services Agreement",
     htmlContent: shell(`<p>${esc(first)},</p>
 <p>Thank you for signing. Your signed copy of the <b>EDIFY Client Services Agreement (version ${esc(sig.version)})</b> is attached, signed by you and by EDIFY. Keep it for your records; it's also in your client portal.</p>
-<p><b>Next step:</b> pay your $2,500 deposit at secure Stripe checkout. If you closed that page, use this link:</p>
-<p><a href="${esc(payLink(sig))}">Pay my $2,500 deposit</a></p>
+<p><b>Next step:</b> pay your $1,250 deposit at secure Stripe checkout. If you closed that page, use this link:</p>
+<p><a href="${esc(payLink(sig))}">Pay my $1,250 deposit</a></p>
 <p>Once it's paid, you'll get a welcome email to set up your client portal.</p>
 <p style="color:#5d6169;font-size:14px">Signed ${esc(fmtDate(sig.signedAt, true))} by ${esc(sig.name)} (${esc(sig.title)}) for ${esc(sig.company)}. Didn't sign this? Reply to this email right away.</p>`),
     attachment, tags: ["agreement-signed"],

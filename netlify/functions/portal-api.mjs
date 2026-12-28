@@ -16,6 +16,7 @@ import { signedPdf, pdfName } from "./lib/agreement.mjs";
 import { chairOnly } from "./lib/chair.mjs";
 import { openSession, whoIs, closeSession, closeAll } from "./lib/sessions.mjs";
 import { setTeam } from "./lib/seats.mjs";
+import { sendFinalInvoice } from "./lib/stripe-balance.mjs";
 
 export const config = { path: "/api/portal/*" };
 
@@ -255,7 +256,7 @@ export default async (req) => {
       const b = await readJson(req);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normEmail(b.email))) return err("Enter a valid email.");
       const { client, created } = await createClient({ email: b.email, name: str(b.name), company: str(b.company), phone: str(b.phone) });
-      if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 250000, session: "manual" }; await saveClient(client); }
+      if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 125000, session: "manual" }; await saveClient(client); }
       const invited = b.invite ? await sendInvite(client, origin) : false;
       return json({ id: client.id, created, invited, mailError: b.invite && !invited ? lastMailError : "" });
     }
@@ -267,6 +268,20 @@ export default async (req) => {
     if (r === "invite" && method === "POST") {
       const c = await getClient((await readJson(req)).id);
       return c ? json({ invited: await sendInvite(c, origin), mailError: lastMailError }) : err("Not found", 404);
+    }
+    if (r === "final-invoice" && method === "POST") {
+      // Completion: bills the balance after the Final Review. Under the target score no balance may be owed (agreement 6(g)), so ask first.
+      const b = await readJson(req);
+      const c = await getClient(b.id); if (!c) return err("Not found", 404);
+      if (c.balancePaid) return err("The balance is already marked paid.");
+      if (c.balanceInvoice) return err("The final invoice was already sent.");
+      const P = payback(c, await jobsFor(c.id));
+      if (!P.passes && !b.confirmed) return json({ needsConfirm: true, score: P.score, target: P.target });
+      const inv = await sendFinalInvoice(c.deposit.session);
+      if (!inv.ok) return err(`Not sent: ${inv.error || inv.skipped}. You can send it from the Stripe Dashboard.`, 502);
+      c.balanceInvoice = { id: inv.id, url: inv.url, at: new Date().toISOString() };
+      await saveClient(c);
+      return json(await adminView(c));
     }
     if (r === "update" && method === "POST") {
       const b = await readJson(req);

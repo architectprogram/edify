@@ -8,7 +8,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 - `site/start/`: sign the Client Services Agreement online (replaces DocuSign), then on to the Stripe deposit. Every purchase button points here.
 - `site/welcome/`: post-payment page (Stripe success URL), points to the client portal.
 - `site/legal/`: Terms of Service, Privacy Policy, Client Services Agreement (attorney review pending).
-- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, sends the $2,500 balance invoice through Stripe (due in 14 days), saves them as a Brevo client contact, and alerts EDIFY.
+- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, saves them as a Brevo client contact, and alerts EDIFY.
 - `netlify/functions/submission-created.mjs`: runs on every form submission. For `onboarding` it emails the client their signed copy, updates the contact, and emails EDIFY every answer plus the signature record. For the calculator it builds the custom PDF report (`lib/report.mjs`), emails it to the lead with Brevo, saves the lead as a Brevo contact, and emails EDIFY a copy.
 
 ## Netlify environment variables (Site configuration > Environment variables)
@@ -22,7 +22,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 | `NOTIFY_EMAIL` | no | Where you get a copy of every lead and report |
 | `BOOK_URL` | no | Booking link (Calendly) used in the emails and PDF; defaults to the 30-min Calendly link |
 | `STRIPE_WEBHOOK_SECRET` | for payments | Stripe > Developers > Webhooks > your endpoint > Signing secret |
-| `STRIPE_SECRET_KEY` | for balance invoice | Restricted key used by `lib/stripe-balance.mjs` to send the $2,500 balance invoice after a deposit |
+| `STRIPE_SECRET_KEY` | for final invoice | Restricted key used by `lib/stripe-balance.mjs` to send the $1,250 balance on completion, from the client's page in `/portal/admin/` |
 | `BREVO_CLIENT_LIST_ID` | no | Number of the Brevo list for paying clients |
 
 ## Stripe setup (post-payment trigger)
@@ -64,10 +64,13 @@ records the signature (`signatures/<id>`: fields, consent text, IP, browser, tim
 
 When the agreement source changes, run both, then commit:
 ```
-python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.3.pdf   # PDF + field positions (needs pdfplumber)
+python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.4.pdf   # PDF + field positions (needs pdfplumber)
 python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source                              # site page text (needs reportlab)
 ```
 A new version number means a new PDF file name; `agreement_fields.py` picks the version from it. Old signatures keep their own version on record.
+
+## Price
+$2,500: $1,250 at checkout, $1,250 on completion. "75% off" is measured against the $10,000 full price and is for the first ten clients only. The Stripe payment link stops after ten completed checkouts. When it does, raise the price to $10,000 everywhere, or take the 75% line off the site.
 
 ## Agreement page
 
@@ -98,8 +101,10 @@ After it's sent, **Write them a text** drafts a homeowner check-in in the estima
 - **Job costs** (`jobcost.js` is the math, `costview.js` the screens): once a job is signed, the bottom line becomes a running one. The budget is kept as it stood that day (`j.plan`), every cost goes on a trade (`j.costs`), and each trade shows where it's headed. Careful on purpose (`headed`): a saving only counts once the trade is done, crew hours are paced by how far along a person says the work is, and material bought up front is never doubled. A budget changed later is pointed out, never swapped in quietly.
 - **Extra work**: change orders and supplements (`j.extras`). They count in the price and the plan only after a yes. A homeowner change gets a one-page PDF with lines to sign.
 - **Getting paid**: billed, checks in, deductible, and what insurance holds back until the work is done, plus a completion form the homeowner signs. The wording of both forms needs the attorney's read before a paying client uses them.
-- **This week** (`week`): every live job worst first, one line for each thing that needs a person, and a two-number wrap-up (bank balance, bills due) kept for 26 weeks so the next one can say what moved.
+- **This week** (`week`): every live job worst first, one line for each thing that needs a person, and an optional cash check (bank balance, bills due) kept for 26 weeks so the next one can say what moved.
 - **Bank or card file** (`charges`): read in the browser. Only the date, store and amount are kept, on the owner's sign-in, until each charge is put on a job or skipped. The same file twice adds nothing. All costs come back out as a CSV for whoever does the books.
+- **One line instead of a form** (`quick.js`, plain word matching, nothing sent out): "Lowe's 412 drywall", "52 hours drywall, Mike and Luis", "Ortega Tile 1,850 not paid" or "drywall's done" is read into a cost or progress, saved, and shown with its trade and an Undo. It remembers each store's trade. The same file fills a room's sizes from "14 x 12, 8 foot ceiling" (doors and windows not taken out), fills the budget from pasted trade totals (labor and material split by past jobs, or down the middle, and it says so), and matches bank charges to costs somebody already logged so nothing counts twice.
+- **Screen rule**: one answer, one action, one question at a time. Everything else is a fold with its number on the right (`fold(id, title, inside, side)`). The weekly snapshot saves itself on the owner's sign-in.
 - What it is not: a set of books. No accounts, no payroll, no tax, no bank connection. Left out on purpose: photo storage, drying logs, crew scheduling.
 - **Close it out**: what labor, material and subs really cost, beside the plan kept from that day. Three jobs running the same way asks to plan on it (`runovers`, the middle one of the three).
 - **Money owed**: signed jobs that are billed or finished, who owes, how many days.

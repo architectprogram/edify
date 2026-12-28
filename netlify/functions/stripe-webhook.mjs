@@ -1,8 +1,8 @@
 // Stripe webhook: the post-payment trigger.
 // On checkout.session.completed it emails the buyer the welcome packet
-// (link to /welcome with their details prefilled), sends the $2,500 balance
-// invoice through Stripe, saves them as a Brevo
-// client contact, and emails EDIFY a "new client" alert.
+// (link to /welcome with their details prefilled), saves them as a Brevo
+// client contact, and emails EDIFY a "new client" alert. The $1,250 balance is invoiced on completion,
+// from /portal/admin/ (lib/stripe-balance.mjs); only deposits on older prices are billed here.
 //
 // Stripe setup: Developers > Webhooks > Add endpoint
 //   URL:    https://edifyconstructionservices.com/.netlify/functions/stripe-webhook
@@ -84,7 +84,7 @@ export const handler = async (event) => {
   const mail = await brevo("/smtp/email", { sender, replyTo: sender, to: [{ email, name: name || undefined }], subject: w.subject, htmlContent: w.html, tags: ["client-welcome"] });
   if (!mail.ok) console.error("Brevo welcome failed", mail.status, mail.text);
 
-  // 1b) balance invoice (Stripe emails it; idempotent per session)
+  // 1b) balance invoice, older deposits only (Stripe emails it; idempotent per session)
   const bal = await sendBalanceInvoice(s);
   const balLine = bal.ok ? `sent <a href="${bal.url}">${bal.url}</a>` : bal.skipped ? `not sent (${bal.skipped})` : `FAILED, send from Dashboard (${bal.error})`;
 
