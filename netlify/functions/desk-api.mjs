@@ -2,7 +2,7 @@
 // Off for every client until an EDIFY admin turns it on (POST access). Env: ANTHROPIC_API_KEY, optional DESK_MODEL, DESK_MONTHLY_RUNS.
 import { createHash } from "node:crypto";
 import { signToken, isAdminEmail } from "./lib/portal-auth.mjs";
-import { getClient, saveClient, clientIdForEmail, allClients } from "./lib/clients.mjs";
+import { getClient, saveClient, clientIdForEmail, allClients, createClient } from "./lib/clients.mjs";
 import { store, rows, stamps } from "./lib/store.mjs";
 import { whoIs, closeAll } from "./lib/sessions.mjs";
 import { SEATS, seatsOf, seated, everyone, peopleOf, addPerson, removePerson } from "./lib/seats.mjs";
@@ -50,6 +50,16 @@ export default async (req) => {
     if (!admin) return err("Not allowed.", 403);
     const all = await allClients();
     return json({ companies: (await Promise.all(all.map(async (x) => ({ id: x.id, company: x.company || x.name || x.email, desk: x.desk || null, open: deskOpen(x), plan: x.chair ? { status: x.chair.status, ending: x.chair.ending, endsAt: x.chair.endsAt } : null, seats: seatsOf(x), given: x.seats || 0, people: await peopleOf(x), reads: (await usage(x.id)).runs })))).sort((a, b) => b.open - a.open || a.company.localeCompare(b.company)), of: MONTHLY_RUNS() });
+  }
+  // EDIFY sets a company up by hand: no program, no payment, no end date. Their link comes back too, for when a work inbox eats the email.
+  if (route === "start" && post) {
+    if (!admin) return err("Not allowed.", 403);
+    const b = await body(req), e = String(b.email || "").trim().toLowerCase(), company = String(b.company || "").trim().slice(0, 120);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return err("Enter a valid email."); if (!company) return err("Enter the company name.");
+    const { client, created } = await createClient({ email: e, company }); if (!created) return err(`${e} already has an account. Find ${client.company || "it"} in the list below.`, 409);
+    await saveClient(Object.assign(client, { byHand: true, desk: { on: true, held: false, chair: false, plan: "monthly", until: null, setAt: new Date().toISOString() } }));
+    const role = isAdminEmail(e) ? "admin" : "client", link = await setupLink(e, role, site(url)), sent = await invite(e, { from: "EDIFY", company: "", link }).catch(() => false);
+    return json({ id: client.id, sent, link });
   }
   if (route === "pass" && admin) return json({ ok: true });
   const c = admin && url.searchParams.get("client") ? await getClient(url.searchParams.get("client")) : await getClient(await clientIdForEmail(who.email));

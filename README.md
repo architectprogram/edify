@@ -72,6 +72,8 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 ## Price
 $2,500: $1,250 at checkout, $1,250 on completion. "75% off" is measured against the $10,000 full price and is for the first ten clients only. The Stripe payment link stops after ten completed checkouts. When it does, raise the price to $10,000 everywhere, or take the 75% line off the site.
 
+"10 spots left" on the home and signing pages comes from `/api/spots`: ten, minus clients whose deposit was paid at live Stripe checkout. Test checkouts and clients added by hand don't count. After a refund, or a real-card test, set that client's deposit to "Not paid" in `/portal/admin/`.
+
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
@@ -156,6 +158,7 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 - Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
 
 - **Seats.** $299 covers three people, each seat after is $100 a month (`SEATS` in `lib/seats.mjs`, prices in `CHAIR`). The owner adds, removes and buys seats in Your way, Your team. Program clients without a subscription keep the owner plus ten.
+- **Setting a company up by hand.** The form at the bottom of `/portal/admin/chair/` turns Second Chair on for a company with no program, payment or end date, emails the owner a link to pick a password, and shows the same link to copy.
 - **Giving and taking it away.** `/portal/admin/chair/` lists every company and person: on or off, seats, last seen, sign out, remove. It takes effect on the next click, and an open screen closes itself within about 30 seconds. Turning a paying company off doesn't cancel its card; do that in Stripe.
 - **Sign-ins.** `/second-chair/in/`. Each one is kept on the server (`lib/sessions.mjs`), three devices a person, and ends when it's removed, the password changes, or they sign out. **Merging this signs everyone out once.**
 - **Several people at once.** Every write goes through `edit()` in `lib/store.mjs`, which checks nobody saved in between (`rev`). If two people type in the same box, the second is told whose change is there before theirs replaces it. Two people pressing the same button share one AI read. Open screens ask `/api/desk/pulse` for changes every 8 to 30 seconds.

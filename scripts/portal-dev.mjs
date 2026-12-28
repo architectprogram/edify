@@ -19,6 +19,7 @@ process.env.DESK_INLINE = "1";
 const { default: desk } = await import("../netlify/functions/desk-api.mjs"); // AI steps need ANTHROPIC_API_KEY
 const { default: chair } = await import("../netlify/functions/chair-api.mjs"); // sign-up stays closed here
 const { default: gate } = await import("../netlify/edge-functions/desk-gate.js"); // the same door the live site has
+const { default: spots } = await import("../netlify/functions/spots.mjs");
 const root = path.resolve("site");
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".csv": "text/csv", ".svg": "image/svg+xml", ".png": "image/png", ".pdf": "application/pdf" };
 
@@ -31,10 +32,10 @@ http.createServer(async (req, res) => {
       if (role === "client") { const { client } = await createClient({ email, name: url.searchParams.get("name") || "Test Owner", company: url.searchParams.get("company") || "Test Restoration" }); client.deposit.paid = true; await saveClient(client); }
       res.writeHead(302, { location: loginLink(email, role) }); return res.end();
     }
-    if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/desk/") || url.pathname.startsWith("/api/chair/") || url.pathname === "/api/sign") {
+    if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/desk/") || url.pathname.startsWith("/api/chair/") || url.pathname === "/api/sign" || url.pathname === "/api/spots") {
       const chunks = []; for await (const c of req) chunks.push(c);
       const body = chunks.length ? Buffer.concat(chunks) : undefined;
-      const fn = url.pathname === "/api/sign" ? sign : url.pathname.startsWith("/api/desk/") ? desk : url.pathname.startsWith("/api/chair/") ? chair : portal;
+      const fn = url.pathname === "/api/sign" ? sign : url.pathname === "/api/spots" ? spots : url.pathname.startsWith("/api/desk/") ? desk : url.pathname.startsWith("/api/chair/") ? chair : portal;
       const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : body }), { ip: req.socket.remoteAddress });
       const headers = {}; r.headers.forEach((v, k) => (headers[k] = v));
       res.writeHead(r.status, headers); return res.end(Buffer.from(await r.arrayBuffer()));

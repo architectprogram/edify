@@ -242,7 +242,7 @@ export default async (req) => {
         const jobs = await jobsFor(c.id); const s = logStats(jobs); const b = scorecardStats(c.scorecard.rows);
         const t = tasksFor(c, jobs.length);
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
-          onboardingLeft: t.onboardingLeft, nextTask: chairOnly(c) ? `Second Chair only (${c.chair.status})` : t.onboarding.find((x) => !x.done)?.title || null,
+          onboardingLeft: t.onboardingLeft, nextTask: chairOnly(c) ? `Second Chair only (${c.chair?.status || "set up by EDIFY"})` : t.onboarding.find((x) => !x.done)?.title || null,
           jobFiles: c.files.filter((f) => f.kind === "job").length, scorecard: c.scorecard.status, day1: c.day1.at, programDay: programDay(c),
           logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, payback: payback(c, jobs).score };
       }));

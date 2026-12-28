@@ -64,6 +64,11 @@ test("EDIFY can turn a company off and on, and sees who's in it", async () => {
   await api(boss, `access?client=${co.id}`, { on: true, plan: "monthly" }); assert.equal((await api(sam, `job?id=${job.id}`)).status, 200);
   assert.equal((await api(boss, `people?client=${co.id}`, { give: 5 })).seats.of, 5); assert.equal((await api(boss, `people?client=${co.id}`, { give: 0 })).seats.of, 3); assert.equal((await api(dana, "people", { give: 9 })).status, 403);
 });
+test("EDIFY sets a company up by hand, and its owner lands in Second Chair", async () => {
+  assert.equal((await api(dana, "start", { email: "new@olson.test", company: "Olson" })).status, 403); assert.equal((await api(boss, "start", { email: "nope", company: "Olson" })).status, 400);
+  const r = await api(boss, "start", { email: "New@Olson.test", company: "Olson" }); assert.match(r.link, /\/portal\/password\/\?t=/); assert.equal((await api(boss, "start", { email: "new@olson.test", company: "Again" })).status, 409);
+  await portal("password/set", { t: new URL(r.link).searchParams.get("t"), password: "correct horse" }); const ck = await signIn("new@olson.test"), h = await api(ck, "home"); assert.equal(h.open, true); assert.equal(h.only, true); assert.equal(h.seats.of, 3); assert.equal(h.desk.until, null);
+});
 test("a company over its seats keeps the first people in", async () => {
   const c = await L.getClient(co.id), last = c.team.at(-1); c.team = [...c.team, "extra@reyes.test"]; await L.saveClient(c); await L.indexEmail("extra@reyes.test", co.id); const ck = await signIn("extra@reyes.test");
   const h = await api(ck, "home"); assert.equal(h.seat, false); assert.deepEqual(h.jobs, []); assert.equal((await api(ck, "new", {})).status, 403); assert.ok(N.seated(await L.getClient(co.id), last)); await api(dana, "people", { remove: "extra@reyes.test" });

@@ -24,7 +24,7 @@ export function missing() {
   if (!aiReady()) out.push("ANTHROPIC_API_KEY"); return out;
 }
 // Someone who only has Second Chair, with none of the 30-day program around it.
-export const chairOnly = (c) => !!c?.chair && !c.deposit?.paid && c.agreement?.status !== "signed";
+export const chairOnly = (c) => (!!c?.chair || !!c?.byHand) && !c.deposit?.paid && c.agreement?.status !== "signed";
 const LIVE = ["active", "trialing", "past_due"];
 export const subscribed = (c) => LIVE.includes(c?.chair?.status);
 

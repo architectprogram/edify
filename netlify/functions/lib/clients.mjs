@@ -61,6 +61,14 @@ export async function allClients() {
   return (await Promise.all(keys.map((k) => store().get(k, { type: "json" })))).filter(Boolean);
 }
 
+// "Spots left" on the site: ten founding spots, minus clients who paid their deposit with real money at Stripe.
+// Test checkouts (cs_test_...) and clients added by hand never count. Set a refunded client's deposit to "Not paid" in the admin to reopen a spot.
+export const SPOTS = 10;
+export async function spotsLeft() {
+  const paid = (await allClients()).filter((c) => c.deposit?.paid && String(c.deposit.session || "").startsWith("cs_live_"));
+  return Math.max(0, SPOTS - paid.length);
+}
+
 export async function jobsFor(clientId) {
   const keys = await listKeys(`jobs/${clientId}/`);
   const rows = (await Promise.all(keys.map((k) => store().get(k, { type: "json" })))).filter(Boolean);

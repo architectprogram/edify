@@ -177,3 +177,15 @@ test("final invoice: admin only, asks first when the score is under target, and 
     assert.equal((await send({ confirmed: true })).status, 400);
   } finally { globalThis.fetch = real; delete process.env.STRIPE_SECRET_KEY; }
 });
+
+test("spots left: only live Stripe deposits lower the count", async () => {
+  const spots = async () => (await (await import("../netlify/functions/spots.mjs")).default()).json();
+  const before = (await spots()).left;
+  const pay = async (email, session, paid = true) => { const { client } = await L.createClient({ email }); client.deposit = { paid, at: null, amount: 125000, session }; await L.saveClient(client); };
+  await pay("spot1@acme.test", "cs_test_1"); await pay("spot2@acme.test", "manual"); await pay("spot3@acme.test", "cs_live_3", false);
+  assert.equal((await spots()).left, before);
+  await pay("spot4@acme.test", "cs_live_4");
+  assert.deepEqual(await spots(), { total: 10, left: before - 1 });
+  for (let i = 0; i < 11; i++) await pay(`many${i}@acme.test`, `cs_live_m${i}`);
+  assert.equal((await spots()).left, 0);
+});
