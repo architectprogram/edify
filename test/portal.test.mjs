@@ -133,7 +133,7 @@ test("passwords: set from a one-time link, sign in, wrong password, lockout, adm
   assert.equal((await call("admin/setup-link", { method: "POST", cookie: ck, body: { id: client.id } })).status, 403);
 });
 
-test("Payback Score follows agreement v1.3 section 6", () => {
+test("Payback Score follows agreement v1.4 section 6", () => {
   // Baseline: median 24 h from the 20 jobs, 40% margin, $20,000 monthly gross profit.
   const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { grossMargin: 40, monthlyGrossProfit: 20000 },
     scorecard: { rows: [{ hours: 20 }, { hours: 24 }, { hours: 30 }] }, baseline: { sentAt: "2026-12-18T10:00:00Z" } };
@@ -158,4 +158,21 @@ test("Payback Score follows agreement v1.3 section 6", () => {
   assert.equal(p.deadlines.refundBy, "2027-02-02");                            // Day 44
   // close GP never goes below zero
   assert.equal(L.payback({ ...c, figures: { grossMargin: 40, monthlyGrossProfit: 999999 } }, jobs).closeGP, 0);
+});
+
+test("final invoice: admin only, asks first when the score is under target, and is sent once", async () => {
+  const { client } = await L.createClient({ email: "final@acme.test", name: "Fin", company: "Fin Co" });
+  client.deposit = { paid: true, at: "2026-12-29T00:00:00Z", amount: 125000, session: "cs_fin" }; await L.saveClient(client);
+  const ak = sess("boss@edify.test", "admin");
+  const send = (body, cookie = ak) => call("admin/final-invoice", { method: "POST", cookie, body: { id: client.id, ...body } });
+  assert.equal((await send({}, "")).status, 401);
+  assert.equal((await send({}, sess("final@acme.test", "client"))).status, 403);
+  assert.equal((await (await send({})).json()).needsConfirm, true);
+  process.env.STRIPE_SECRET_KEY = "rk_test_x";
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => new Response(JSON.stringify(/line_items/.test(url) ? { data: [{ price: { lookup_key: "transformation_deposit_1250" } }] } : /\/prices/.test(url) ? { data: [{ id: "price_b" }] } : /sessions\/cs_fin$/.test(url) ? { id: "cs_fin", customer: "cus_1" } : { id: "in_fin" }), { status: 200 });
+  try {
+    assert.equal((await (await send({ confirmed: true })).json()).client.balanceInvoice.id, "in_fin");
+    assert.equal((await send({ confirmed: true })).status, 400);
+  } finally { globalThis.fetch = real; delete process.env.STRIPE_SECRET_KEY; }
 });

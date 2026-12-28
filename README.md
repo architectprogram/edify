@@ -8,7 +8,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 - `site/start/`: sign the Client Services Agreement online (replaces DocuSign), then on to the Stripe deposit. Every purchase button points here.
 - `site/welcome/`: post-payment page (Stripe success URL), points to the client portal.
 - `site/legal/`: Terms of Service, Privacy Policy, Client Services Agreement (attorney review pending).
-- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, sends the $2,500 balance invoice through Stripe (due in 14 days), saves them as a Brevo client contact, and alerts EDIFY.
+- `netlify/functions/stripe-webhook.mjs`: on `checkout.session.completed`, emails the buyer the welcome packet, saves them as a Brevo client contact, and alerts EDIFY.
 - `netlify/functions/submission-created.mjs`: runs on every form submission. For `onboarding` it emails the client their signed copy, updates the contact, and emails EDIFY every answer plus the signature record. For the calculator it builds the custom PDF report (`lib/report.mjs`), emails it to the lead with Brevo, saves the lead as a Brevo contact, and emails EDIFY a copy.
 
 ## Netlify environment variables (Site configuration > Environment variables)
@@ -22,7 +22,7 @@ Netlify deploys this repo from `main`. Pages live in `site/`.
 | `NOTIFY_EMAIL` | no | Where you get a copy of every lead and report |
 | `BOOK_URL` | no | Booking link (Calendly) used in the emails and PDF; defaults to the 30-min Calendly link |
 | `STRIPE_WEBHOOK_SECRET` | for payments | Stripe > Developers > Webhooks > your endpoint > Signing secret |
-| `STRIPE_SECRET_KEY` | for balance invoice | Restricted key used by `lib/stripe-balance.mjs` to send the $2,500 balance invoice after a deposit |
+| `STRIPE_SECRET_KEY` | for final invoice | Restricted key used by `lib/stripe-balance.mjs` to send the $1,250 balance on completion, from the client's page in `/portal/admin/` |
 | `BREVO_CLIENT_LIST_ID` | no | Number of the Brevo list for paying clients |
 
 ## Stripe setup (post-payment trigger)
@@ -64,10 +64,13 @@ records the signature (`signatures/<id>`: fields, consent text, IP, browser, tim
 
 When the agreement source changes, run both, then commit:
 ```
-python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.3.pdf   # PDF + field positions (needs pdfplumber)
+python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.4.pdf   # PDF + field positions (needs pdfplumber)
 python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source                              # site page text (needs reportlab)
 ```
 A new version number means a new PDF file name; `agreement_fields.py` picks the version from it. Old signatures keep their own version on record.
+
+## Price
+$2,500: $1,250 at checkout, $1,250 on completion. "75% off" is measured against the $10,000 full price and is for the first ten clients only. The Stripe payment link stops after ten completed checkouts. When it does, raise the price to $10,000 everywhere, or take the 75% line off the site.
 
 ## Agreement page
 

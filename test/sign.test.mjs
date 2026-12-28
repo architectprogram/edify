@@ -78,7 +78,7 @@ test("stripe webhook ties the deposit to the signature", async () => {
     const sr = await S.default(new Request("http://localhost/api/sign", { method: "POST", headers: { "x-edify": "1" }, body: JSON.stringify({ ...good, email: "pat@beta.test", name: "Pat Lee", signature: "Pat Lee", company: "Beta Restoration" }) }), { ip: "198.51.100.4" });
     const { id } = await sr.json();
     const { handler } = await import("../netlify/functions/stripe-webhook.mjs");
-    const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_test_1", payment_status: "paid", amount_total: 250000, created: 1797000000, client_reference_id: id, customer_details: { email: "pat.other@beta.test", name: "Pat Lee" } } } });
+    const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_test_1", payment_status: "paid", amount_total: 125000, created: 1797000000, client_reference_id: id, customer_details: { email: "pat.other@beta.test", name: "Pat Lee" } } } });
     const t = Math.floor(Date.now() / 1000);
     const v1 = crypto.createHmac("sha256", "whsec_test").update(`${t}.${body}`).digest("hex");
     const r = await handler({ httpMethod: "POST", body, headers: { "stripe-signature": `t=${t},v1=${v1}` } });
