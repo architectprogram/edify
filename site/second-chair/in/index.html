@@ -7,18 +7,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#1c1029;--pan:#2a1a3a;--tx:#fbf3f0;--mut:#cdb9d1;--b:#ffc56e;--rose:#ff9d8c;--lk:rgba(251,243,240,.42);--pad:clamp(20px,5vw,72px)}
+:root{--bg:#fffaf6;--pan:#fff;--tx:#1c1029;--mut:#6b5870;--b:#965400;--rose:#bf2f2a;--lk:rgba(28,16,41,.42);--sheet:min(54vw,720px);--pad:clamp(20px,5vw,72px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#1c1029 20%,#3b2150 62%,#8a4668 92%,#e88b78);color:var(--tx);font:400 18px/1.5 "Familjen Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(90deg,var(--bg) var(--sheet),transparent 0),url(street.jpg) right/auto 100% #3b2150;color:var(--tx);font:400 18px/1.5 "Familjen Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 nav{padding:14px var(--pad)}.mark{color:var(--tx);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;gap:11px;font-weight:600;font-size:19px;letter-spacing:-.02em}
-main{flex:1;display:grid;align-content:center;padding:24px var(--pad) 12vh;position:relative;z-index:1}
+nav,main{width:var(--sheet)}main{flex:1;display:grid;align-content:center;padding:24px var(--pad) 12vh;position:relative;z-index:1}
 h1{margin:0;font-weight:600;font-size:clamp(46px,7vw,104px);letter-spacing:-.05em;line-height:1}p{margin:0}
 form{display:grid;gap:18px;max-width:440px;margin-top:34px}label{display:grid;gap:6px;font-weight:500;font-size:16px}
 input{font:400 19px/1.4 "Familjen Grotesk",system-ui,sans-serif;width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--lk);border-radius:4px;background:var(--pan);color:var(--tx)}input:hover{border-color:var(--tx)}
-button{font:600 18px/1.2 "Familjen Grotesk",system-ui,sans-serif;border:0;cursor:pointer;min-height:44px}.go{background:var(--b);color:var(--bg);border-radius:4px;min-height:54px;padding:0 26px;justify-self:start}.go:hover{background:var(--tx)}.go:disabled{opacity:.7;cursor:default}
+button{font:600 18px/1.2 "Familjen Grotesk",system-ui,sans-serif;border:0;cursor:pointer;min-height:44px}.go{background:var(--tx);color:var(--bg);border-radius:4px;min-height:54px;padding:0 26px;justify-self:start}.go:hover{background:#3b2150}.go:disabled{opacity:.7;cursor:default}
 .text{background:none;color:var(--tx);padding:0;font-weight:500;font-size:17px;text-decoration:underline;text-underline-offset:4px;justify-self:start}.text:hover{color:var(--b)}
 :focus-visible{outline:2px solid var(--b);outline-offset:2px}.pw{position:relative}.pw input{padding-right:74px}.pw button{position:absolute;right:12px;top:4px}
 .err{color:var(--rose);font-weight:500}.err:empty{display:none}.note{color:var(--mut);max-width:30em}
+@media(max-width:860px){body{background:var(--bg)}body::before{content:"";position:fixed;inset:0 0 auto;height:32dvh;background:linear-gradient(rgba(28,16,41,.82),rgba(28,16,41,0) 110px),url(street.jpg) 74% 62%/auto 165%}nav,main{width:auto;position:relative}.mark{color:#fbf3f0}main{margin-top:calc(32dvh - 72px);align-content:start;padding-top:30px;background:var(--bg)}form{margin-top:0}h1{font-size:44px}}
 </style>
 </head><body>
 <nav><a class="mark" href="/second-chair/"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a></nav>
