@@ -133,7 +133,7 @@ test("passwords: set from a one-time link, sign in, wrong password, lockout, adm
   assert.equal((await call("admin/setup-link", { method: "POST", cookie: ck, body: { id: client.id } })).status, 403);
 });
 
-test("Payback Score follows agreement v1.2 section 6", () => {
+test("Payback Score follows agreement v1.3 section 6", () => {
   // Baseline: median 24 h from the 20 jobs, 40% margin, $20,000 monthly gross profit.
   const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { grossMargin: 40, monthlyGrossProfit: 20000 },
     scorecard: { rows: [{ hours: 20 }, { hours: 24 }, { hours: 30 }] }, baseline: { sentAt: "2026-12-18T10:00:00Z" } };
