@@ -164,6 +164,9 @@ export function patchCo(c, p) {
   // What running over has taught us, and only after a yes: plan on this much more. k is labor, material, sub or all.
   if (p.run && ["labor", "material", "sub", "all"].includes(p.run.k)) { const n = Number(p.run.pct); if (Number.isFinite(n) && Math.abs(n) <= 100) o.run = { ...o.run, [p.run.k]: Math.round(n) }; }
   if (p.runPass && ["labor", "material", "sub", "all"].includes(p.runPass.k) && +p.runPass.n > 0) o.runPass = { ...o.runPass, [p.runPass.k]: Math.round(+p.runPass.n) };
+  // The week's money check, kept so the next one can say what moved. And which trade a store usually goes to.
+  if (p.week && typeof p.week === "object") { const w = p.week, d = /^\d{4}-\d{2}-\d{2}$/.test(w.at || "") ? w.at : localDay(), n = (v) => { const x = cash(v); return x === null ? "" : x; }, left = Object.fromEntries(Object.entries(w.left && typeof w.left === "object" ? w.left : {}).filter(([k, v]) => /^[A-Za-z0-9]{6,20}$/.test(k) && Number.isFinite(+v)).slice(0, 200).map(([k, v]) => [k, Math.round(+v)])); o.weeks = [...(o.weeks || []).filter((x) => x.at !== d), { at: d, left, owed: n(w.owed), bank: n(w.bank), bills: n(w.bills) }].slice(-26); }
+  if (p.store && typeof p.store === "object") { const k = String(p.store.k || "").slice(0, 40), s = p.store; if (/^[a-z][a-z ]+$/.test(k)) { const all = Object.entries(o.stores || {}).filter(([x]) => x !== k); o.stores = Object.fromEntries([...all, [k, s.skip ? { skip: true } : { kind: ["material", "sub", "other"].includes(s.kind) ? s.kind : "material", trade: Object.hasOwn(KEEP, s.trade || "") ? s.trade : "" }]].slice(-200)); } }
   if (p.keep && typeof p.keep === "object") for (const [k, v] of Object.entries(p.keep)) if (Object.hasOwn(KEEP, k)) { const n = pct(v); if (n !== null) o.keep = { ...o.keep, [k]: n }; }
   return o;
 }
@@ -173,6 +176,10 @@ export function cash(v) { const t = String(v ?? "").toLowerCase().replace(/[$,\s
 function patchBooks(b, p) {
   const o = { ...(b || {}) }; delete o.share; delete o.inJob;
   for (const k of ["sales", "direct", "over", "wage"]) if (k in p) { const n = cash(p[k]); if (n !== null) o[k] = n; }
+  // Charges off a bank file, waiting to be put on a job. Only the date, the store and the amount are kept, and only on the owner's sign-in.
+  if (Array.isArray(p.pile)) { const seen = new Set(o.seen || []), add = p.pile.slice(0, 1000).filter((x) => x && /^[a-z0-9]{4,12}$/.test(x.id || "") && /^\d{4}-\d{2}-\d{2}$/.test(x.at || "") && +x.amount > 0 && +x.amount < 1e7 && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ id: x.id, at: x.at, who: String(x.who || "").slice(0, 60), amount: Math.round(+x.amount * 100) / 100 })); o.pile = [...(o.pile || []), ...add].sort((a, c) => c.at.localeCompare(a.at)).slice(0, 1000); const kept = new Set(o.pile.map((x) => x.id)), lost = new Set(add.filter((x) => !kept.has(x.id)).map((x) => x.id)); o.seen = [...seen].filter((x) => !lost.has(x)).slice(-3000); }
+  if (Array.isArray(p.sorted)) { const ids = new Set(p.sorted.map(String)); o.pile = (o.pile || []).filter((x) => !ids.has(x.id)); }
+  if (p.split && +p.split.amount > 0) o.pile = (o.pile || []).map((x) => (x.id === p.split.id && +p.split.amount < x.amount ? { ...x, amount: Math.round(+p.split.amount * 100) / 100, part: (x.part || 0) + 1 } : x));
   for (const [k, max] of [["want", 60], ["burden", 150]]) if (k in p) { const t = String(p[k] ?? "").replace(/[%\s]/g, ""), n = Number(t); if (t === "") o[k] = ""; else if (n >= 0 && n <= max) o[k] = Math.round(n * 10) / 10; }
   if (p.sort && typeof p.sort === "object") for (const k of ["owner", "boss", "trucks", "gear", "taxes"]) { const x = p.sort[k]; if (!x || typeof x !== "object") continue; const was = o.sort?.[k] || {}, amt = "amt" in x ? cash(x.amt) : was.amt ?? ""; o.sort = { ...o.sort, [k]: { in: ["job", "over", "none"].includes(x.in) ? x.in : was.in || "", amt: amt === null ? was.amt ?? "" : amt } }; }
   return o;

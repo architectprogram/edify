@@ -14,7 +14,7 @@ import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch, clash, stamp } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
-import { yourNumber } from "../../site/portal/desk/money.js";
+import { yourNumber, hourOf } from "../../site/portal/desk/money.js";
 import { chairOnly, subscribed, setSeats, CHAIR } from "./lib/chair.mjs";
 import { STEPS, allJobs, slim, getJob, editJob, createJob, claimRun, dropRun, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, editRhythm, getCo, editCo, shapeCo } from "./lib/desk/jobs.mjs";
 
@@ -68,7 +68,7 @@ export default async (req) => {
   if (!seat && route !== "home") return err(`Your company has ${seatsOf(c)} seats and they're all taken. Ask ${c.name || "the owner"} for one.`, 403);
   // The totals behind their number (sales, overhead, the owner's pay) are for the owner's sign-in. An estimator gets the share, so the floor still works on every job.
   const owner = admin || String(who.email).toLowerCase() === String(c.email).toLowerCase();
-  const coFor = (raw) => { const v = shapeCo(raw, c.company); if (owner) return v; const n = yourNumber(v); return { ...v, books: n ? { share: n.share, want: n.want * 100, sort: Object.fromEntries(Object.entries(v.books.sort || {}).map(([k, x]) => [k, { in: x.in }])) } : { closed: true } }; };
+  const coFor = (raw) => { const v = shapeCo(raw, c.company); if (owner) return v; const n = yourNumber(v); const hour = hourOf(v); return { ...v, weeks: [], books: n || hour ? { ...(n ? { share: n.share } : { closed: true }), ...(hour ? { hour } : {}), ...(n ? { want: n.want * 100 } : {}), sort: Object.fromEntries(Object.entries(v.books.sort || {}).map(([k, x]) => [k, { in: x.in }])) } : { closed: true } }; };
   if (route === "home" && !post) {
     const board = open && seat ? await boardOf(c.id) : ""; // read first, so a change made while the rest loads still counts as new
     const [jobs, u, r, co] = (open && seat) || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id), getCo(c.id)]) : [[], { runs: 0 }, null, null];
@@ -115,7 +115,7 @@ export default async (req) => {
     try { await start(c.id, r.id, site(url)); } catch (e) { await dropRun(c.id, jobLike.id, step, id); console.error("Second Chair start", e.message); return err("Second Chair didn't start. Your work is saved. Try again.", 502); }
     return json({ run: r.id, removed });
   };
-  if (route === "company") { const p = b.patch && typeof b.patch === "object" ? { ...b.patch } : {}; if (!owner) delete p.books; return json({ co: coFor(await editCo(c.id, (v) => patchCo(v, p))) }); }
+  if (route === "company") { const p = b.patch && typeof b.patch === "object" ? { ...b.patch } : {}; if (!owner) { delete p.books; delete p.week; } return json({ co: coFor(await editCo(c.id, (v) => patchCo(v, p))) }); }
   if (route === "rhythm") return json({ rhythm: rhythmView(await editRhythm(c.id, (r) => patchRhythm(r, b.patch && typeof b.patch === "object" ? b.patch : {})), admin) });
   const j = await getJob(c.id, b.id); if (!j) return err("Job not found", 404);
 

@@ -16,6 +16,7 @@ export function slotsOf(j, p) {
   for (const [k, name] of Object.entries(WHOLE)) if (k in p && plain(p[k]).replace(/^\$|,(?=\d{3})/g, "") !== plain(k === "handoff" ? j.handoff?.body : j[k])) out.push([k, name]);
   if (p.owner && own(p.owner) !== own(j.owner)) out.push(["owner", "name or address"]);
   if (p.numbers) out.push(["numbers", "scorecard numbers"]); if (p.item) out.push(["item:" + p.item.id, "that item"]); if (p.line) out.push(["line:" + p.line.id, "that line"]);
+  if (p.spend?.id) out.push(["spend:" + p.spend.id, "that cost"]); if (p.extra?.id) out.push(["extra:" + p.extra.id, "that extra work"]);
   for (const t of Object.keys(p.budget?.rows || {})) if (Object.hasOwn(KEEP, t)) out.push(["budget:" + t, `${t.toLowerCase()} budget`]);
   return out;
 }
@@ -72,9 +73,32 @@ export function applyPatch(j, p) {
   if ("billedAt" in p) j.billedAt = dated(p.billedAt);
   if ("done" in p) {
     if (!p.done || typeof p.done !== "object") delete j.done;
-    else { const d = p.done, w = d.plan && typeof d.plan === "object" ? d.plan : null; j.done = { at: j.done?.at || now(), ...Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, amount(d[k])])), plan: j.done?.plan || (w && { ...Object.fromEntries(["cost", "labor", "material", "sub"].map((k) => [k, amount(w[k]) || 0])), from: w.from === "typed" ? "typed" : "budget" }) || null }; }
+    else { const d = p.done, w = d.plan && typeof d.plan === "object" ? d.plan : null; j.done = { at: j.done?.at || now(), ...Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, amount(d[k])])), ...(d.log ? { log: true } : {}), plan: j.done?.plan || (w && { ...Object.fromEntries(["cost", "labor", "material", "sub"].map((k) => [k, amount(w[k]) || 0])), from: w.from === "typed" ? "typed" : "budget" }) || null }; }
   }
   if (p.payment) { const n = amount(p.payment.amount); if (n > 0) j.pay = [...(j.pay || []), { id: "p" + (Math.max(0, ...(j.pay || []).map((x) => +x.id.slice(1))) + 1), at: dated(p.payment.at) || now().slice(0, 10), amount: n }].slice(-60); }
+  if (p.payment && ["deductible", "held"].includes(p.payment.what) && j.pay?.length && amount(p.payment.amount) > 0) j.pay.at(-1).what = p.payment.what;
+  for (const k of ["deductible", "held"]) if (k in p) j[k] = amount(p[k]);
+  if ("finishedAt" in p) j.finishedAt = dated(p.finishedAt);
+  // ---------- job costing: the plan as it stood when they signed, every cost since, how far along each trade is, and extra work ----------
+  const trade = (v) => (Object.hasOwn(KEEP, v || "") ? v : ""), signed = (v) => { const t = String(v ?? "").trim(), n = amount(t.replace(/^-/, "")); return n === "" ? "" : t[0] === "-" ? -n : n; }, next = () => (j.count = (j.count || 0) + 1);
+  if ("plan" in p) {
+    if (!p.plan || typeof p.plan !== "object") delete j.plan;
+    else { const rows = {}; for (const [t, r] of Object.entries(p.plan.rows || {})) if (trade(t) && r && typeof r === "object") rows[t] = Object.fromEntries(["labor", "material", "sub"].map((k) => [k, amount(r[k]) || 0])); const typed = p.plan.from === "typed", cost = typed ? amount(p.plan.cost) || 0 : Object.values(rows).reduce((a, r) => a + r.labor + r.material + r.sub, 0); if (cost > 0) j.plan = { at: now(), from: typed ? "typed" : "budget", cost, rows: typed ? {} : rows }; }
+  }
+  if (p.spend && typeof p.spend === "object") {
+    const s = p.spend, was = s.id && (j.costs || []).find((c) => c.id === s.id), v = { at: dated(s.at) || was?.at || now().slice(0, 10), trade: trade(s.trade), kind: ["labor", "material", "sub", "other"].includes(s.kind) ? s.kind : "material", amount: signed(s.amount), hours: s.kind === "labor" ? amount(s.hours) : "", who: str(s.who, 60), note: str(s.note, 200), open: !!s.open };
+    // A charge off a bank file carries its own mark, so tapping it twice never counts it twice.
+    const src = /^[a-z0-9.]{4,20}$/.test(s.src || "") ? s.src : ""; if (v.amount) { if (was) Object.assign(was, v); else if (!s.id && !(src && (j.costs || []).some((c) => c.src === src)) && (j.costs || []).length < 600) (j.costs ||= []).push({ id: "c" + next(), ...v, ...(src ? { src } : {}) }); }
+  }
+  if (p.paidUp) { const c = (j.costs || []).find((x) => x.id === p.paidUp); if (c) c.open = false; }
+  if (p.dropSpend) j.costs = (j.costs || []).filter((c) => c.id !== p.dropSpend);
+  if (p.along && typeof p.along === "object") for (const [t, n] of Object.entries(p.along)) if ((trade(t) || t === "Whole job") && [0, 25, 50, 75, 100].includes(+n)) (j.along ||= {})[t] = +n;
+  if (p.extra && typeof p.extra === "object") {
+    const x = p.extra, was = x.id && (j.extras || []).find((e) => e.id === x.id), v = { what: str(x.what, 400), price: signed(x.price), cost: signed(x.cost), trade: trade(x.trade), from: x.from === "insurance" ? "insurance" : "homeowner" };
+    if (v.what && (v.price || v.cost)) { if (was) Object.assign(was, v); else if (!x.id && (j.extras || []).length < 60) (j.extras ||= []).push({ id: "e" + next(), n: Math.max(0, ...(j.extras || []).map((e) => e.n || 0)) + 1, at: now(), state: "", ...v }); }
+  }
+  if (p.extraIs) { const x = (j.extras || []).find((e) => e.id === p.extraIs.id); if (x) { x.state = ["yes", "no"].includes(p.extraIs.state) ? p.extraIs.state : ""; x.saidAt = x.state ? now() : ""; } }
+  if (p.dropExtra) j.extras = (j.extras || []).filter((e) => e.id !== p.dropExtra);
   if (p.dropPay) j.pay = (j.pay || []).filter((x) => x.id !== p.dropPay);
   if (p.dropLine) { j.added = (j.added || []).filter((x) => x.id !== p.dropLine); delete j.marks[p.dropLine]; }
   if (p.agree) { for (const l of j.scope?.lines || []) if (!j.marks[l.id]) j.marks[l.id] = "in"; j.agreedAt = now(); }

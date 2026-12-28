@@ -43,8 +43,14 @@ export function planOf(j, co) {
   const b = budget(j, co), R = j.budget?.rows || {}, zero = (r) => ["labor", "material", "bid"].some((k) => R[r.trade]?.[k] === 0), open = b.rows.filter((r) => !r.set && !zero(r)), own = b.rows.filter((r) => !r.sub), sum = (rs, f) => rs.reduce((a, r) => a + f(r), 0);
   return { cost: b.set && !open.length ? b.cost : 0, from: b.set ? "budget" : "", labor: sum(own, (r) => r.pay), material: sum(own, (r) => r.buy), sub: sum(b.rows.filter((r) => r.sub), (r) => r.cost), open: b.set ? open.length : 0, price: b.price };
 }
+// Extra work: a change the homeowner signs for, or a supplement the insurance company approves. It doesn't count until somebody has said yes.
+export function extrasOf(j) { const o = { price: 0, cost: 0, waiting: 0, count: 0, open: 0 }; for (const x of j.extras || []) if (x.state === "yes") { o.price += +x.price || 0; o.cost += +x.cost || 0; o.count++; } else if (x.state !== "no") { o.waiting += +x.price || 0; o.open++; } return o; }
+// What they'll pay in all: the price they signed, plus the extras they signed.
+export const fullPrice = (j) => (+j.price > 0 ? Math.max(0, +j.price + extrasOf(j).price) : 0);
+export const KINDS = { labor: "Crew", material: "Material", sub: "Sub", other: "Other" };
+export const spentOn = (costs) => (costs || []).reduce((a, c) => { const n = +c.amount || 0; a[c.kind] += n; a.all += n; a.hours += +c.hours || 0; if (c.open) a.open += n; return a; }, { labor: 0, material: 0, sub: 0, other: 0, all: 0, hours: 0, open: 0 });
 export function bottom(j, co) {
-  const n = yourNumber(co), p = planOf(j, co), b = budget(j, co), price = +j.price || (b.set && !p.open ? b.price : 0), c = shapeCo(co);
+  const n = yourNumber(co), p = planOf(j, co), b = budget(j, co), price = fullPrice(j) || (b.set && !p.open ? b.price : 0), c = shapeCo(co);
   const extra = !p.cost ? 0 : p.from === "typed" ? p.cost * over(c, "all") : p.labor * over(c, "labor") + p.material * over(c, "material") + p.sub * over(c, "sub"), done = doneOf(j), cost = done ? done.cost : p.cost + extra;
   const o = { n, price, cost, plan: p, extra: done ? 0 : extra, done, payer: payerOf(j), off: p.from === "budget" && !p.open && +j.price > 0 && Math.abs(b.price - j.price) > j.price * 0.1 ? b.price : 0 };
   if (!n || !cost) return { ...o, left: null, state: !n ? "number" : "cost", floor: cost ? floorOf(cost, n) : null, target: cost ? targetOf(cost, n) : null };
@@ -53,9 +59,10 @@ export function bottom(j, co) {
 }
 
 // ---------- closing a job: what it really cost ----------
-export const doneOf = (j) => { const d = j.done; if (!d) return null; const parts = ["labor", "material", "sub", "other"].map((k) => +d[k] || 0), cost = parts.reduce((a, x) => a + x, 0); return cost > 0 ? { ...d, cost } : null; };
+// Closed off its own list of costs, a bill that shows up late still counts.
+export const doneOf = (j) => { let d = j.done; if (!d) return null; if (d.log) { const s = spentOn(j.costs); d = { ...d, labor: s.labor, material: s.material, sub: s.sub, other: s.other, hours: s.hours || "" }; } const parts = ["labor", "material", "sub", "other"].map((k) => +d[k] || 0), cost = parts.reduce((a, x) => a + x, 0); return cost > 0 ? { ...d, cost } : null; };
 // An hour of crew: the wage plus what rides along with it. Never an estimator's pay.
-export const hourOf = (co) => { const b = co?.books || {}; return +b.wage > 0 ? +b.wage * (1 + (+b.burden || 0) / 100) : null; };
+export const hourOf = (co) => { const b = co?.books || {}; return +b.hour > 0 ? +b.hour : +b.wage > 0 ? +b.wage * (1 + (+b.burden || 0) / 100) : null; };
 const PARTS = [["labor", "Labor"], ["material", "Material"], ["sub", "Subs"]];
 export function missBy(j, k) { const d = doneOf(j), p = d?.plan; if (!p) return null; const was = k === "all" ? +p.cost : +p[k], is = k === "all" ? d.cost : +d[k] || 0; return was > 0 ? (is / was - 1) * 100 : null; }
 const lately = (jobs) => jobs.filter(doneOf).sort((a, b) => String(a.done.at).localeCompare(String(b.done.at)));
@@ -74,17 +81,22 @@ export function runovers(jobs, co) {
 // What finished jobs like this one really cost, out of every dollar charged.
 export function likeIt(jobs, j = null) {
   const done = lately(jobs).filter((x) => x.id !== j?.id && +x.price > 0), t = j && lossType(j), same = t ? done.filter((x) => lossType(x) === t) : [], use = (same.length >= 2 ? same : done).slice(-5); if (use.length < 2) return null;
-  const price = use.reduce((a, x) => a + +x.price, 0), cost = use.reduce((a, x) => a + doneOf(x).cost, 0); return { n: use.length, type: same.length >= 2 ? t : "", share: cost / price };
+  const price = use.reduce((a, x) => a + fullPrice(x), 0), cost = use.reduce((a, x) => a + doneOf(x).cost, 0); return { n: use.length, type: same.length >= 2 ? t : "", share: cost / price };
 }
-export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = +j.price || 0; return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
+export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = fullPrice(j); return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
 
 // ---------- money out: what's owed, by whom, for how long ----------
 export const WHO = { homeowner: "The homeowner", insurance: "The insurance company", mortgage: "The mortgage company" };
 const dayNo = (v) => { const s = String(v || "").length <= 10 ? String(v || "") : localDay(v), t = Date.parse(s + "T12:00:00Z"); return Number.isNaN(t) ? null : Math.round(t / 864e5); };
 export const daysFrom = (v, to = new Date()) => { const a = dayNo(v), b = dayNo(localDay(to)); return a === null ? null : Math.max(0, b - a); };
+// Insurance money comes in pieces: the homeowner's deductible, the first check, and what they hold back until the work is done.
+function pieces(j, due) {
+  if (payerOf(j) !== "insurance") return {}; const got = (k) => (j.pay || []).filter((p) => p.what === k).reduce((a, p) => a + (+p.amount || 0), 0);
+  const deductible = Math.min(due, Math.max(0, (+j.deductible || 0) - got("deductible"))), held = Math.min(due - deductible, Math.max(0, (+j.held || 0) - got("held"))); return { deductible, held, first: due - deductible - held };
+}
 export function owed(j, now = new Date()) {
-  const got = (j.pay || []).reduce((a, p) => a + (+p.amount || 0), 0), due = Math.max(0, (+j.price || 0) - got);
-  return { got, due, who: j.owes || payerOf(j) || "homeowner", billed: j.billedAt || "", days: j.billedAt ? daysFrom(j.billedAt, now) : null, late: !j.billedAt && !!doneOf(j) && due > 0 };
+  const got = (j.pay || []).reduce((a, p) => a + (+p.amount || 0), 0), due = Math.max(0, fullPrice(j) - got);
+  return { got, due, who: j.owes || payerOf(j) || "homeowner", billed: j.billedAt || "", days: j.billedAt ? daysFrom(j.billedAt, now) : null, late: !j.billedAt && !!(doneOf(j) || j.finishedAt) && due > 0, ...pieces(j, due) };
 }
 export function moneyOut(jobs, now = new Date()) {
   const rows = jobs.filter((j) => j.outcome === "signed" && +j.price > 0).map((j) => ({ j, ...owed(j, now) })).filter((x) => x.due > 0.5 && (x.billed || x.late)).sort((a, b) => (b.days ?? 1e4) - (a.days ?? 1e4) || b.due - a.due);

@@ -15,7 +15,7 @@ export function wrap(s, size, bold, max) {
 }
 const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
 
-// d: { company, contact, color, ink, title, meta, blocks: [[heading, ...rows]], budget: { head, rows, total } | null, logo: { data (JPEG bytes as a binary string), w, h } | null }
+// d: { company, contact, color, ink, title, meta, blocks: [[heading, ...rows]], budget: { head, rows, total } | null, sign: [who signs] | null, logo: { data (JPEG bytes as a binary string), w, h } | null }
 export function handoffPdf(d) {
   const L = 48, R = 564, IN = 178, BOTTOM = 56, pages = []; let c = "", y = 0;
   const DARK = "#10161B", GRAY = "#56646E", LINE = "#CBD3D8";
@@ -46,6 +46,8 @@ export function handoffPdf(d) {
     for (const r of b.rows) { room(22); rule(y); y -= 14; row(r); y -= 6; }
     room(24); rule(y, DARK, 1); y -= 15; row(b.total, { bold: true });
   }
+  // Lines to sign on, kept together on one page.
+  if (d.sign) { room(40 + d.sign.length * 58); y -= 14; for (const who of d.sign) { y -= 34; rule(y, DARK, 0.8); c += `1 1 1 RG 3 w 400 ${y.toFixed(2)} m 424 ${y.toFixed(2)} l S\n`; y -= 14; text(who, L, y, 9.5, { color: GRAY }); text("Date", 424, y, 9.5, { color: GRAY }); y -= 10; } }
   pages.push(c);
   const objs = [], add = (s) => objs.push(s), n = pages.length, base = 5 + (d.logo ? 1 : 0);
   add("<< /Type /Catalog /Pages 2 0 R >>"); add(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${base + i * 2} 0 R`).join(" ")}] >>`);
