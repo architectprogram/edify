@@ -13,6 +13,7 @@ import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
 import { backend } from "./lib/store.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
+import { chairOnly } from "./lib/chair.mjs";
 
 export const config = { path: "/api/portal/*" };
 
@@ -242,7 +243,7 @@ export default async (req) => {
         const jobs = await jobsFor(c.id); const s = logStats(jobs); const b = scorecardStats(c.scorecard.rows);
         const t = tasksFor(c, jobs.length);
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
-          onboardingLeft: t.onboardingLeft, nextTask: t.onboarding.find((x) => !x.done)?.title || null,
+          onboardingLeft: t.onboardingLeft, nextTask: chairOnly(c) ? `Second Chair only (${c.chair.status})` : t.onboarding.find((x) => !x.done)?.title || null,
           jobFiles: c.files.filter((f) => f.kind === "job").length, scorecard: c.scorecard.status, day1: c.day1.at, programDay: programDay(c),
           logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, payback: payback(c, jobs).score };
       }));
@@ -331,7 +332,7 @@ export default async (req) => {
   else c = await getClient(await clientIdForEmail(who.email));
   if (!c) return admin ? err("Pick a client.", 404) : err("We couldn't find your account. Reply to your welcome email and we'll fix it.", 404);
 
-  if (route === "me" && method === "GET") return json({ ...(await clientView(c)), you: who.email, admin });
+  if (route === "me" && method === "GET") return json({ ...(await clientView(c)), you: who.email, admin, chairOnly: chairOnly(c) });
 
   // Signed agreement PDF, rebuilt from the signature record made on /start/.
   if (route === "agreement.pdf" && method === "GET") {

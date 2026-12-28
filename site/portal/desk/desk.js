@@ -44,6 +44,7 @@ export function start(io) {
   const priceOf = (j) => { const b = j.price ? null : budget(j, H.co); return j.price || (b?.set ? Math.round(b.price) : 0); };
   let sort = "", order = [], lead = "";
   function home() {
+    if (!H.open && !H.admin && H.plan) return `<div class="body"><div class="in"><h1>${H.plan.on ? "Your card didn't go through" : "Second Chair is off"}</h1><p class="lead">${H.plan.on ? "Fix the card and everything opens right back up. Your jobs are safe." : "Your jobs are saved. Start your plan again and they'll be right where you left them."}</p>${oops()}<div class="acts">${H.plan.mine ? (H.plan.on ? '<button class="go" data-do="billing">Update my card</button>' : '<a class="btn go" href="/second-chair/#start">Start again</a><button class="text" data-do="billing">See past receipts</button>') : '<p class="mute">Ask the owner to open the plan from their sign-in.</p>'}</div></div></div>`;
     if (!H.open && !H.admin) return `<div class="body"><div class="in"><h1>Second Chair isn't on yet</h1><p class="lead">Message EDIFY and we'll turn it on for your team.</p></div></div>`;
     const jobs = real(), left = gap(jobs), M = money(jobs), C = scorecard(jobs), n = caught(jobs), goal = +H.co?.goal || 0, quiet = needs(jobs).filter((x) => x.kind === "call");
     const rows = sort === "name" ? [...jobs].sort((a, b) => (a.name || "~").localeCompare(b.name || "~")) : sort === "price" ? [...jobs].sort((a, b) => priceOf(b) - priceOf(a)) : jobs;
@@ -136,11 +137,13 @@ export function start(io) {
     return `<dl class="stats who-am">${row("mix", "Your work", K.mix.join(", "), K.mixJobs ? `from ${K.mixJobs} jobs` : "")}${row("reader", "First to read it", ans("reader"))}${row("style", "Laid out", ans("style"))}${row("talk", "You sound", ans("talk"))}${row("numbers", "Your numbers", nums, nums ? (live.length ? `real, from ${Math.max(...live.map((x) => x.jobs))} jobs` : "your ballpark") : "")}</dl>`;
   }
   const picked = () => { const xs = R.rules.filter((x) => !["You answered", "You told me"].includes(x.from)).slice(-4).reverse(); return xs.length ? `<section class="sect"><h2>Picked up from your jobs</h2><ul class="list">${xs.map((x) => `<li class="split"><span>${esc(x.text)}<small class="mono">${esc([x.from, x.at && nice(x.at)].filter(Boolean).join(", "))}</small></span><button class="text" data-do="droprule" data-id="${x.id}">Forget it</button></li>`).join("")}</ul></section>` : ""; };
+  const planBox = () => { const p = H.plan, on = (v) => new Date(v).toLocaleDateString("en-US", { month: "long", day: "numeric" }); return `<p class="lead">${p.status === "past_due" ? `Your card didn't go through. Second Chair stays on through ${nice(H.desk.until)} while you fix it.` : p.ending ? `Canceled. It stays on through ${on(p.endsAt || p.paidThrough)}, and you won't be charged again.` : `$299 a month for the whole company.${p.paidThrough ? ` The next charge is ${on(p.paidThrough)}.` : ""}`}</p><div class="acts"><button ${p.status === "past_due" ? 'class="go"' : ""} data-do="billing">${p.status === "past_due" ? "Update my card" : "Change card, get receipts or cancel"}</button></div>
+      <form class="form" data-team><label>Who else can sign in<small>One email per line, up to 10. They set a password at the sign-in page. They never see your company totals.</small><textarea id="p-team" rows="3">${esc((H.team || []).join("\n"))}</textarea></label><div class="acts"><button>Save</button></div></form>`; };
   function setup() {
     const p = R.proposed[0] || notices(H.jobs, R)[0], f = [...H.jobs].map(fit).find(Boolean);
     return `<div class="body"><div class="in"><div class="head"><div><h1>Your way</h1><p class="lead">${f ? `Last job, you left ${f.right} of ${f.of} lines alone. ` : ""}Every job you send and every line you fix, I get closer to how you do it.</p></div></div>${oops()}
       ${p ? noticed(p) : ""}${portrait()}${picked()}
-      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "Scopes you've taught me with", teach())}${fold("rules", "Everything I go by", rules())}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
+      <div class="folds">${fold("paper", "Your name and logo", company())}${fold("shares", "What you keep from each trade", shares())}${fold("teach", "Scopes you've taught me with", teach())}${fold("rules", "Everything I go by", rules())}${H.plan?.mine ? fold("plan", "Your plan", planBox()) : ""}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
   }
 
   // ---------- a job ----------
@@ -407,6 +410,7 @@ export function start(io) {
     sheet: () => sheet(),
     async sub(b) { const t = b.dataset.t, r = J.budget?.rows?.[t] || {}; await save({ budget: { rows: { [t]: { ...r, sub: !r.sub } } } }); keepY(draw); },
     number() { location.hash = "money"; },
+    async billing(b) { b.disabled = true; try { location.href = await io.billing(); } catch (e) { b.disabled = false; toast(e.message); } },
     async pays(b) { await save({ pays: b.dataset.v }); keepY(draw); },
     async hide(b) { H.co = await io.company({ books: { sort: { [b.dataset.k]: { in: b.dataset.v } } } }); open.add("hides"); keepY(draw); $(`#m-hide-${b.dataset.k}`)?.focus({ preventScroll: true }); },
     async planon(b) { H.co = await io.company({ run: { k: b.dataset.k, pct: +b.dataset.v } }); keepY(draw); toast(+b.dataset.v ? "Got it. Every job from now on." : "Okay. Back to your plan."); },
@@ -515,6 +519,7 @@ export function start(io) {
       const was = !!yourNumber(H.co); H.co = await io.company({ books: { sales, direct, over, want } }); was ? keepY(draw) : draw(true); toast("Saved");
     },
     async hour() { const wage = typed("#m-wage", "that wage"), burden = $("#m-burden").value.replace(/[%\s]/g, ""); if (burden && !(+burden >= 0 && +burden <= 150)) throw new Error("What goes on top of the wage has to be between 0 and 150%."); H.co = await io.company({ books: { wage, burden } }); keepY(draw); toast("Saved"); },
+    async team() { H.team = await io.team($("#p-team").value.split(/[\s,;]+/).filter(Boolean)); keepY(draw); toast("Saved. Have them tap First time or forgot password."); },
     async pay() { const n = typed("#p-amount", "that check"); if (!(n > 0)) throw new Error("How much was the check?"); await save({ payment: { amount: n, at: $("#p-at").value } }); keepY(draw); toast("Got it"); },
     async done() {
       const d = Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, $("#d-" + k) ? typed("#d-" + k, "that") : J.done?.[k] ?? ""])), hour = hourOf(H.co);
@@ -562,6 +567,8 @@ export function start(io) {
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Back to the Job Board</a></p>`; }
   }
   addEventListener("hashchange", route);
-  (async () => { try { H = await io.home(); R = H.rhythm; await route(); } catch (e) { app.innerHTML = `<p class="wait">${esc(e.message)}</p>`; } })();
+  (async () => { try { H = await io.home(); R = H.rhythm; const out = $("#back");
+    if (H.only && !H.admin && out) { out.textContent = "Sign out"; out.onclick = async (e) => { e.preventDefault(); await io.signOut().catch(() => {}); location.href = "/portal/"; }; } // nothing else in the portal is theirs
+    await route(); } catch (e) { app.innerHTML = `<p class="wait">${esc(e.message)}</p>`; } })();
   return { refresh: route };
 }

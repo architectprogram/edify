@@ -10,6 +10,7 @@ import { applyPatch } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
 import { yourNumber } from "../../site/portal/desk/money.js";
+import { chairOnly, subscribed } from "./lib/chair.mjs";
 import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm, getCo, saveCo, shapeCo } from "./lib/desk/jobs.mjs";
 
 export const config = { path: "/api/desk/*" };
@@ -41,7 +42,7 @@ export default async (req) => {
   if (route === "access" && post) {
     if (!admin) return err("Not allowed.", 403);
     const b = await body(req);
-    c.desk = { ...c.desk, on: !!b.on, plan: b.plan === "monthly" ? "monthly" : "program", until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || "") ? b.until : null, setAt: new Date().toISOString() };
+    c.desk = { ...c.desk, on: !!b.on, held: !b.on, chair: subscribed(c), plan: b.plan === "monthly" ? "monthly" : "program", until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || "") ? b.until : null, setAt: new Date().toISOString() };
     await saveClient(c);
     return json({ desk: c.desk });
   }
@@ -51,7 +52,7 @@ export default async (req) => {
   const coFor = (raw) => { const v = shapeCo(raw, c.company); if (owner) return v; const n = yourNumber(v); return { ...v, books: n ? { share: n.share, want: n.want * 100, sort: Object.fromEntries(Object.entries(v.books.sort || {}).map(([k, x]) => [k, { in: x.in }])) } : { closed: true } }; };
   if (route === "home" && !post) {
     const [jobs, u, r, co] = open || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id), getCo(c.id)]) : [[], { runs: 0 }, null, null];
-    return json({ open, admin, desk: c.desk || null, company: c.company, co: coFor(co), ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
+    return json({ open, admin, desk: c.desk || null, company: c.company, co: coFor(co), plan: c.chair ? { mine: owner && !admin, status: c.chair.status, paidThrough: c.chair.paidThrough, ending: c.chair.ending, endsAt: c.chair.endsAt, on: subscribed(c) } : null, only: chairOnly(c), ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
   }
   if (!open && !admin) return err("Second Chair isn't on for your account. Message EDIFY to turn it on.", 403);
 

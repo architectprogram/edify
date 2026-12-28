@@ -134,5 +134,25 @@ It keeps learning without being asked (`logic.js`). `notices` counts their answe
  It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
 
 - Tests: `node --test test/desk*.test.mjs`
+
+### Second Chair by the month ($299, CLOSED)
+
+A contractor who never took the 30-day program can buy Second Chair at `/second-chair/` (unlinked, noindex). **Nobody can be charged today**: the button says "Not open yet" and `/api/chair/signup` refuses until every step below is done.
+
+- Code: `netlify/functions/chair-api.mjs` (sign-up, billing link), `lib/chair.mjs` (what a subscription means for access, emails), one early hand-off in `stripe-webhook.mjs`. Nothing here sends the program's balance invoice.
+- Access: paid = on. Failed card = on for 7 more days, then off. Canceled = on through the paid month, then off. Paying again turns it back on with the same jobs. An admin's "off" always wins. A program client who stops paying gets back whatever was left of their 30 days.
+- Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
+
+**To open it, in this order:**
+
+1. An attorney approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
+2. Stripe: a product with a $299 monthly USD price, lookup key `second_chair_monthly`. Any other amount or period is refused.
+3. Stripe, Settings, Billing: turn on the customer portal with "update payment method" and "cancel at end of billing period", without plan changes. Set failed payments to cancel after the last retry.
+4. Stripe webhook: add `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`.
+5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions read, Customer portal write.
+6. Run one purchase, failed card and cancel in Stripe's test mode.
+7. Netlify: `ANTHROPIC_API_KEY`, then `CHAIR_OPEN=1`. Set it back to anything else to stop new sign-ups; people already paying aren't affected.
+
+Tests: `node --test test/chair.test.mjs`
 - Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
 - The page the owner opens on claude.ai (same code, no server, starts empty): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`

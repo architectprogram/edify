@@ -180,6 +180,7 @@ async function load(){
   try{S=await api('me')}catch(e){
     if(e.status===404&&e.message.includes('Pick a client')){location.href='/portal/admin/';return}
     $('#login').hidden=false;$('#app').hidden=true;if(e.status!==401)$('#loginErr').textContent=e.message;return}
+  if(S.chairOnly&&!AS){location.replace('/portal/desk/'+location.hash);return}
   $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=S.client.company||S.you;$('#adminLink').hidden=!S.admin;$('#asBar').hidden=!(S.admin&&AS);
   render();
 }
