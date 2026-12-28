@@ -10,6 +10,10 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fields from "../docs/agreement-fields.mjs";
+import fieldsV12 from "../docs/agreement-fields-v1.2.mjs";
+
+// Every version anyone could have signed, so an older signature is rebuilt on the PDF it was made on.
+const VERSIONS = { [fieldsV12.version]: fieldsV12, [fields.version]: fields };
 
 export const AGREEMENT = { version: fields.version, file: fields.file, sha256: fields.sha256, pages: fields.pages };
 export const EDIFY_SIGNER = () => ({ name: process.env.EDIFY_SIGNER_NAME || "Cole Gorham", title: process.env.EDIFY_SIGNER_TITLE || "President" });
@@ -51,8 +55,9 @@ function fit(font, text, size, max) {
 
 // Rebuild the signed PDF from a signature record.
 export async function signedPdf(sig) {
-  if (sig.version !== AGREEMENT.version) throw new Error(`No PDF for agreement version ${sig.version}`);
-  const src = await readFile(find("docs", AGREEMENT.file));
+  const signed = VERSIONS[sig.version];
+  if (!signed) throw new Error(`No PDF for agreement version ${sig.version}`);
+  const src = await readFile(find("docs", signed.file));
   const doc = await PDFDocument.load(src);
   doc.registerFontkit(fontkit);
   // Allura is embedded whole: pdf-lib's subsetting drops some of its glyphs.
@@ -64,7 +69,7 @@ export async function signedPdf(sig) {
     initials: sig.initials || initialsOf(sig.name), date: fmtDate(sig.signedAt), signature: sig.name,
     edifyName: `${edify.name}, ${edify.title}`, edifySignature: edify.name, edifyDate: fmtDate(edify.at || sig.signedAt),
   };
-  for (const f of fields.fields) {
+  for (const f of signed.fields) {
     const v = values[f.field]; if (!v) continue;
     const p = pages[f.page];
     if (f.field === "signature" || f.field === "edifySignature") {
@@ -114,7 +119,7 @@ export async function signedPdf(sig) {
   row("Signed for EDIFY by", `${edify.name}, ${edify.title}, Edify Construction Services`);
   row("Signed at", `${fmtDate(edify.at || sig.signedAt, true)}`);
   head("Document");
-  row("Agreement", `${AGREEMENT.file} (${AGREEMENT.pages} pages before signing)`);
+  row("Agreement", `${signed.file} (${signed.pages} pages before signing)`);
   row("SHA-256 of unsigned PDF", sig.sha256, 7.8);
   row("Signature ID", sig.id);
   if (sig.payment?.session) row("Deposit", `Paid at Stripe checkout ${sig.payment.at ? fmtDate(sig.payment.at, true) : ""} (session ${sig.payment.session})`);

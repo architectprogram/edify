@@ -255,7 +255,7 @@ export default async (req) => {
       const b = await readJson(req);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normEmail(b.email))) return err("Enter a valid email.");
       const { client, created } = await createClient({ email: b.email, name: str(b.name), company: str(b.company), phone: str(b.phone) });
-      if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 150000, session: "manual" }; await saveClient(client); }
+      if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 250000, session: "manual" }; await saveClient(client); }
       const invited = b.invite ? await sendInvite(client, origin) : false;
       return json({ id: client.id, created, invited, mailError: b.invite && !invited ? lastMailError : "" });
     }

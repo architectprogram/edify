@@ -3,7 +3,7 @@
 import { esc } from "./brevo.mjs";
 
 export const SITE = "https://edifyconstructionservices.com";
-export const AGREEMENT_VERSION = "1.2";
+export const AGREEMENT_VERSION = "1.3";
 const bookUrl = () => process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
 
 export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">
@@ -15,7 +15,7 @@ export const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(hre
 export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
   const first = String(name || "").trim().split(/\s+/)[0];
   const link = portalLink || `${SITE}/portal/`;
-  const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 300000 ? "deposit" : "payment"}` : "your deposit";
+  const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 500000 ? "deposit" : "payment"}` : "your deposit";
   return {
     subject: "You're in. Set up your EDIFY client portal",
     html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
@@ -31,7 +31,7 @@ ${btn(link, "Set up my portal")}
 <p><b>What happens next</b></p>
 <ul>
 <li>Your signed client agreement was emailed to you when you signed. A copy is in your portal under Documents.</li>
-<li>Stripe emails you a separate invoice for the $1,500 balance, due before training Day 1.</li>
+<li>Stripe emails you a separate invoice for the $2,500 balance, due before training Day 1.</li>
 <li>Before Day 1: we build your macros and your personal plan.</li>
 <li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
 <li>Days 1 to 3: live virtual training by video call (Quality, Profit, Speed). Then 30 days of practice with weekly video reviews.</li>

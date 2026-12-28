@@ -1,6 +1,6 @@
 // Stripe webhook: the post-payment trigger.
 // On checkout.session.completed it emails the buyer the welcome packet
-// (link to /welcome with their details prefilled), sends the $1,500 balance
+// (link to /welcome with their details prefilled), sends the $2,500 balance
 // invoice through Stripe, saves them as a Brevo
 // client contact, and emails EDIFY a "new client" alert.
 //
