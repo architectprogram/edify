@@ -30,6 +30,7 @@ function memoryStore() {
     async setJSON(key, obj) { m.set(key, JSON.stringify(obj)); },
     async delete(key) { m.delete(key); },
     async list({ prefix = "" } = {}) { return { blobs: [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key })) }; },
+    async cas(key, obj, old) { const now = m.has(key) ? JSON.parse(m.get(key)) : null; if (!now !== !old || (now && now.rev !== old.rev)) return false; m.set(key, JSON.stringify(obj)); return true; },
   };
 }
 
@@ -38,6 +39,32 @@ export function store() {
   if (b === "memory") return (mem ||= memoryStore());
   if (b === "supabase") return (sb ||= supabaseStore());
   return getStore({ name: STORE, consistency: "strong" });
+}
+
+// Changes one record without losing anyone else's change. fn gets the record as it is right now (or null) and returns what it should be,
+// or a falsy value to leave it alone. If somebody else saved in between, it looks again and runs fn on theirs.
+export async function edit(key, fn) {
+  for (let i = 0; i < 12; i++) {
+    let old = null, etag;
+    if (backend() === "blobs") { const r = await store().getWithMetadata(key, { type: "json" }); if (r) { old = r.data; etag = r.etag; } } else old = await store().get(key, { type: "json" });
+    const next = await fn(old ? structuredClone(old) : null); if (!next) return next === undefined || next === null ? null : old;
+    next.rev = (old?.rev || 0) + 1;
+    if (backend() === "blobs") { const r = await store().setJSON(key, next, old ? { onlyIfMatch: etag } : { onlyIfNew: true }); if (r.modified) return next; }
+    else if (await store().cas(key, next, old)) return next;
+    await new Promise((ok) => setTimeout(ok, 15 + Math.random() * 60 * (i + 1)));
+  }
+  throw new Error("busy: too many people saved that at once");
+}
+// Every record under a prefix, in one request where the storage can do it.
+export async function rows(prefix) {
+  if (store().rows) return store().rows(prefix);
+  return (await Promise.all((await listKeys(prefix)).map((k) => store().get(k, { type: "json" })))).filter(Boolean);
+}
+// Just which records are there and how many times each has changed. Cheap enough to ask every few seconds.
+export async function stamps(prefix) {
+  if (store().stamps) return store().stamps(prefix);
+  if (backend() === "blobs") return (await store().list({ prefix })).blobs.map((b) => `${b.key}:${b.etag}`).join();
+  return (await Promise.all((await listKeys(prefix)).map(async (k) => `${k}:${(await store().get(k, { type: "json" }))?.rev || 0}`))).join();
 }
 
 export async function listKeys(prefix) {

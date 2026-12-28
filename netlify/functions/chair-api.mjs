@@ -5,7 +5,8 @@
 // Netlify env: CHAIR_OPEN=1 opens it, and only once everything in lib/chair.mjs missing() is there.
 import { store } from "./lib/store.mjs";
 import { newId, normEmail, clientForEmail } from "./lib/clients.mjs";
-import { verifyToken, readCookie } from "./lib/portal-auth.mjs";
+import { whoIs } from "./lib/sessions.mjs";
+import { SEATS } from "./lib/seats.mjs";
 import { CHAIR, missing, checkout, billing, subscribed } from "./lib/chair.mjs";
 import { SITE } from "./lib/onboarding.mjs";
 
@@ -24,8 +25,9 @@ export default async (req, context) => {
   if (route === "signup") {
     if (missing().length) { console.error("Second Chair isn't open. Missing:", missing().join(", ")); return err("Second Chair isn't open for sign-ups yet.", 503); }
     if (b.website) return err("Bad request"); // honeypot
-    const f = { name: str(b.name, 120), company: str(b.company), email: normEmail(str(b.email, 200)), phone: str(b.phone, 40) };
+    const f = { name: str(b.name, 120), company: str(b.company), email: normEmail(str(b.email, 200)), phone: str(b.phone, 40), seats: Math.round(Number(b.seats)) || SEATS.included };
     if (!f.name) return err("Add your name."); if (!f.company) return err("Add your company."); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return err("That email doesn't look right.");
+    if (f.seats < SEATS.included || f.seats > SEATS.most) return err(`Pick ${SEATS.included} to ${SEATS.most} seats. For more, message us.`);
     if (b.agree !== true) return err("Check the box about the terms first."); if (b.terms !== CHAIR.terms) return err("The terms changed while this page was open. Reload it and try again.");
     const had = await clientForEmail(f.email); // a teammate's email would put this plan on someone else's company
     if (had && had.email !== f.email) return err("That email is already on a company's team. Use the owner's email, or a different one.", 409);
@@ -35,7 +37,7 @@ export default async (req, context) => {
     try { return json({ go: await checkout(s, origin) }); } catch (e) { console.error("Second Chair checkout", e.message); return err("The payment page didn't open. You haven't been charged. Try again in a minute.", 502); }
   }
   if (route === "billing") {
-    let who = null; try { who = verifyToken(readCookie(req), "session"); } catch (e) { console.error(e.message); }
+    const who = await whoIs(req);
     if (!who) return err("Please sign in.", 401);
     const c = await clientForEmail(who.email); if (!c?.chair?.customer) return err("There's no monthly plan on this account.", 404);
     if (who.email !== c.email) return err("Only the owner's sign-in can change the plan.", 403);

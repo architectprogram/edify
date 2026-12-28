@@ -1,13 +1,14 @@
 // Second Chair inside the client portal: talks to /api/desk.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export function portal(client) {
+  const admin = !!client, door = admin ? "/portal/admin/" : "/second-chair/in/";
   const api = async (path, body) => {
     const u = "/api/desk/" + path + (client ? (path.includes("?") ? "&" : "?") + "client=" + encodeURIComponent(client) : "");
     let r; try { r = await fetch(u, { credentials: "same-origin", method: body ? "POST" : "GET", headers: { "x-edify": "1", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
     catch { throw new Error("You're offline. Nothing was lost on this screen. Try again when you have signal."); }
     const d = await r.json().catch(() => ({}));
-    if (r.status === 401) { location.href = "/portal/"; throw new Error("Please sign in."); }
-    if (!r.ok) throw Object.assign(new Error(d.error || "That didn't work. Try again."), { status: r.status });
+    if (r.status === 401) { location.replace(door); throw new Error("Please sign in."); }
+    if (!r.ok) throw Object.assign(new Error(d.error || "That didn't work. Try again."), { status: r.status, clash: d.clash, job: d.job });
     return d;
   };
   return {
@@ -15,11 +16,12 @@ export function portal(client) {
     home: () => api("home"),
     get: async (id) => (await api("job?id=" + encodeURIComponent(id))).job,
     create: async () => (await api("new", {})).job,
-    save: (id, patch) => api("save", { id, patch }),
+    save: (id, patch, from) => api("save", { id, patch, from }), // from: how new the job on this screen is, so nobody's words get replaced without them seeing
+    pulse: (id) => api("pulse" + (id ? "?job=" + encodeURIComponent(id) : "")),
+    people: (b) => api("people", b),
     del: (id) => api("delete", { id }),
-    signOut: () => fetch("/api/portal/logout", { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: "{}" }),
+    door, signOut: () => fetch("/api/portal/logout", { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: "{}" }),
     billing: async () => { const r = await fetch("/api/chair/billing", { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: "{}" }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "The billing page didn't open. Try again."); return d.go; },
-    team: async (team) => { const r = await fetch("/api/portal/profile", { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: JSON.stringify({ team }) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't save. Try again."); return d.client.team; },
     access: (b) => api("access", b),
     rhythm: async (patch) => (await api("rhythm", { patch })).rhythm,
     find: async (q) => (await api("find?q=" + encodeURIComponent(q))).hits,

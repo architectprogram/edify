@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Second Chair</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1c1029">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1c1029;--pan:#2a1a3a;--tx:#fbf3f0;--mut:#cdb9d1;--b:#ffc56e;--rose:#ff9d8c;--lk:rgba(251,243,240,.42);--pad:clamp(20px,5vw,72px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#1c1029 20%,#3b2150 62%,#8a4668 92%,#e88b78);color:var(--tx);font:400 18px/1.5 "Familjen Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+nav{padding:14px var(--pad)}.mark{color:var(--tx);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;gap:11px;font-weight:600;font-size:19px;letter-spacing:-.02em}
+main{flex:1;display:grid;align-content:center;padding:24px var(--pad) 12vh;position:relative;z-index:1}
+h1{margin:0;font-weight:600;font-size:clamp(46px,7vw,104px);letter-spacing:-.05em;line-height:1}p{margin:0}
+form{display:grid;gap:18px;max-width:440px;margin-top:34px}label{display:grid;gap:6px;font-weight:500;font-size:16px}
+input{font:400 19px/1.4 "Familjen Grotesk",system-ui,sans-serif;width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--lk);border-radius:4px;background:var(--pan);color:var(--tx)}input:hover{border-color:var(--tx)}
+button{font:600 18px/1.2 "Familjen Grotesk",system-ui,sans-serif;border:0;cursor:pointer;min-height:44px}.go{background:var(--b);color:var(--bg);border-radius:4px;min-height:54px;padding:0 26px;justify-self:start}.go:hover{background:var(--tx)}.go:disabled{opacity:.7;cursor:default}
+.text{background:none;color:var(--tx);padding:0;font-weight:500;font-size:17px;text-decoration:underline;text-underline-offset:4px;justify-self:start}.text:hover{color:var(--b)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}.pw{position:relative}.pw input{padding-right:74px}.pw button{position:absolute;right:12px;top:4px}
+.err{color:var(--rose);font-weight:500}.err:empty{display:none}.note{color:var(--mut);max-width:30em}
+</style>
+</head><body>
+<nav><a class="mark" href="/second-chair/"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a></nav>
+<main>
+<form id="in" novalidate><h1>Pull up a chair.</h1><label>Email<input id="email" type="email" autocomplete="username" autocapitalize="none"></label><label>Password<span class="pw"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="text" id="show">Show</button></span></label><p class="err" id="err" role="alert"></p><button class="go">Sign in</button><button type="button" class="text" id="first">First time or forgot password?</button></form>
+<form id="link" novalidate hidden><h1>Pick a password.</h1><p class="note">I'll email you a link to set it. Use the email your company gave your seat to.</p><label>Email<input id="email2" type="email" autocomplete="email" autocapitalize="none"></label><p class="err" id="err2" role="alert"></p><button class="go">Send the link</button><button type="button" class="text" id="back">Back to sign in</button></form>
+<div id="sent" role="status" hidden><h1>Check your email.</h1><p class="note" style="margin-top:22px">If that email has a seat, the link lands in a minute or two. Look in spam if you don't see it.</p></div>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s), here = "/portal/desk/";
+const call = async (path, body) => {
+  let r; try { r = await fetch("/api/portal/" + path, { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { throw new Error("You're offline. Try again when you have signal."); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't work. Try again."); return d;
+};
+const run = (form, err, wait, fn) => form.addEventListener("submit", async (e) => { e.preventDefault(); const b = form.querySelector(".go"), t = b.textContent; err.textContent = ""; b.disabled = true; b.textContent = wait; try { await fn(); } catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = t; } });
+// Still signed in from last time: straight to the board.
+fetch("/api/desk/pass", { credentials: "same-origin" }).then((r) => r.ok && location.replace(here)).catch(() => {});
+run($("#in"), $("#err"), "Turning the lights on", async () => { const { go } = await call("login", { email: $("#email").value, password: $("#pw").value }); location.href = go === "/portal/admin/" ? "/portal/admin/chair/" : here; });
+run($("#link"), $("#err2"), "Sending it", async () => { await call("password/forgot", { email: $("#email2").value }); $("#link").hidden = true; $("#sent").hidden = false; });
+$("#show").addEventListener("click", (e) => { const i = $("#pw"), on = i.type === "password"; i.type = on ? "text" : "password"; e.target.textContent = on ? "Hide" : "Show"; });
+const swap = (a, b, from, to) => { $(a).hidden = true; $(b).hidden = false; $(to).value ||= $(from).value; $(to).focus(); };
+$("#first").addEventListener("click", () => swap("#in", "#link", "#email", "#email2")); $("#back").addEventListener("click", () => swap("#link", "#in", "#email2", "#email"));
+</script>
+</body></html>

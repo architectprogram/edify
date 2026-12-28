@@ -1,9 +1,10 @@
 // Second Chair job files. desk/<clientId>/<jobId> = one job, front door to signature.
 // deskruns/<clientId>/<runId> = one AI request.
-import { store, listKeys } from "../store.mjs";
+import { store, listKeys, edit, rows } from "../store.mjs";
 import { newId } from "../clients.mjs";
 import { now, land, blankJob } from "./patch.mjs";
-import { brief, shopMemory, shapeCo } from "../../../../site/portal/desk/logic.js";
+import { shapeCo } from "../../../../site/portal/desk/logic.js";
+import { brief, shopMemory } from "./memory.mjs";
 import { run, plainError } from "./ai.mjs";
 import { shape, rhythmFor, landRhythm, teaching, example } from "./rhythm.mjs";
 
@@ -14,18 +15,19 @@ const key = (c, id) => `desk/${c}/${id}`;
 const okId = (id) => /^[A-Za-z0-9]{6,20}$/.test(String(id || ""));
 
 export const getJob = async (c, id) => (okId(id) ? store().get(key(c, id), { type: "json" }) : null);
-export const saveJob = async (c, j) => { j.updatedAt = now(); await store().setJSON(key(c, j.id), j); return j; };
+// Every change to a job goes through here, so two people saving at the same second both land. fn changes the job as it is right now. A deleted job stays deleted.
+export const editJob = async (c, id, fn) => (okId(id) ? edit(key(c, id), async (j) => { if (!j) return null; if ((await fn(j)) === false) return false; j.updatedAt = now(); return j; }) : null);
 
 export async function allJobs(c) {
-  const rows = (await Promise.all((await listKeys(`desk/${c}/`)).map((k) => store().get(k, { type: "json" })))).filter(Boolean);
-  for (const j of rows) if (j.transcript && j.outcomeAt && Date.now() - Date.parse(j.outcomeAt) > KEEP_DAYS * 864e5) { j.transcript = ""; j.erased = true; await saveJob(c, j); }
-  return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const all = await rows(`desk/${c}/`), old = (j) => j.transcript && j.outcomeAt && Date.now() - Date.parse(j.outcomeAt) > KEEP_DAYS * 864e5;
+  for (const [i, j] of all.entries()) if (old(j)) all[i] = (await editJob(c, j.id, (x) => { if (!old(x)) return false; x.transcript = ""; x.erased = true; })) || j;
+  return all.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 // The list never carries walkthrough text.
-export const slim = ({ transcript, notes, mine, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
+export const slim = ({ transcript, notes, mine, slots, asking, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
 
 export async function createJob(c, client, by) {
-  return saveJob(c, blankJob(newId(12), client.company || "", by));
+  const j = blankJob(newId(12), client.company || "", by); return edit(key(c, j.id), () => ({ ...j, updatedAt: now() }));
 }
 
 // A sent estimate goes straight into the client's metric log, so nobody types it twice.
@@ -38,11 +40,11 @@ export async function logToScorecard(clientId, j, inspectedAt) {
 
 // deskrhythm/<clientId>/main = how this company works: what they told it, and what it noticed and they agreed to.
 export const getRhythm = async (c) => shape(await store().get(`deskrhythm/${c}/main`, { type: "json" }));
-export const saveRhythm = async (c, r) => { await store().setJSON(`deskrhythm/${c}/main`, r); return r; };
+export const editRhythm = (c, fn) => edit(`deskrhythm/${c}/main`, (r) => fn(shape(r)));
 
 // deskrhythm/<clientId>/company = the name, logo and color on their handoffs, their goal, and what they keep from each trade.
 export const getCo = async (c) => store().get(`deskrhythm/${c}/company`, { type: "json" });
-export const saveCo = async (c, v) => { await store().setJSON(`deskrhythm/${c}/company`, v); return v; };
+export const editCo = (c, fn) => edit(`deskrhythm/${c}/company`, (v) => fn(v));
 export { shapeCo };
 
 // ---------- AI requests ----------
@@ -50,10 +52,19 @@ export { shapeCo };
 const month = () => now().slice(0, 7).replace("-", "");
 export const usage = async (c) => ({ runs: (await listKeys(`deskruns/${c}/${month()}`)).length });
 
-export async function queueRun(clientId, j, step, extra = {}) {
+// Two people can press the same button. The first one starts it and the second waits for the same answer, so it's paid for once and neither lands on top of the other.
+const SHARED = ["people", "scope", "items", "handoff", "read", "send", "teach"];
+export async function claimRun(clientId, jobId, step) {
+  const id = month() + newId(12); if (!SHARED.includes(step)) return { id, mine: true };
+  const j = await editJob(clientId, jobId, (x) => { const a = x.asking?.[step]; if (a && Date.now() - Date.parse(a.at) < (step === "teach" ? 10 : 6) * 60e3) return false; (x.asking ||= {})[step] = { id, at: now() }; });
+  return { id: j.asking[step].id, mine: j.asking[step].id === id };
+}
+export const dropRun = (clientId, jobId, step, id) => editJob(clientId, jobId, (x) => { if (x.asking?.[step]?.id !== id) return false; delete x.asking[step]; });
+
+export async function queueRun(clientId, j, step, extra = {}, id = month() + newId(12)) {
   const u = await usage(clientId);
   if (u.runs >= MONTHLY_RUNS()) throw Object.assign(new Error("You've used this month's Second Chair reads. Message EDIFY and we'll raise it."), { status: 429 });
-  const r = { id: month() + newId(12), clientId, jobId: j.id, step, extra, status: "queued", createdAt: now() };
+  const r = { id, clientId, jobId: j.id, step, extra, status: "queued", createdAt: now() };
   await store().setJSON(`deskruns/${clientId}/${r.id}`, r);
   return r;
 }
@@ -72,17 +83,13 @@ export async function doRun(clientId, runId) {
     const fresh = await getJob(clientId, r.jobId);
     if (!fresh) throw new Error("job deleted");
     if (fresh.transcript !== heard && !fresh.erased) throw new Error("walkthrough changed while reading");
-    if (["learn", "teach"].includes(r.step)) await saveRhythm(clientId, landRhythm(await getRhythm(clientId), result, { from: j.name || "a job", job: j.id, example: r.step === "teach" ? example(j) : null }));
-    // Two answers can land in the same second. Write, look again, and write once more if the other one won.
-    for (let i = 0, f = fresh; i < 4; i++) {
-      const stamp = land(f, r.step, result, r.extra, r.id); if (!stamp) break;
-      await saveJob(clientId, f);
-      await new Promise((ok) => setTimeout(ok, 250 + 200 * i));
-      f = await getJob(clientId, r.jobId); if (!f || f.landed?.[r.step] === r.id) break;
-    }
+    if (["learn", "teach"].includes(r.step)) await editRhythm(clientId, (x) => landRhythm(x, result, { from: j.name || "a job", job: j.id, example: r.step === "teach" ? example(j) : null }));
+    const done = await editJob(clientId, r.jobId, (f) => { if (f.transcript !== heard && !f.erased) throw new Error("walkthrough changed while reading"); if (f.asking) delete f.asking[r.step]; land(f, r.step, result, r.extra, r.id); });
+    if (!done) throw new Error("job deleted");
     await save({ status: "done", result: r.step === "nudge" ? result : null, extra: {}, tokens: used, finishedAt: now() });
   } catch (e) {
     console.error("Second Chair", r.step, e.status || "", e.message); // never log job content
+    await dropRun(clientId, r.jobId, r.step, r.id).catch(() => {});
     await save({ status: "failed", error: plainError(e), extra: {}, finishedAt: now() });
   }
 }

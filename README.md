@@ -143,16 +143,22 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 - Access: paid = on. Failed card = on for 7 more days, then off. Canceled = on through the paid month, then off. Paying again turns it back on with the same jobs. An admin's "off" always wins. A program client who stops paying gets back whatever was left of their 30 days.
 - Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
 
+- **Seats.** $299 covers three people, each seat after is $100 a month (`SEATS` in `lib/seats.mjs`, prices in `CHAIR`). The owner adds, removes and buys seats in Your way, Your team. Program clients without a subscription keep the owner plus ten.
+- **Giving and taking it away.** `/portal/admin/chair/` lists every company and person: on or off, seats, last seen, sign out, remove. It takes effect on the next click, and an open screen closes itself within about 30 seconds. Turning a paying company off doesn't cancel its card; do that in Stripe.
+- **Sign-ins.** `/second-chair/in/`. Each one is kept on the server (`lib/sessions.mjs`), three devices a person, and ends when it's removed, the password changes, or they sign out. **Merging this signs everyone out once.**
+- **Several people at once.** Every write goes through `edit()` in `lib/store.mjs`, which checks nobody saved in between (`rev`). If two people type in the same box, the second is told whose change is there before theirs replaces it. Two people pressing the same button share one AI read. Open screens ask `/api/desk/pulse` for changes every 8 to 30 seconds.
+- **What stays on the server.** The AI instructions, trade questions, EDIFY's rules and what gets sent to the AI (`lib/desk/`). `netlify/edge-functions/desk-gate.js` won't hand over the screens or their code without a working sign-in.
+
 **To open it, in this order:**
 
 1. An attorney approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
-2. Stripe: a product with a $299 monthly USD price, lookup key `second_chair_monthly`. Any other amount or period is refused.
+2. Stripe: a product with a $299 monthly USD price, lookup key `second_chair_monthly`, and a second $100 monthly USD price, lookup key `second_chair_seat`. Any other amount or period is refused.
 3. Stripe, Settings, Billing: turn on the customer portal with "update payment method" and "cancel at end of billing period", without plan changes. Set failed payments to cancel after the last retry.
 4. Stripe webhook: add `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`.
-5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions read, Customer portal write.
-6. Run one purchase, failed card and cancel in Stripe's test mode.
+5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions write (for adding seats), Customer portal write.
+6. Run one purchase, an added seat, a dropped seat, a failed card and a cancel in Stripe's test mode.
 7. Netlify: `ANTHROPIC_API_KEY`, then `CHAIR_OPEN=1`. Set it back to anything else to stop new sign-ups; people already paying aren't affected.
 
-Tests: `node --test test/chair.test.mjs`
+Tests: `node --test test/chair.test.mjs test/seats.test.mjs`
 - Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
 - The page the owner opens on claude.ai (same code, no server, starts empty): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`

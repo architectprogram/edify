@@ -200,3 +200,6 @@ label small{font-weight:400;font-size:15px;line-height:1.4;color:var(--mut)}.sho
 .owed small{display:block;color:var(--mut);font-size:15px}.owed .amount{text-align:right;font-variant-numeric:tabular-nums}.owed .warm,.owed small.warm{color:var(--rose)}
 #sums>*+*{margin-top:24px}#sums .sum+.stats{margin-top:0}#sums .sum+.stats div:first-child{border-top:1px solid var(--ln)}.who-pays{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pay{grid-template-columns:1fr 1fr auto;align-items:end}.cost-in{gap:4px}.cost-in .text{justify-self:start}input[type=date]{font-size:16px}
 @media(max-width:620px){.hides>div{grid-template-columns:minmax(0,1fr)}.seg{display:flex}.seg button{flex:1;padding:8px 6px}#places a{font-size:15px}.who-pays .seg{display:inline-flex}.who-pays .seg button{padding:8px 14px}.pay{grid-template-columns:1fr 1fr}.pay button{grid-column:1/-1}.verdict b,.verdict h2{font-size:30px}}
+/* the rest of the team */
+.here{color:var(--b)!important;font-size:16px;display:inline-flex;align-items:center;gap:8px}.here::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.board .here{grid-column:1/-1}.who>.here{margin-top:10px}
+.fold>div>.team{margin-top:18px}.team small{display:block;color:var(--mut);font-size:15px}.team li{overflow-wrap:anywhere}

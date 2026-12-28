@@ -8,6 +8,21 @@ export const when = (v) => { const s = str(v, 30); return s && !Number.isNaN(Dat
 
 export const blankJob = (id, company = "", by = "") => ({ id, createdAt: now(), createdBy: by, name: "", estimator: "", company, walkedAt: "", transcript: "", notes: "", price: "", consent: false, marks: {}, notesFor: {}, edits: {}, added: [], touches: [], replies: [] });
 
+// The parts of a job that are typed as a whole. If someone else saved one since this person opened it, theirs isn't quietly replaced.
+const WHOLE = { transcript: "job walk", mine: "scope you wrote", notes: "notes", handoff: "PM handoff", price: "price", cost: "job cost" };
+const plain = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
+export function slotsOf(j, p) {
+  const out = [], own = (o) => plain([o?.last, o?.first, o?.address].join("|"));
+  for (const [k, name] of Object.entries(WHOLE)) if (k in p && plain(p[k]).replace(/^\$|,(?=\d{3})/g, "") !== plain(k === "handoff" ? j.handoff?.body : j[k])) out.push([k, name]);
+  if (p.owner && own(p.owner) !== own(j.owner)) out.push(["owner", "name or address"]);
+  if (p.numbers) out.push(["numbers", "scorecard numbers"]); if (p.item) out.push(["item:" + p.item.id, "that item"]); if (p.line) out.push(["line:" + p.line.id, "that line"]);
+  for (const t of Object.keys(p.budget?.rows || {})) if (Object.hasOwn(KEEP, t)) out.push(["budget:" + t, `${t.toLowerCase()} budget`]);
+  return out;
+}
+// Returns who got there first, or null. Saving again after being told goes through, because by then they've seen the newer job.
+export function clash(j, p, by, from) { if (!Number.isInteger(from)) return null; for (const [k, name] of slotsOf(j, p)) { const s = j.slots?.[k]; if (s && s.by !== by && s.rev > from) return { by: s.by, name }; } return null; }
+export function stamp(j, p, by) { const mine = slotsOf(j, p); if (mine.length) { j.slots ||= {}; for (const [k] of mine) j.slots[k] = { by, rev: (j.rev || 0) + 1 }; } }
+
 // Field-by-field, so an AI answer landing at the same moment is never overwritten.
 export function applyPatch(j, p) {
   let removed = 0;
@@ -18,7 +33,7 @@ export function applyPatch(j, p) {
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
   if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; }
-  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; } }
+  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; delete j.asking; } }
   // The scope they wrote themselves. brief() never carries it, so the AI writes its own without seeing this one.
   if ("mine" in p) { const t = text(p.mine, LIMITS.mine); if (t !== (j.mine || "")) { j.mine = t; delete j.compare; delete j.blind; } }
   if ("notes" in p) j.notes = text(p.notes, LIMITS.notes);

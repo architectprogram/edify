@@ -19,7 +19,7 @@ nav{display:flex;justify-content:space-between;align-items:center;gap:16px;paddi
 .till{background:var(--bg);border-radius:6px;padding:clamp(20px,2.4vw,34px)}
 .till h2{font-size:24px;letter-spacing:-.03em}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
 label{display:grid;gap:6px;font-weight:500;font-size:16px;align-content:end}label small{color:var(--mut);font-weight:400;font-size:15px}
-input{font:400 19px/1.4 "Familjen Grotesk",system-ui,sans-serif;width:100%;min-height:50px;padding:10px 12px;border:1px solid var(--lk);border-radius:4px;background:var(--pan);color:var(--tx)}input:hover{border-color:var(--tx)}
+input,select{font:400 19px/1.4 "Familjen Grotesk",system-ui,sans-serif;width:100%;min-height:50px;padding:10px 12px;border:1px solid var(--lk);border-radius:4px;background:var(--pan);color:var(--tx)}input:hover,select:hover{border-color:var(--tx)}
 :focus-visible{outline:2px solid var(--b);outline-offset:2px}
 .out{margin-top:24px;padding-top:22px;border-top:1px solid var(--ln)}.out b{display:block;font-weight:600;font-size:clamp(46px,5.4vw,76px);letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}.loss b{color:var(--rose)}.good b{color:var(--b)}.out p{color:var(--mut);margin-top:12px}.out strong{color:var(--tx);font-weight:600}
 .src{font-size:15px;color:var(--mut);margin-top:16px}.src a{color:inherit}
@@ -40,7 +40,7 @@ footer{padding:36px var(--pad);border-top:1px solid var(--ln);color:var(--mut);f
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head><body>
-<nav><a class="mark" href="/second-chair/"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a><a href="/portal/">Sign in</a></nav>
+<nav><a class="mark" href="/second-chair/"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a><a href="/second-chair/in/">Sign in</a></nav>
 <main id="page">
 <div class="top"><div><h1>Your markup might be losing you money.</h1><p class="say">You add 20% and figure that's yours. Then the rent, the trucks and the office get paid out of it. Put your own numbers in and see what's left.</p><a class="go" href="#start">Get Second Chair</a></div>
 <form class="till" id="till" onsubmit="return false"><h2>What does this job leave you?</h2><div class="grid">
@@ -54,10 +54,11 @@ footer{padding:36px var(--pad);border-top:1px solid var(--ln);color:var(--mut);f
 <article><div><h2>Walk the job. It does the desk work.</h2><p>Talk the house out loud, room by room. You get a scope with your sizes, a budget by trade, and a one-page handoff for your PM with your logo on it. It asks about the little stuff nobody said.</p></div><img src="shots/estimate.jpg" width="1470" height="980" alt="A practice job's estimate, worked one item at a time" loading="lazy"></article>
 <article><div><h2>It learns how you do it.</h2><p>Fix a line and it remembers. Answer the same way three jobs running and it asks to make it your rule. Nothing changes until you say yes.</p></div><img src="shots/learns.jpg" width="1470" height="980" alt="Second Chair asking whether to make a repeated answer a rule" loading="lazy"></article></section>
 
-<section class="buy" id="start"><div><h2>$299 a month</h2><p class="per">For the whole company. Cancel any time, online.</p><ul><li>You and up to 10 people on your team</li><li>600 reads a month, and a job takes about 6 to 8</li><li>No setup call. It walks you through the first two minutes, then you walk a job</li><li>Works next to your estimating software. It doesn't replace it or connect to it</li></ul></div>
+<section class="buy" id="start"><div><h2>$299 a month</h2><p class="per">Three seats included, $100 a month for each one after. Cancel any time, online.</p><ul><li>Your whole crew on the same jobs at the same time, office, truck or driveway</li><li>Everyone gets their own sign-in. You add people and take them off</li><li>600 reads a month, and a job takes about 6 to 8</li><li>No setup call. It walks you through the first two minutes, then you walk a job</li><li>Works next to your estimating software. It doesn't replace it or connect to it</li></ul></div>
 <form id="f" novalidate><label>Your name<input name="name" autocomplete="name"></label><label>Your company<input name="company" autocomplete="organization"></label><label>Email <small>This is your sign-in. Receipts go here too.</small><input name="email" type="email" autocomplete="email"></label><label>Phone <small>If you want a hand getting started</small><input name="phone" type="tel" autocomplete="tel"></label>
+<label>Seats <small>One for each person who'll sign in, you included</small><select name="seats"></select></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<label class="tick"><input type="checkbox" name="agree"><span>I agree to the <a href="/legal/second-chair/" target="_blank" rel="noopener">Second Chair terms</a>. My card is charged $299 plus any tax today and every month after that until I cancel.</span></label>
+<label class="tick"><input type="checkbox" name="agree"><span>I agree to the <a href="/legal/second-chair/" target="_blank" rel="noopener">Second Chair terms</a>. My card is charged <b id="total">$299</b> plus any tax today and every month after that until I cancel.</span></label>
 <p id="msg" role="alert"></p><button class="go" id="go">Go to payment</button><p class="fine">You'll pay on Stripe's secure page. We never see your card number.</p></form></section>
 
 <section class="ask"><h2>Fair questions</h2>
@@ -67,11 +68,10 @@ footer{padding:36px var(--pad);border-top:1px solid var(--ln);color:var(--mut);f
 <details><summary>Do I need my books perfect?</summary><p>No. Three numbers off last year's profit and loss gets you started, and ballpark is fine. It helps you find what's counted twice or not at all.</p></details>
 <details><summary>What happens to my jobs if I cancel?</summary><p>You keep it through the month you paid for. Your jobs stay saved in case you come back, and we'll delete them if you ask.</p></details></section>
 </main>
-<main id="in" class="in" hidden style="padding:0 var(--pad)"><h1>You're in. Check your email.</h1><p>Your sign-in link is on its way and should land in a minute or two. It opens Second Chair on your company.</p><p class="fine">Nothing yet? Look in spam, or go to <a href="/portal/" style="color:inherit">the sign-in page</a> and tap "First time or forgot password?"</p></main>
+<main id="in" class="in" hidden style="padding:0 var(--pad)"><h1>You're in. Check your email.</h1><p>Your sign-in link is on its way and should land in a minute or two. It opens Second Chair on your company.</p><p class="fine">Nothing yet? Look in spam, or go to <a href="/second-chair/in/" style="color:inherit">the sign-in page</a> and tap "First time or forgot password?"</p></main>
 <footer><span>EDIFY · Edify Construction Services</span><a href="/legal/second-chair/">Second Chair terms</a><a href="/legal/privacy/">Privacy</a><span>edifyconstructionservices@gmail.com</span></footer>
 <script type="module">
-import { yourNumber, leftOf, floorOf, markupOf, upTo } from "/portal/desk/money.js";
-import { cash } from "/portal/desk/logic.js";
+import { cash, yourNumber, leftOf, floorOf, markupOf, upTo } from "/second-chair/sum.js";
 const $ = (s) => document.querySelector(s), usd = (n) => "$" + Math.abs(Math.round(n)).toLocaleString("en-US");
 function sum() {
   const [cost, price, sales, over] = ["cost", "price", "sales", "over"].map((k) => cash($("#" + k).value)), n = yourNumber({ books: { sales, over } }), o = $("#out");
@@ -82,13 +82,14 @@ function sum() {
 }
 $("#till").addEventListener("input", sum); sum();
 if (new URLSearchParams(location.search).get("welcome")) { $("#page").hidden = true; $("#in").hidden = false; }
+const seats = $("[name=seats]"), bill = () => usd(299 + 100 * (seats.value - 3)); seats.innerHTML = Array.from({ length: 23 }, (_, i) => `<option value="${i + 3}">${i ? i + 3 : "Up to 3"}, $${299 + 100 * i} a month</option>`).join(""); seats.addEventListener("input", () => { $("#total").textContent = bill(); });
 let terms = "";
 const go = $("#go"), msg = $("#msg");
 fetch("/api/chair/status").then((r) => r.json()).then((d) => { terms = d.terms; if (!d.open) throw 0; }).catch(() => { go.disabled = true; go.textContent = "Not open yet"; });
 $("#f").addEventListener("submit", async (e) => {
   e.preventDefault(); if (go.disabled) return; const f = e.target, v = (k) => f.elements[k].value; msg.textContent = ""; go.disabled = true; go.textContent = "Opening payment";
   try {
-    const r = await fetch("/api/chair/signup", { method: "POST", headers: { "x-edify": "1", "content-type": "application/json" }, body: JSON.stringify({ name: v("name"), company: v("company"), email: v("email"), phone: v("phone"), website: v("website"), agree: f.elements.agree.checked, terms }) }), d = await r.json().catch(() => ({}));
+    const r = await fetch("/api/chair/signup", { method: "POST", headers: { "x-edify": "1", "content-type": "application/json" }, body: JSON.stringify({ name: v("name"), company: v("company"), email: v("email"), phone: v("phone"), seats: +v("seats"), website: v("website"), agree: f.elements.agree.checked, terms }) }), d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || "That didn't work. Try again."); location.href = d.go;
   } catch (x) { msg.textContent = x instanceof TypeError ? "You're offline. Try again when you have signal." : x.message; go.disabled = false; go.textContent = "Go to payment"; }
 });

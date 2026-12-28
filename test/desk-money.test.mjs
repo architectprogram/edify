@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 Object.assign(process.env, { PORTAL_LOCAL_STORE: "1", PORTAL_SECRET: "test-secret-test-secret-test", ADMIN_EMAILS: "boss@edify.test", PORTAL_URL: "http://localhost" });
 const M = await import("../site/portal/desk/money.js");
-const L = await import("../site/portal/desk/logic.js");
+const L = await import("../site/portal/desk/logic.js"), N = await import("../netlify/functions/lib/desk/memory.mjs");
 const { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs");
 const { createClient, saveClient } = await import("../netlify/functions/lib/clients.mjs");
 const { signToken, COOKIE } = await import("../netlify/functions/lib/portal-auth.mjs");
@@ -83,7 +83,7 @@ test("money owed: by whom, and for how many days", () => {
 
 test("none of it reaches the AI", () => {
   const j = job({ transcript: "We walked the kitchen and the floor is wet.", price: 28800, cost: 24000, pays: "homeowner", outcome: "signed", billedAt: "2026-12-01", payment: { amount: 7777 }, done: { labor: 6543, plan: { cost: 24000 } } });
-  const said = JSON.stringify([L.brief(j), L.shopMemory([j], "", "", {}, books({ sort: { owner: { in: "none", amt: 81234 } } }, CO))]);
+  const said = JSON.stringify([N.brief(j), N.shopMemory([j], "", "", {}, books({ sort: { owner: { in: "none", amt: 81234 } } }, CO))]);
   for (const x of ["24000", "7777", "6543", "236000", "81234", "1000000"]) assert.ok(!said.includes(x), x);
 });
 

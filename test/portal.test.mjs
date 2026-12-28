@@ -130,7 +130,8 @@ test("passwords: set from a one-time link, sign in, wrong password, lockout, adm
   const ak = r.headers.get("set-cookie").split(";")[0];
   const sl = await (await call("admin/setup-link", { method: "POST", cookie: ak, body: { id: client.id } })).json();
   assert.ok(sl.link.includes("/portal/password/?t="));
-  assert.equal((await call("admin/setup-link", { method: "POST", cookie: ck, body: { id: client.id } })).status, 403);
+  assert.equal((await call("admin/setup-link", { method: "POST", cookie: ck, body: { id: client.id } })).status, 401); // the reset signed this older sign-in out
+  assert.equal((await call("admin/setup-link", { method: "POST", cookie: sess("pw@acme.test", "client"), body: { id: client.id } })).status, 403);
 });
 
 test("Payback Score follows agreement v1.2 section 6", () => {

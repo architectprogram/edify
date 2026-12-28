@@ -2,7 +2,8 @@
 import { start } from "./desk.js";
 import { ask, finish, strip } from "./brain.js";
 import { applyPatch, blankJob, land } from "./patch.js";
-import { brief, shopMemory, find, shapeCo, patchCo } from "./logic.js";
+import { find, shapeCo, patchCo } from "./logic.js";
+import { brief, shopMemory } from "./memory.js";
 import { shape, rhythmFor, rhythmView, patchRhythm, landRhythm, teaching, example } from "./rhythm.js";
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -37,14 +38,14 @@ let line = Promise.resolve(); const queue = (fn) => (line = line.then(fn, fn)); 
 
 const io = {
   mail: false, stay: true, draftKey: "second-chair-draft-",
-  home: async () => ({ open: true, admin: false, ready: true, company: "", jobs: sorted(await S.all()), rhythm: rhythmView(await S.rhythm()), co: shapeCo(await S.co()) }),
+  home: async () => ({ open: true, admin: false, ready: true, company: "", jobs: sorted(await S.all()), rhythm: rhythmView(await S.rhythm(), true), co: shapeCo(await S.co()) }),
   find: async (q) => find(sorted(await S.all()), q),
   company: (patch) => queue(async () => { const c = patchCo(await S.co(), patch); await S.putCo(c); return shapeCo(c); }),
   async download(filename, data) {
     const d = await fileP; if (!d) throw new Error("Saving files isn't available in this window. Copy the words instead.");
     try { await d.save({ filename, data }); return true; } catch (e) { if (/declin|dismiss|denied|cancel|abort/i.test(`${e?.code} ${e?.message}`)) return false; throw new Error("The file didn't save. Copy the words instead."); }
   },
-  rhythm: (patch) => queue(async () => { const r = patchRhythm(await S.rhythm(), patch); await S.putRhythm(r); return rhythmView(r); }),
+  rhythm: (patch) => queue(async () => { const r = patchRhythm(await S.rhythm(), patch); await S.putRhythm(r); return rhythmView(r, true); }),
   get: (i) => S.get(i),
   create: async () => { const j = blankJob(id()); await S.put(j); return j; },
   save: (i, patch) => queue(async () => { const j = await S.get(i), removed = applyPatch(j, patch); await S.put(j); return { job: j, removed }; }),

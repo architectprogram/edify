@@ -1,6 +1,6 @@
 // How it learns who it's working for, job after job.
 import { test } from "node:test"; import assert from "node:assert/strict";
-const L = await import("../site/portal/desk/logic.js"), R = await import("../netlify/functions/lib/desk/rhythm.mjs");
+const L = await import("../site/portal/desk/logic.js"), N = await import("../netlify/functions/lib/desk/memory.mjs"), R = await import("../netlify/functions/lib/desk/rhythm.mjs");
 const at = (n) => `2026-02-${String(n).padStart(2, "0")}T10:00:00Z`, ask = (n, mark, work = "Move the contents and store them") => ({ id: "j" + n, createdAt: at(n), owner: {}, scope: { lines: [], missing: [{ id: "m1", work }], unknown: [] }, marks: mark ? { m1: mark } : {} });
 
 test("three of the same answer in a row becomes a question, and a no is respected", () => {
@@ -28,7 +28,7 @@ test("laid out by crew, nothing gets lost and tear-out comes before what goes ba
 test("it looks back at sent estimates that are like this one, without a name or address", () => {
   const items = (item) => ({ items: [{ id: "i1", room: "Kitchen", section: "Floor", action: "Install", item, qty: "", unit: "SF", want: "wall heights" }] }), owner = { first: "Tom", last: "Woods", address: "1420 Maple Street, Oak Park, IL 60302" };
   const jobs = [{ id: "a", createdAt: at(1), sentAt: at(1), owner, items: items("Hickory floor for Tom Woods") }, { id: "b", createdAt: at(2), owner, items: items("Hickory floor not sent") }, { id: "c", createdAt: at(3), owner: {}, transcript: "the hickory floor in the kitchen is cupped", scope: null }];
-  const m = L.shopMemory(jobs, "", "c", R.rhythmFor(R.blankRhythm()), {}); assert.equal(m.sent.length, 1); assert.match(m.sent[0], /Hickory/); assert.doesNotMatch(m.sent[0], /Woods|\bTom\b/);
+  const m = N.shopMemory(jobs, "", "c", R.rhythmFor(R.blankRhythm()), {}); assert.equal(m.sent.length, 1); assert.match(m.sent[0], /Hickory/); assert.doesNotMatch(m.sent[0], /Woods|\bTom\b/);
   assert.equal(L.gap(jobs).what, "wall heights"); assert.equal(L.gap(jobs.slice(0, 1)), null);
 });
 test("a new habit can take the place of an old one, and only after a yes", () => {

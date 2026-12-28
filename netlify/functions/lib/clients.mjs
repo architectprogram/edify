@@ -1,6 +1,6 @@
 // Client records, onboarding tasks, and metric math for the client portal.
 import crypto from "node:crypto";
-import { store, listKeys } from "./store.mjs";
+import { store, listKeys, edit } from "./store.mjs";
 
 export const TARGETS = { turnaroundHours: 2, closeRate: 95, margin: 43 };
 export const JOBS_GOAL = 20;      // .esx jobs we ask for (up to 25 macros)
@@ -32,8 +32,15 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
   };
 }
 
-export async function getClient(id) { return id ? store().get(`clients/${id}`, { type: "json" }) : null; }
-export async function saveClient(c) { c.updatedAt = now(); await store().setJSON(`clients/${c.id}`, c); return c; }
+const READ = new WeakMap(); // each record as it was read
+export async function getClient(id) { const c = id ? await store().get(`clients/${id}`, { type: "json" }) : null; if (c) READ.set(c, JSON.stringify(c)); return c; }
+// Writes only the parts this request changed, onto the record as it stands now. A slow page save can't bring back a person who was just removed.
+export async function saveClient(c) {
+  c.updatedAt = now(); const was = READ.has(c) ? JSON.parse(READ.get(c)) : null, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const next = await edit(`clients/${c.id}`, (cur) => { if (!cur || !was) return { ...c }; for (const k of new Set([...Object.keys(c), ...Object.keys(was)])) if (k !== "rev" && !same(c[k], was[k])) { if (k in c) cur[k] = c[k]; else delete cur[k]; } return cur; });
+  for (const k of Object.keys(c)) if (!(k in next)) delete c[k];
+  Object.assign(c, next); READ.set(c, JSON.stringify(c)); return c;
+}
 export async function clientIdForEmail(email) { return (await store().get(`emails/${normEmail(email)}`, { type: "json" }))?.id || null; }
 export async function clientForEmail(email) { return getClient(await clientIdForEmail(email)); }
 export async function indexEmail(email, id) { await store().setJSON(`emails/${normEmail(email)}`, { id }); }

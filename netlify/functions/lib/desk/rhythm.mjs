@@ -97,8 +97,8 @@ export function rhythmFor(r, job = "") {
   const s = shape(r); s.examples = s.examples.filter((x) => !job || x.job !== job);
   return { taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
-// What the screen shows.
-export const rhythmView = (r) => {
+// What the screen shows. The EDIFY method and the words behind each answer stay on the server: a client sees their own rules, never ours.
+export const rhythmView = (r, all_ = false) => {
   const s = shape(r), all = [...s.rules, ...BASE], pick = (q) => s.picks[q.id] ?? q.a.findIndex(([, line]) => line === s.rules.find((x) => x.id === s.answers[q.id])?.text);
-  return { base: BASE.map((b) => ({ ...b, off: !!s.off[b.id] })), rules: s.rules, passed: s.passed, proposed: s.proposed.map((p) => (p.replaces ? { ...p, was: all.find((x) => x.id === p.replaces)?.text || "" } : p)), questions: QUESTIONS.map((q) => ({ id: q.id, q: q.q, a: q.a.map(([t, , look]) => ({ t, look })), pick: pick(q), done: pick(q) >= 0 })), examples: s.examples.map(({ walk, mine, ...e }) => e) };
+  return { base: all_ ? BASE.map((b) => ({ ...b, off: !!s.off[b.id] })) : [], rules: s.rules.filter((x) => all_ || x.from !== "You answered"), passed: s.passed, proposed: s.proposed.map((p) => (p.replaces ? { ...p, was: (all_ ? all : s.rules).find((x) => x.id === p.replaces)?.text || "" } : p)), questions: QUESTIONS.map((q) => ({ id: q.id, q: q.q, a: q.a.map(([t, , look]) => ({ t, look })), pick: pick(q), done: pick(q) >= 0 })), examples: s.examples.map(({ walk, mine, ...e }) => e) };
 };

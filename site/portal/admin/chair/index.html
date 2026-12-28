@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who has Second Chair · EDIFY</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#1c1029">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1c1029;--pan:#2a1a3a;--tx:#fbf3f0;--mut:#cdb9d1;--b:#ffc56e;--rose:#ff9d8c;--ln:rgba(251,243,240,.17);--lk:rgba(251,243,240,.42);--pad:clamp(20px,5vw,72px)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--tx);font:400 18px/1.5 "Familjen Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px var(--pad)}nav a{color:var(--tx);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;gap:11px}.mark{font-weight:600;font-size:19px;letter-spacing:-.02em}
+main{padding:clamp(24px,5vh,56px) var(--pad) 120px;max-width:1080px}h1,h2{margin:0;font-weight:600;letter-spacing:-.045em;line-height:1.05}h1{font-size:clamp(42px,6vw,88px)}p{margin:0}.lead{color:var(--mut);margin-top:14px;max-width:34em}
+#list{margin-top:44px}details{border-top:1px solid var(--ln)}details:last-child{border-bottom:1px solid var(--ln)}
+summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 24px;align-items:baseline;padding:16px 0}summary::-webkit-details-marker{display:none}summary h2{font-size:clamp(26px,3vw,40px);overflow-wrap:anywhere}summary:hover h2{color:var(--b)}summary b{font-weight:600;color:var(--b)}summary>:nth-child(even){justify-self:end}summary b.off{color:var(--mut)}summary span{color:var(--mut);font-size:16px}
+.in{padding:6px 0 34px;display:grid;gap:22px}.in ul{list-style:none;margin:0;padding:0}.in li{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:10px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}.in li:first-child{border-top:0}.in small{display:block;color:var(--mut);font-size:15px}.li-acts{display:flex;gap:18px;flex:none}
+.acts,.row{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:end}label{display:grid;gap:6px;font-weight:500;font-size:16px}
+input{font:400 18px/1.4 "Familjen Grotesk",system-ui,sans-serif;min-height:48px;padding:9px 12px;border:1px solid var(--lk);border-radius:4px;background:var(--pan);color:var(--tx);width:100%}.email{flex:1 1 260px;max-width:380px}.num{width:110px}
+button,.btn{font:600 17px/1.2 "Familjen Grotesk",system-ui,sans-serif;border:1px solid var(--lk);border-radius:4px;background:none;color:var(--tx);min-height:48px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}button:hover,.btn:hover{border-color:var(--b);color:var(--b)}.go{background:var(--b);border-color:var(--b);color:var(--bg)}.go:hover{background:var(--tx);color:var(--bg)}.text{border:0;padding:0;font-weight:500;text-decoration:underline;text-underline-offset:4px;min-height:44px;text-align:left}button:disabled{opacity:.6}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}.warn{color:var(--rose)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,80px);opacity:0;background:var(--tx);color:var(--bg);padding:11px 18px;border-radius:4px;font-weight:500;transition:transform .2s,opacity .2s;max-width:calc(100vw - 32px);width:max-content;pointer-events:none}#toast.on{transform:translate(-50%,0);opacity:1}
+@media(max-width:600px){.in li{display:block}}@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head><body>
+<nav><a class="mark" href="/portal/admin/chair/"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a><a href="/portal/admin/">All clients</a></nav>
+<main><h1>Who has it</h1><p class="lead" id="sum">Opening…</p><div id="list"></div></main><div id="toast" role="status"></div>
+<script type="module">
+const $ = (s) => document.querySelector(s), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const nice = (v) => new Date(String(v).length <= 10 ? v + "T12:00" : v).toLocaleDateString("en-US", { month: "short", day: "numeric" }), n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
+const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 5000); };
+let all = [], of = 0; const open = new Set();
+async function api(path, id, body) {
+  let r; try { r = await fetch("/api/desk/" + path + (id ? "?client=" + encodeURIComponent(id) : ""), { method: body ? "POST" : "GET", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch { throw new Error("You're offline. Nothing changed."); }
+  if (r.status === 401 || (r.status === 403 && !id)) { location.replace("/portal/admin/"); throw new Error("Sign in with your admin email."); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't work. Nothing changed."); return d;
+}
+const paying = (c) => c.plan && ["active", "trialing", "past_due"].includes(c.plan.status) && !c.plan.ending;
+const why = (c) => (c.open ? (c.plan?.status === "past_due" ? `Card failed, on through ${nice(c.desk.until)}` : c.desk.plan === "monthly" ? (c.plan ? "Paying monthly" : "Monthly") : c.desk.until ? `30 days, through ${nice(c.desk.until)}` : "On") : c.desk?.held ? "You turned it off" : c.plan ? "Plan ended" : "Never had it");
+const seen = (p) => (!p.seat ? "Over their seat count, so they can't get in" : p.seen ? `Last in ${nice(p.seen)}, on ${p.devices.join(", ").toLowerCase()}` : p.ready ? "Signed out" : "Hasn't signed in yet");
+const card = (c) => `<details data-c="${c.id}" ${open.has(c.id) ? "open" : ""}><summary><h2>${esc(c.company)}</h2><b class="${c.open ? "" : "off"}">${c.open ? "On" : "Off"}</b><span>${esc(why(c))}</span><span>${c.people.length} of ${n(c.seats, "seat")}</span></summary><div class="in">
+  ${!c.open && paying(c) ? '<p class="warn">Their card is still being charged. Cancel or refund it in Stripe too.</p>' : ""}
+  <div class="acts">${c.open ? '<button data-do="off">Turn it off</button>' : ""}${c.open && c.desk.plan === "monthly" ? "" : '<button data-do="monthly">Turn on, no end date</button>'}${c.open ? "" : '<button data-do="program">Turn on for 30 days</button>'}<a class="btn" href="/portal/desk/?client=${encodeURIComponent(c.id)}">Open theirs</a></div>
+  <ul>${c.people.map((p) => `<li><span>${esc(p.email)}<small>${p.owner ? "Owner. " : ""}${esc(seen(p))}</small></span><span class="li-acts">${p.devices.length ? `<button class="text" data-do="signout" data-e="${esc(p.email)}">Sign out</button>` : ""}${p.owner ? "" : `<button class="text" data-do="remove" data-e="${esc(p.email)}">Remove</button>`}</span></li>`).join("")}</ul>
+  <form class="row" data-f="add"><label class="email">Add a person<input type="email" name="v" autocomplete="off" placeholder="name@company.com"></label><button>Send their sign-in</button></form>
+  <form class="row" data-f="give"><label>Seats<input class="num" name="v" inputmode="numeric" value="${c.seats}"></label><button>Set</button></form><p class="lead" style="margin:0;font-size:16px">${c.given ? `You set at least ${c.given}. Set 0 to go back to what their plan covers.` : "This is what their plan covers. Set a number to give them more for free."} ${c.reads} of ${of} reads used this month.</p></div></details>`;
+const draw = () => { const on = all.filter((c) => c.open); $("#sum").textContent = all.length ? `${n(on.length, "company").replace("companys", "companies")} on, ${n(on.reduce((a, c) => a + Math.min(c.people.length, c.seats), 0), "person").replace("persons", "people")} with a seat. Anything you change here takes effect right away.` : "No companies yet."; $("#list").innerHTML = all.map(card).join(""); };
+const load = async () => { const d = await api("companies"); const at = new Map(all.map((c, i) => [c.id, i])); all = d.companies.sort((a, b) => (at.get(a.id) ?? 1e6) - (at.get(b.id) ?? 1e6)); of = d.of; draw(); };
+const SAY = { off: "Tap again to shut them out", remove: "Tap again to remove them" };
+$("#list").addEventListener("toggle", (e) => { const id = e.target.dataset?.c; if (id) e.target.open ? open.add(id) : open.delete(id); }, true);
+$("#list").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-do]"); if (!b) return; const id = b.closest("[data-c]").dataset.c, k = b.dataset.do, d = new Date(); d.setDate(d.getDate() + 30);
+  if (SAY[k] && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = SAY[k]; return; }
+  b.disabled = true;
+  try { if (["off", "monthly", "program"].includes(k)) await api("access", id, { on: k !== "off", plan: k === "monthly" ? k : "program", until: k === "program" ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null }); else await api("people", id, { [k]: b.dataset.e }); await load(); toast({ off: "Off. Their next click is refused, and their jobs are safe.", remove: "Gone, and signed out everywhere.", signout: "Signed out everywhere. They can sign back in." }[k] || "It's on."); }
+  catch (x) { draw(); toast(x.message); }
+});
+$("#list").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, id = f.closest("[data-c]").dataset.c, v = f.elements.v.value.trim(), b = f.querySelector("button"); if (!v) return; b.disabled = true; try { const r = await api("people", id, { [f.dataset.f]: v }); await load(); toast(f.dataset.f === "add" ? (r.sent ? "Sent. They pick a password and they're in." : "They have a seat, but the email didn't go out.") : "Saved"); } catch (x) { b.disabled = false; toast(x.message); } });
+load().catch((e) => { $("#sum").textContent = e.message; });
+</script>
+</body></html>

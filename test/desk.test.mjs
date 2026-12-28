@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 Object.assign(process.env, { PORTAL_LOCAL_STORE: "1", PORTAL_SECRET: "test-secret-test-secret-test", ADMIN_EMAILS: "boss@edify.test", PORTAL_URL: "http://localhost" });
 delete process.env.ANTHROPIC_API_KEY;
 const B = await import("../netlify/functions/lib/desk/brain.mjs");
-const L = await import("../site/portal/desk/logic.js");
+const L = await import("../site/portal/desk/logic.js"), N = await import("../netlify/functions/lib/desk/memory.mjs");
 const X = await import("./fixtures/desk-example.mjs");
 const { CASES, grade } = await import("./fixtures/desk-hard-cases.mjs");
 const { setClaude } = await import("../netlify/functions/lib/desk/ai.mjs");
@@ -103,13 +103,13 @@ test("corrections, the score and the square feet are plain counting", () => {
   const c = L.corrections(j); assert.deepEqual([c.reworded.length, c.added.length, c.taken_out.length, c.your_suggestion_not_needed.length], [1, 1, 1, 1]);
   assert.equal(L.fit(j), null); j.agreedAt = "x"; assert.deepEqual(L.fit(j), { right: 7, of: 10 });
   assert.equal(L.corrections({ scope: s, marks: { s1: "in", m1: "caught" } }), null);
-  const b = L.brief(j); assert.ok(b.inEstimate.some((l) => l.work === "Haul off")); assert.ok([...b.undecided, ...b.inEstimate].some((l) => l.work === "Paint every wall"));
+  const b = N.brief(j); assert.ok(b.inEstimate.some((l) => l.work === "Haul off")); assert.ok([...b.undecided, ...b.inEstimate].some((l) => l.work === "Paint every wall"));
   assert.equal(L.area({ section: "Floor", size: "14 x 12" }), "168 sq ft"); assert.equal(L.area({ section: "Walls", size: "14 x 12" }), ""); assert.equal(L.area({ section: "Floor", size: "two rooms" }), "");
   const mixed = B.inOrder([{ room: "A", section: "Tile" }, { room: "B", section: "Floor" }, { room: "A", section: "Ceiling" }]); assert.deepEqual(mixed.map((l) => l.room + l.section), ["ACeiling", "ATile", "BFloor"]);
 });
 
 test("line items: the code does the math, and only on sizes somebody said", () => {
-  const s = B.finish("scope", X.SCOPE, J), j = { transcript: X.WALK, scope: s, marks: Object.fromEntries([...s.lines, ...s.missing].map((l) => [l.id, "in"])), people: B.finish("people", X.PEOPLE, J) }, b = L.brief(j);
+  const s = B.finish("scope", X.SCOPE, J), j = { transcript: X.WALK, scope: s, marks: Object.fromEntries([...s.lines, ...s.missing].map((l) => [l.id, "in"])), people: B.finish("people", X.PEOPLE, J) }, b = N.brief(j);
   const r = B.finish("items", X.ITEMS, b), by = (t) => r.items.find((x) => x.item.includes(t));
   assert.equal(by("Drywall").qty, 44); assert.equal(by("oak flooring").qty, 168); assert.equal(by("Kitchen walls").qty, ""); assert.ok(by("Kitchen walls").get);
   const lie = structuredClone(X.ITEMS); lie.items[2] = { ...lie.items[2], measure: "walls", a: "14", b: "12", h: "9", get: "" }; const w = B.finish("items", lie, b).items.find((x) => x.item.includes("Kitchen walls")); assert.deepEqual([w.qty, w.get], ["", "Get this size."], "nobody said nine feet");
@@ -118,7 +118,7 @@ test("line items: the code does the math, and only on sizes somebody said", () =
   assert.equal(L.itemFixes({ items: r }), null);
   const live = { ...j, items: r, handoff: h, itemMarks: Object.fromEntries(r.items.filter((x) => x.room === "Dining room").map((x) => [x.id, "no"])), itemsAdded: [{ id: "x1", room: "Attic", section: "Misc", action: "Install", item: "Hatch", qty: 1, unit: "EA" }] }, bl = L.handoffNow(live).map((x) => x[0]);
   assert.ok(bl.includes("Scope: Attic") && bl.includes("Scope: Kitchen") && !bl.includes("Scope: Dining room"), "the handoff follows the list"); assert.ok(!L.handoffWords(live).includes("Scope:"));
-  const lb = L.brief(live); assert.ok(lb.inEstimate.some((l) => l.work === "Install Hatch") && !lb.inEstimate.some((l) => l.room === "Dining room"));
+  const lb = N.brief(live); assert.ok(lb.inEstimate.some((l) => l.work === "Install Hatch") && !lb.inEstimate.some((l) => l.room === "Dining room"));
   const c = L.itemFixes({ items: r, itemEdits: { i3: { item: "Kitchen walls", action: "Paint", qty: 416, unit: "SF" } }, itemsAdded: [{ id: "x1", room: "Kitchen", action: "Labor", item: "Haul off", qty: "", unit: "" }], itemMarks: { i1: "no", i2: "in" } }); assert.deepEqual([c.reworded.length, c.added.length, c.taken_out.length], [1, 1, 1]);
   assert.deepEqual([L.sized("22 x 8"), L.sized("1,200 sq ft"), L.sized("12.5 by 10 ft"), L.sized("two rooms"), L.sized("0"), L.sized("22 x")], [{ qty: 176, how: "22 x 8" }, { qty: 1200, how: "" }, { qty: 125, how: "12.5 x 10" }, null, null, null]);
   const walls = r.items.find((x) => x.qty === ""), filled = { items: r, itemEdits: { [walls.id]: { item: walls.item, action: walls.action, qty: 416, unit: "SF", how: "52 x 8" } } }; assert.equal(L.itemFixes(filled), null, "measuring is not a correction"); assert.equal(L.itemsNow(filled).find((x) => x.id === walls.id).how, "52 x 8");
@@ -175,7 +175,7 @@ test("one job from the front door to signed", async () => {
   r = await until((await call("ask", me, { id: job.id, step: "nudge", to: "adjuster", why: "status" })).run, me); assert.ok(r.result.body);
   await call("save", me, { id: job.id, patch: { handled: { i: 0 }, outcome: "signed" } });
   log = await jobsFor(client.id); assert.equal(log[0].status, "approved");
-  const h = await call("home", me); assert.equal(h.jobs[0].transcript, undefined); const l = L.lessons(h.jobs); assert.deepEqual([l.caught, l.asks, l.predicted, l.signed, l.avgHours], [3, 2, 1, 1, 1.75]); assert.equal(h.use.runs, 9);
+  const h = await call("home", me); assert.equal(h.jobs[0].transcript, undefined); const l = N.lessons(h.jobs); assert.deepEqual([l.caught, l.asks, l.predicted, l.signed, l.avgHours], [3, 2, 1, 1, 1.75]); assert.equal(h.use.runs, 9);
   // the next job hears what adjusters asked on this one, and what the estimator is working on
   const n = (await call("new", me, {})).job; await call("save", me, { id: n.id, patch: { transcript: X.WALK, consent: true, estimator: "Ben" } });
   await until((await call("ask", me, { id: n.id, step: "people" })).run, me); assert.match(seen.at(-1)[1], /last_walkthrough_focus/);
@@ -239,7 +239,7 @@ test("the budget: same math as the labor sheet, and the AI never sees a price", 
   applyPatch(j, { budget: { rows: { Flooring: { labor: "$10,000", material: 5000 }, Countertops: { bid: 1000, sub: true }, Bogus: { labor: 9 }, constructor: { labor: 9 } } } });
   let b = L.budget(j); assert.deepEqual([b.price, b.cost, Math.round(b.margin * 10) / 10, b.set, j.numbers.pmBudget], [19200, 10500, 45.3, 2, true]); assert.equal(b.short, 0);
   applyPatch(j, { budget: { op: 0 } }); b = L.budget(j); assert.deepEqual([b.price, Math.round(b.short)], [16200, 1266]);
-  assert.ok(!/10000|16200/.test(JSON.stringify(L.brief(j)))); assert.equal(L.budget(j, { keep: { Flooring: 40 } }).rows.find((r) => r.trade === "Flooring").pay, 6000);
+  assert.ok(!/10000|16200/.test(JSON.stringify(N.brief(j)))); assert.equal(L.budget(j, { keep: { Flooring: 40 } }).rows.find((r) => r.trade === "Flooring").pay, 6000);
 });
 
 test("today: the biggest quiet job first, notes that can be found, and a company record that only takes safe values", async () => {
@@ -247,7 +247,7 @@ test("today: the biggest quiet job first, notes that can be found, and a company
   const a = mk("small", { price: 9000 }), b = mk("big", { price: 60000, people: { homeowner: "Karin", cares: [{ what: "Sleep" }] } }), c = mk("called", { price: 90000, touches: [{ at: "2026-12-18T10:00", to: "homeowner", text: "Called" }] });
   assert.deepEqual(L.needs([a, b, c], now).map((x) => [x.id, x.kind, x.days]), [["big", "call", 4], ["small", "call", 4]]); assert.equal(L.weekdaysSince("2026-12-18T10:00", now), 1);
   assert.equal(L.isBlank(blankJob("x")), true); assert.equal(L.isBlank(a), false); assert.equal(L.money([a, b, c], now).open, 159000);
-  assert.equal(applyPatch(b, { log: { text: "Gate code is on the fridge\n120.00 SF @ 2.41" } }), 1); assert.equal(b.log[0].text, "Gate code is on the fridge"); assert.ok(L.brief(b).notes.includes("Gate code"));
+  assert.equal(applyPatch(b, { log: { text: "Gate code is on the fridge\n120.00 SF @ 2.41" } }), 1); assert.equal(b.log[0].text, "Gate code is on the fridge"); assert.ok(N.brief(b).notes.includes("Gate code"));
   assert.deepEqual(L.find([a, b], "gate fridge").map((h) => [h.id, h.step]), [["big", "walk"]]); assert.equal(L.find([a], "").length, 0);
   let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000, keep: { Paint: 45 } });
   co = L.shapeCo(L.patchCo(co, { logo: "data:image/png;base64,AAAA", color: "#ffee00" })); assert.equal(co.logo.length, 26); assert.equal(L.inkOf(co.color), "#10161B"); assert.equal(co.keep.Drywall, 50);
@@ -275,7 +275,7 @@ test("forgotten items: only what fits the job is sent, five questions at most, a
 });
 
 test("a note's blank is filled by a person, and never reaches the AI unfilled", () => {
-  const j = { transcript: X.WALK, scope: B.finish("scope", X.SCOPE, J), marks: { m4: "caught" } }, note = () => L.brief(j).inEstimate.find((l) => l.id === "m4").note;
+  const j = { transcript: X.WALK, scope: B.finish("scope", X.SCOPE, J), marks: { m4: "caught" } }, note = () => N.brief(j).inEstimate.find((l) => l.id === "m4").note;
   assert.equal(note(), "The fridge and range are standing on the floor we're tearing out."); j.notesFor = { m4: j.scope.missing[3].note.replace(L.BLANK, "the garage") }; assert.match(note(), /We'll move them to the garage and bring them back/);
 });
 
@@ -283,10 +283,10 @@ test("names and addresses never reach the AI, and come back in what it writes", 
   const owner = { last: "Woods", first: "Tom & Lisa", address: "1420 N Maple Street, Oak Park, IL 60302" };
   const said = "Ben: Tom, Lisa, hi. TOM: Hey. The woods behind us flooded. Mr. Woods, you're at 1420 Maple St, right? The maple floor at Maple Street is cupped. Call me at 312-555-0188 or tom.w@mail.com. Claim number is 44AB-99812.";
   const j = { owner, name: "Woods, Tom", transcript: said, notes: "Oak Park permit", scope: { lines: [], missing: [], unknown: [] }, touches: [{ at: "2026-01-02", to: "homeowner", text: "Hi Lisa" }] };
-  const all = B.ask("send", { ...L.brief(j) }, {}); for (const no of [/\bTom\b/i, /\bLisa\b/i, /\bWoods\b/, /1420/, /Maple S/i, /60302/, /555-0188/, /mail\.com/, /99812/]) assert.doesNotMatch(all.user, no); assert.match(all.user, /woods behind us/); assert.match(all.user, /maple floor/); assert.match(all.system, /stand in for/);
-  for (const step of ["people", "scope", "items", "handoff", "read", "reply", "nudge", "learn"]) assert.doesNotMatch(B.ask(step, L.brief(j, { reply: "Is Tom Woods at 1420 Maple?" }), {}).user, /\bTom\b|Woods\b|1420/, step);
-  const r = B.finish("nudge", { subject: "OWNERLAST job", body: "Hi OWNERFIRST and OWNERFIRST2, see you at JOBADDRESS.", reason: "x" }, L.brief(j)); assert.equal(r.body, "Hi Tom and Lisa, see you at 1420 N Maple Street, Oak Park, IL 60302."); assert.deepEqual(r.checks, []);
-  const l = B.finish("learn", { rules: [{ kind: "scope", text: "Move OWNERFIRST's piano first.", why: "x", replaces: "" }] }, L.brief(j)); assert.equal(l.rules[0].text, "Move the homeowner's piano first.");
+  const all = B.ask("send", { ...N.brief(j) }, {}); for (const no of [/\bTom\b/i, /\bLisa\b/i, /\bWoods\b/, /1420/, /Maple S/i, /60302/, /555-0188/, /mail\.com/, /99812/]) assert.doesNotMatch(all.user, no); assert.match(all.user, /woods behind us/); assert.match(all.user, /maple floor/); assert.match(all.system, /stand in for/);
+  for (const step of ["people", "scope", "items", "handoff", "read", "reply", "nudge", "learn"]) assert.doesNotMatch(B.ask(step, N.brief(j, { reply: "Is Tom Woods at 1420 Maple?" }), {}).user, /\bTom\b|Woods\b|1420/, step);
+  const r = B.finish("nudge", { subject: "OWNERLAST job", body: "Hi OWNERFIRST and OWNERFIRST2, see you at JOBADDRESS.", reason: "x" }, N.brief(j)); assert.equal(r.body, "Hi Tom and Lisa, see you at 1420 N Maple Street, Oak Park, IL 60302."); assert.deepEqual(r.checks, []);
+  const l = B.finish("learn", { rules: [{ kind: "scope", text: "Move OWNERFIRST's piano first.", why: "x", replaces: "" }] }, N.brief(j)); assert.equal(l.rules[0].text, "Move the homeowner's piano first.");
   const q = structuredClone(X.PEOPLE), w = B.finish("people", q, { ...J, owner: { first: "Maria", last: "Delgado", address: "" } }); assert.equal(w.promises.length, 4); assert.equal(w.homeowner, "Maria"); assert.match(w.promises[3].what, /Maria/);
   for (const t of [JSON.stringify(X.SCOPE), JSON.stringify(X.HANDOFF), JSON.stringify(X.SEND)]) assert.doesNotMatch(t, B.STIFF);
 });
