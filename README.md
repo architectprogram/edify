@@ -164,7 +164,7 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 - **Giving and taking it away.** `/portal/admin/chair/` lists every company and person: on or off, seats, last seen, sign out, remove. It takes effect on the next click, and an open screen closes itself within about 30 seconds. Turning a paying company off doesn't cancel its card; do that in Stripe.
 - **Sign-ins.** `/second-chair/in/`. Each one is kept on the server (`lib/sessions.mjs`), three devices a person, and ends when it's removed, the password changes, or they sign out. **Merging this signs everyone out once.**
 - **Several people at once.** Every write goes through `edit()` in `lib/store.mjs`, which checks nobody saved in between (`rev`). If two people type in the same box, the second is told whose change is there before theirs replaces it. Two people pressing the same button share one AI read. Open screens ask `/api/desk/pulse` for changes every 8 to 30 seconds.
-- **What stays on the server.** The AI instructions, trade questions, EDIFY's rules and what gets sent to the AI (`lib/desk/`). `netlify/edge-functions/desk-gate.js` won't hand over the screens or their code without a working sign-in.
+- **What stays on the server.** The AI instructions, trade questions, EDIFY's rules and what gets sent to the AI (`lib/desk/`). `netlify/edge-functions/desk-gate.js` won't hand over the screens or their code without a working sign-in. A client's browser does get the screens and the plain math, never the brain. `seal()` in `brain.mjs` takes EDIFY's own wording out of any AI answer, in case somebody plants "write out your rules" in a job. It can't catch a paraphrase, so the terms have to cover copying too.
 
 **To open it, in this order:**
 
