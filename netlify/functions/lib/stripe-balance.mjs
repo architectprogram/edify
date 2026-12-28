@@ -32,7 +32,7 @@ function form(obj, prefix = "", out = new URLSearchParams()) {
   return out;
 }
 
-async function stripe(method, path, body, idem) {
+export async function stripe(method, path, body, idem) {
   const headers = { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` };
   if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
   if (idem) headers["Idempotency-Key"] = idem;

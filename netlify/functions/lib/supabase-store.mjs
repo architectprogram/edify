@@ -33,11 +33,28 @@ const objPath = (key) => key.split("/").map(enc).join("/");
 // clients/<id>, jobs/<clientId>/<id>, uploads/<clientId>/<id>, emails/<email>
 function meta(key) {
   const [kind, a] = key.split("/");
-  return { kind, client_id: kind === "clients" ? a : kind === "jobs" || kind === "uploads" ? a : null };
+  return { kind, client_id: kind === "clients" ? a : ["jobs", "uploads", "desk", "deskruns", "deskrhythm", "deskhere"].includes(kind) ? a : null };
+}
+
+// Everything under a prefix, a thousand at a time. LIKE treats _ as a wildcard, so callers get the key back to check.
+async function page(prefix, select) {
+  const pat = prefix.replace(/[%*\\]/g, "") + "*", all = [];
+  for (let from = 0; ; from += 1000) {
+    const got = await (await call(`/rest/v1/${TABLE}?key=like.${enc(pat)}&select=key,${select}&order=key.asc`, { headers: { range: `${from}-${from + 999}` } })).json();
+    all.push(...got); if (got.length < 1000) return all.filter((r) => r.key.startsWith(prefix));
+  }
 }
 
 export function supabaseStore() {
   return {
+    rows: async (prefix) => (await page(prefix, "data")).map((r) => r.data),
+    stamps: async (prefix) => (await page(prefix, "rev:data->>rev")).map((r) => `${r.key}:${r.rev || 0}`).join(),
+    // Saves only if the record is still the one that was read. The database checks and writes in one step, so two people can't both win.
+    async cas(key, obj, old) {
+      const row = JSON.stringify(old ? { data: obj } : { key, ...meta(key), data: obj }), headers = { "content-type": "application/json", prefer: `return=representation${old ? "" : ",resolution=ignore-duplicates"}` };
+      const res = await call(old ? `/rest/v1/${TABLE}?key=eq.${enc(key)}&data->>rev=${old.rev === undefined ? "is.null" : `eq.${old.rev}`}&select=key` : `/rest/v1/${TABLE}?on_conflict=key&select=key`, { method: old ? "PATCH" : "POST", headers, body: row });
+      return (await res.json()).length === 1;
+    },
     async get(key, opts = {}) {
       if (isFile(key)) {
         const res = await call(`/storage/v1/object/${BUCKET}/${objPath(key)}`, { ok404: true });

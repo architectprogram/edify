@@ -3,9 +3,9 @@
 // Netlify env: PORTAL_SECRET (required, 24+ random chars), ADMIN_EMAILS (comma list),
 // BREVO_API_KEY + SENDER_EMAIL (sign-in emails), DAY1_BOOK_URL, REVIEW_BOOK_URL, SCORECARD_TEMPLATE_URL.
 import { store } from "./lib/store.mjs";
-import { signToken, verifyToken, readCookie, sessionCookie, clearCookie, isAdminEmail, SESSION_DAYS, hashPassword, checkPassword, passwordProblem } from "./lib/portal-auth.mjs";
+import { signToken, verifyToken, sessionCookie, clearCookie, isAdminEmail, hashPassword, checkPassword, passwordProblem } from "./lib/portal-auth.mjs";
 import {
-  getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, indexEmail, unindexEmail, normEmail, newId,
+  getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
   payback, proposedBaseline, LOSS_TYPES, PAYBACK,
 } from "./lib/clients.mjs";
@@ -13,6 +13,9 @@ import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
 import { backend } from "./lib/store.mjs";
 import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
+import { chairOnly } from "./lib/chair.mjs";
+import { openSession, whoIs, closeSession, closeAll } from "./lib/sessions.mjs";
+import { setTeam } from "./lib/seats.mjs";
 import { sendFinalInvoice } from "./lib/stripe-balance.mjs";
 
 export const config = { path: "/api/portal/*" };
@@ -58,9 +61,8 @@ export async function setupLink(email, role, base = siteUrl(), ttlSeconds = SETU
   return `${base}/portal/password/?t=${encodeURIComponent(t)}`;
 }
 
-function signedIn(email, role, body = {}) {
-  const tok = signToken({ email, role, purpose: "session", ttlSeconds: SESSION_DAYS * 86400 });
-  return json({ ok: true, go: role === "admin" ? "/portal/admin/" : "/portal/", ...body }, 200, { "set-cookie": sessionCookie(tok, secureCookie()) });
+async function signedIn(email, role, req) {
+  return json({ ok: true, go: role === "admin" ? "/portal/admin/" : "/portal/" }, 200, { "set-cookie": sessionCookie(await openSession(email, role, req), secureCookie()) });
 }
 
 // Returns true when Brevo accepted the email. The reason for the last failure is kept in lastMailError.
@@ -79,10 +81,6 @@ export async function sendInvite(client, base) {
   const link = await setupLink(client.email, "client", base);
   const msg = { ...inviteEmail({ name: client.name, link }), link };
   return sendMail(client.email, msg, "portal-invite");
-}
-
-function session(req) {
-  try { return verifyToken(readCookie(req), "session"); } catch (e) { console.error(e.message); return null; }
 }
 
 // What a client may see: no internal notes, no grades, baseline only once revealed.
@@ -186,7 +184,7 @@ export default async (req) => {
       return err(role && !pw ? "You haven't set a password yet. Tap \"First time or forgot password?\" below." : "That email and password don't match.", 401);
     }
     if (tries.n) await store().delete(tk);
-    return signedIn(e, role);
+    return signedIn(e, role, req);
   }
   if (route === "password/forgot" && method === "POST") {
     const fb = await readJson(req);
@@ -217,19 +215,20 @@ export default async (req) => {
     const problem = passwordProblem(b.password); if (problem) return err(problem);
     await store().setJSON(pwKey(who.email), { hash: hashPassword(b.password), setAt: new Date().toISOString() });
     await store().delete(`attempts/${who.email}`);
-    return signedIn(who.email, who.role);
+    await closeAll(who.email); // a new password signs every other device out
+    return signedIn(who.email, who.role, req);
   }
   if (route === "verify" && method === "GET") {
     const who = verifyToken(url.searchParams.get("t"), "login");
     if (!who) return Response.redirect(`${origin}/portal/?expired=1`, 302);
     if (who.role === "admin" && !isAdminEmail(who.email)) return Response.redirect(`${origin}/portal/?expired=1`, 302);
-    const tok = signToken({ email: who.email, role: who.role, purpose: "session", ttlSeconds: SESSION_DAYS * 86400 });
+    const tok = await openSession(who.email, who.role, req);
     return new Response(null, { status: 302, headers: { location: who.role === "admin" ? "/portal/admin/" : "/portal/", "set-cookie": sessionCookie(tok, secureCookie()), "cache-control": "no-store" } });
   }
-  if (route === "logout" && method === "POST") return json({ ok: true }, 200, { "set-cookie": clearCookie(secureCookie()) });
+  if (route === "logout" && method === "POST") { await closeSession(req); return json({ ok: true }, 200, { "set-cookie": clearCookie(secureCookie()) }); }
 
   // ---------- signed in ----------
-  const who = session(req);
+  const who = await whoIs(req);
   if (!who) return err("Please sign in.", 401);
   const admin = who.role === "admin" && isAdminEmail(who.email);
 
@@ -243,7 +242,7 @@ export default async (req) => {
         const jobs = await jobsFor(c.id); const s = logStats(jobs); const b = scorecardStats(c.scorecard.rows);
         const t = tasksFor(c, jobs.length);
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
-          onboardingLeft: t.onboardingLeft, nextTask: t.onboarding.find((x) => !x.done)?.title || null,
+          onboardingLeft: t.onboardingLeft, nextTask: chairOnly(c) ? `Second Chair only (${c.chair?.status || "set up by EDIFY"})` : t.onboarding.find((x) => !x.done)?.title || null,
           jobFiles: c.files.filter((f) => f.kind === "job").length, scorecard: c.scorecard.status, day1: c.day1.at, programDay: programDay(c),
           logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, payback: payback(c, jobs).score };
       }));
@@ -346,7 +345,7 @@ export default async (req) => {
   else c = await getClient(await clientIdForEmail(who.email));
   if (!c) return admin ? err("Pick a client.", 404) : err("We couldn't find your account. Reply to your welcome email and we'll fix it.", 404);
 
-  if (route === "me" && method === "GET") return json({ ...(await clientView(c)), you: who.email, admin });
+  if (route === "me" && method === "GET") return json({ ...(await clientView(c)), you: who.email, admin, chairOnly: chairOnly(c) });
 
   // Signed agreement PDF, rebuilt from the signature record made on /start/.
   if (route === "agreement.pdf" && method === "GET") {
@@ -362,14 +361,7 @@ export default async (req) => {
     if ("company" in b) c.company = str(b.company);
     if ("phone" in b) c.phone = str(b.phone, 40);
     if (Array.isArray(b.team)) {
-      const team = [...new Set(b.team.map(normEmail).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e !== c.email))].slice(0, 10);
-      for (const e of c.team) if (!team.includes(e)) await unindexEmail(e);
-      for (const e of team) {
-        const owner = await clientIdForEmail(e);
-        if (owner && owner !== c.id) return err(`${e} already belongs to another account.`);
-        await indexEmail(e, c.id);
-      }
-      c.team = team;
+      try { c.team = (await setTeam(c.id, b.team)).team; } catch (e) { return err(e.message, e.status || 500); }
     }
     await saveClient(c);
     return json(await clientView(c));

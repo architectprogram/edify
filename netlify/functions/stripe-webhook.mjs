@@ -22,6 +22,7 @@ import { connect } from "./lib/store.mjs";
 import { createClient, saveClient, getClient } from "./lib/clients.mjs";
 import { store } from "./lib/store.mjs";
 import { setupLink } from "./portal-api.mjs";
+import { subOf, sync } from "./lib/chair.mjs";
 
 const TOLERANCE_S = 300;
 
@@ -45,6 +46,10 @@ export const handler = async (event) => {
   if (!verifyStripe(raw, sig, process.env.STRIPE_WEBHOOK_SECRET)) return { statusCode: 400, body: "bad signature" };
 
   let evt; try { evt = JSON.parse(raw); } catch { return { statusCode: 400, body: "bad json" }; }
+  // Second Chair by the month has its own path (lib/chair.mjs). It never touches the program's welcome or balance invoice.
+  const sub = subOf(evt);
+  if (sub) { try { connect(event); return { statusCode: 200, body: JSON.stringify(await sync(sub, { link: (e) => setupLink(e, "client"), first: evt.type === "checkout.session.completed" })) }; } catch (e) { console.error("Second Chair webhook", evt.type, e.message); return { statusCode: 500, body: "try again" }; } }
+  if (evt.type === "checkout.session.completed" && evt.data?.object?.mode === "subscription") return { statusCode: 200, body: "ignored" };
   if (evt.type !== "checkout.session.completed") return { statusCode: 200, body: "ignored" };
   const s = evt.data?.object || {};
   if (s.payment_status && s.payment_status !== "paid" && s.payment_status !== "no_payment_required") return { statusCode: 200, body: "not paid yet" };

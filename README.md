@@ -77,3 +77,103 @@ $2,500: $1,250 at checkout, $1,250 on completion. "75% off" is measured against 
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
+
+## EDIFY Second Chair (the monthly product)
+
+An AI partner for the estimator, from the front door to the signature. Page: `/portal/desk/`. API: `/api/desk/*`.
+**Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
+
+Three pages, **Job Board** (last name, first name, address, scope price; a row opens the job file with every deliverable and its PDF) **Money** (the company's bottom line) and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
+
+Homeowner name and address live in their own fields (`owner`) and never go to the AI. `cover()` in `site/portal/desk/logic.js` swaps them, plus phones, emails and claim numbers, for stand-ins before any prompt is written, and `finish()` puts the names back. It can't catch a misspelled name or somebody else's name, so the form has a "See what it reads" preview.
+
+1. **Read the walkthrough**: paste, upload or talk it in. What the homeowner cares about and every promise made stay in the side panel for the whole job.
+2. **A few quick questions**: the things nobody said out loud, one at a time. The last answer writes the item list and the handoff. Five at most. What to look for comes from the missed-items guide, kept in plain words in `trades.mjs`: `forgotten()` sends the AI only the rows that fit the job, and `twice()` checks every suggestion in code for likely double charges and shows "Check first". An added item carries a short note (what was found, why, which photo proves it). A fact nobody gave stays a blank the person fills in before the note can be copied.
+3. **Estimate**: one list, worked top to bottom beside Xactimate by hand. The current item opens up with its size and the words behind it, and copies its name. The AI picks how each is measured. The code does the math, only on sizes somebody said or typed ("22 x 8"). No codes, no prices, nothing from Xactimate (see the license note in `brain.mjs`). In Chrome or Edge on a computer, "Float over Xactimate" keeps the current item in a small window on top (Document Picture-in-Picture; it can't run inside a frame, so the preview on claude.ai hides it).
+4. **Budget**: the person types labor and material totals by trade. Plain math in `logic.js` (`budget`, same as the labor budget sheet). `brief()` never carries these totals, so the AI never sees a price.
+5. **Handoff**: the project manager's page in the contractor's own name, logo and color, saved as a PDF (`pdf.js`, no library). Its scope always matches the list (`handoffNow`). It shows what each trade can cost and never the price or margin.
+
+"I sent it" asks for the total and the minutes, and fills in the rest. That feeds the client's metric log and the numbers beside the job list (close rate x average job / hours per estimate). **Your way** holds the paper, the shares kept (`deskrhythm/<clientId>/company`), and everything it has learned about how this estimator works. Fixing an item is what teaches it; filling in a missing size isn't. Nothing is shared between companies.
+After it's sent, **Write them a text** drafts a homeowner check-in in the estimator's own voice (`nudge`). They copy it and send it themselves. The adjuster read-through and messages (`read`, `send`, `reply`) still work in the API but have no screen since Dec 26 2026.
+
+**The bottom line** (`money.js` is the math, `moneyview.js` the screens). Plain arithmetic, never sent to the AI and never on a PDF:
+
+- **Your number**: overhead share = a year of overhead / a year of sales. Lowest safe price = job cost / (1 - share). Price that keeps a profit = job cost / (1 - share - profit). Five costs that hide in the books (owner's pay, supervisors, trucks, equipment, payroll tax) are each placed in job costs, overhead or neither, so none is counted twice or missed. At 100% or more it says so instead of showing a price.
+- **Floor check** on every job, from the budget or one typed cost. A budget with an empty trade is never called a cost. On insurance work it is a private check and never says to raise the price.
+- **Job costs** (`jobcost.js` is the math, `costview.js` the screens): once a job is signed, the bottom line becomes a running one. The budget is kept as it stood that day (`j.plan`), every cost goes on a trade (`j.costs`), and each trade shows where it's headed. Careful on purpose (`headed`): a saving only counts once the trade is done, crew hours are paced by how far along a person says the work is, and material bought up front is never doubled. A budget changed later is pointed out, never swapped in quietly.
+- **Extra work**: change orders and supplements (`j.extras`). They count in the price and the plan only after a yes. A homeowner change gets a one-page PDF with lines to sign.
+- **Getting paid**: billed, checks in, deductible, and what insurance holds back until the work is done, plus a completion form the homeowner signs. The wording of both forms needs the attorney's read before a paying client uses them.
+- **This week** (`week`): every live job worst first, one line for each thing that needs a person, and an optional cash check (bank balance, bills due) kept for 26 weeks so the next one can say what moved.
+- **Bank or card file** (`charges`): read in the browser. Only the date, store and amount are kept, on the owner's sign-in, until each charge is put on a job or skipped. The same file twice adds nothing. All costs come back out as a CSV for whoever does the books.
+- **One line instead of a form** (`quick.js`, plain word matching, nothing sent out): "Lowe's 412 drywall", "52 hours drywall, Mike and Luis", "Ortega Tile 1,850 not paid" or "drywall's done" is read into a cost or progress, saved, and shown with its trade and an Undo. It remembers each store's trade. The same file fills a room's sizes from "14 x 12, 8 foot ceiling" (doors and windows not taken out), fills the budget from pasted trade totals (labor and material split by past jobs, or down the middle, and it says so), and matches bank charges to costs somebody already logged so nothing counts twice.
+- **Screen rule**: one answer, one action, one question at a time. Everything else is a fold with its number on the right (`fold(id, title, inside, side)`). The weekly snapshot saves itself on the owner's sign-in.
+- What it is not: a set of books. No accounts, no payroll, no tax, no bank connection. Left out on purpose: photo storage, drying logs, crew scheduling.
+- **Close it out**: what labor, material and subs really cost, beside the plan kept from that day. Three jobs running the same way asks to plan on it (`runovers`, the middle one of the three).
+- **Money owed**: signed jobs that are billed or finished, who owes, how many days.
+- Sales, overhead and the owner's pay show only on the owner's sign-in (`coFor` in `desk-api.mjs`). Team sign-ins get the share, so the floor still works for them, and one loaded hourly cost, so they can log hours. The bank balance and unsorted charges never leave the owner's sign-in.
+
+**The welcome** (`welcome()` in `desk.js`): the first time a client opens the Job Board it asks who they are, five questions, their goal and their zip code, while `street.js` builds a house behind it and `city.js` rises out of it into their city. It saves as it goes, sets `welcomed` and `met` on the company record, never shows to an EDIFY admin, and can be run again from Your way. A company with `welcomed` but no `met` saw the older questions, so it gets the five once.
+
+A question is only asked if the answer changes what Second Chair does:
+
+| Question | What it changes |
+|---|---|
+| What kind of work they do | Fewer questions on everyday losses, a harder look on rare ones |
+| Who reads the estimate first | How much gets explained: odd items, every line, or plain words for a homeowner |
+| Which sample looks like theirs | The layout and how finely it's split. By crew also regroups the estimate, the PDFs and the handoff |
+| How they'd text a homeowner back | The voice in homeowner texts |
+| Average job, how many of 10 sign, hours each | The pace to the goal, "you started at" on the Job Board, and a check on a price that looks like a typo |
+
+Why these (searched Dec 2026): no study was found that sorts estimators into proven types. Trade sources do agree on what varies: [top-down, bottom-up or inside-out, as long as it's uniform](https://www.randrmagonline.com/articles/87287-three-things-estimators-can-do-to-improve-consistency-in-their-restoration-estimates), [by room or by phase](https://magicplan.app/blog/writing-effective-restoration-estimates), [itemized or lump](https://finehomebuilding.com/2018/09/25/construction-pricing-line-item-or-lump-sum), and [each carrier's own rules](https://www.randrmagonline.com/articles/88186-the-10-commandments-of-xactimate-estimating-success).
+
+**The city** (`city.js`, `locate.js`): a zip code on the Job Board draws the real roads, water and tall buildings around it, with a marker on every job. Tapping one flies down to that job's house. The blocks passed on the way in are drawn, not real. Addresses are looked up in the browser against files that ship with the site (`site/portal/desk/map/`), so an address never leaves the page; the only request is for a file named by the first two digits of a zip. A dashed marker means only the town or zip is known. The map covers the whole country. Street-level lookup covers the Midwest (zips 43 to 55 and 60 to 68) and San Diego (91, 92); elsewhere a marker sits mid-zip until more prefixes are added in `scripts/city-map/addresses.py`. Data is Overture Maps and OpenStreetMap (ODbL), credited at the bottom of the board, and that credit has to stay. Three scripts in `scripts/city-map/` rebuild it.
+
+**Look**: a street of 3D houses at dusk with very big type (`desk.css`, `street.js`). Every job is a house, built from its id and its rooms; it is a stand-in, not a picture of the real home. The roof comes off when the job opens, rooms that need something glow, and the windows light up when they sign. It draws only when something moves, holds still when the device asks for less motion, and falls back to a painted sky without WebGL. `three.min.js` is three.js r158 (MIT, notice kept in the file).
+
+**Checks in code, not left to the AI** (`netlify/functions/lib/desk/brain.mjs`): pasted Xactimate lines are removed before the AI sees them; every quote must be in the walkthrough word for word; sizes and numbers nobody said are flagged; coverage or claim-value talk, uncited standards and blanks block the copy button; a habit counts only with real words behind it.
+
+| Netlify variable | What it does |
+|---|---|
+| `ANTHROPIC_API_KEY` | Required. Without it the page works but says it isn't connected. |
+| `DESK_MODEL` | Optional. Default `claude-opus-5-6` (Anthropic keeps this model's requests for 30 days). |
+| `DESK_MONTHLY_RUNS` | Optional. AI requests per client per month, default 600. A job takes about 6 to 8. |
+
+AI calls run in a Netlify background function (`desk-worker`), started with a signed one-time request. If a safety filter declines a call, another Claude model answers it (`fallbacks` in `lib/desk/ai.mjs`).
+Walkthrough text is erased 90 days after a job is signed or lost, or any time from the job page.
+
+**How it learns one estimator's rhythm** (`lib/desk/rhythm.mjs`, stored at `deskrhythm/<clientId>/main`): the base method comes from EDIFY's training interview and any line can be switched off. On top of it: the answers from the welcome, lines people type, and rules the AI proposes after someone fixes a scope (`learn`) or pastes the scope they wrote for the same job (`teach`: it writes its own without seeing theirs, then compares, on the job's "Yours and mine" page). The first score on a job is the one that counts (`blind`). It keeps the last seven scopes, but the job walks behind them only while they fit in 80,000 characters, because one request on the preview page can hold 256 KB. A proposed rule is never used until a person says yes, and it can take the place of an old one (`replaces`).
+
+It keeps learning without being asked (`logic.js`). `notices` counts their answers: the same yes or no three jobs running becomes a question on Your way, and a no isn't raised again until three more jobs say the same. `lookBack` sends the three sent estimates most like the new job, and `pastFixes` the last eight jobs' corrections, both without names or addresses. `known` swaps their ballpark numbers for real ones after five jobs. `gap` names the size that keeps getting left behind on walks. Learning from edits and from similar past work follows [CIPHER](https://arxiv.org/pdf/2404.15269).
+
+ It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
+
+- Tests: `node --test test/desk*.test.mjs`
+
+### Second Chair by the month ($299, CLOSED)
+
+A contractor who never took the 30-day program can buy Second Chair at `/second-chair/` (unlinked, noindex). **Nobody can be charged today**: the button says "Not open yet" and `/api/chair/signup` refuses until every step below is done.
+
+- Code: `netlify/functions/chair-api.mjs` (sign-up, billing link), `lib/chair.mjs` (what a subscription means for access, emails), one early hand-off in `stripe-webhook.mjs`. Nothing here sends the program's balance invoice.
+- Access: paid = on. Failed card = on for 7 more days, then off. Canceled = on through the paid month, then off. Paying again turns it back on with the same jobs. An admin's "off" always wins. A program client who stops paying gets back whatever was left of their 30 days.
+- Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
+
+- **Seats.** $299 covers three people, each seat after is $100 a month (`SEATS` in `lib/seats.mjs`, prices in `CHAIR`). The owner adds, removes and buys seats in Your way, Your team. Program clients without a subscription keep the owner plus ten.
+- **Setting a company up by hand.** The form at the bottom of `/portal/admin/chair/` turns Second Chair on for a company with no program, payment or end date, emails the owner a link to pick a password, and shows the same link to copy.
+- **Giving and taking it away.** `/portal/admin/chair/` lists every company and person: on or off, seats, last seen, sign out, remove. It takes effect on the next click, and an open screen closes itself within about 30 seconds. Turning a paying company off doesn't cancel its card; do that in Stripe.
+- **Sign-ins.** `/second-chair/in/`. Each one is kept on the server (`lib/sessions.mjs`), three devices a person, and ends when it's removed, the password changes, or they sign out. **Merging this signs everyone out once.**
+- **Several people at once.** Every write goes through `edit()` in `lib/store.mjs`, which checks nobody saved in between (`rev`). If two people type in the same box, the second is told whose change is there before theirs replaces it. Two people pressing the same button share one AI read. Open screens ask `/api/desk/pulse` for changes every 8 to 30 seconds.
+- **What stays on the server.** The AI instructions, trade questions, EDIFY's rules and what gets sent to the AI (`lib/desk/`). `netlify/edge-functions/desk-gate.js` won't hand over the screens or their code without a working sign-in.
+
+**To open it, in this order:**
+
+1. An attorney approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
+2. Stripe: a product with a $299 monthly USD price, lookup key `second_chair_monthly`, and a second $100 monthly USD price, lookup key `second_chair_seat`. Any other amount or period is refused.
+3. Stripe, Settings, Billing: turn on the customer portal with "update payment method" and "cancel at end of billing period", without plan changes. Set failed payments to cancel after the last retry.
+4. Stripe webhook: add `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`.
+5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions write (for adding seats), Customer portal write.
+6. Run one purchase, an added seat, a dropped seat, a failed card and a cancel in Stripe's test mode.
+7. Netlify: `ANTHROPIC_API_KEY`, then `CHAIR_OPEN=1`. Set it back to anything else to stop new sign-ups; people already paying aren't affected.
+
+Tests: `node --test test/chair.test.mjs test/seats.test.mjs`
+- Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
+- The page the owner opens on claude.ai (same code, no server, starts empty): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`

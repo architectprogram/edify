@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second Chair · EDIFY</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1c1029">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/portal/desk/desk.css">
+</head><body>
+<nav><a class="mark" href="#home" aria-label="Second Chair home"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><path d="M3 15 17 3l14 12v16H3z" fill="#ffc56e"/><path d="M12 11v17M12 20h10v8" stroke="#1c1029" stroke-width="3" fill="none"/></svg>Second Chair</a><div id="places"></div><a class="out" id="back" href="/portal/">Client portal</a></nav>
+<main id="app" aria-live="polite"><p class="wait">Opening…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script type="module">
+import { start } from "/portal/desk/desk.js";
+import { portal } from "/portal/desk/portal.js";
+start(portal(new URLSearchParams(location.search).get("client")));
+</script>
+</body></html>

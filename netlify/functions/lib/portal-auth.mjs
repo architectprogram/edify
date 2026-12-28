@@ -16,8 +16,8 @@ const sig = (data) => crypto.createHmac("sha256", secret()).update(data).digest(
 
 // purpose: "login" (old emailed link), "setpw" (set-password link) or "session" (cookie).
 // v: password version the token was issued against, so a set-password link works once.
-export function signToken({ email, role, purpose, ttlSeconds, v }, now = Date.now()) {
-  const payload = b64u(JSON.stringify({ e: email, r: role, p: purpose, x: Math.floor(now / 1000) + ttlSeconds, ...(v !== undefined ? { v } : {}) }));
+export function signToken({ email, role, purpose, ttlSeconds, v, s }, now = Date.now()) {
+  const payload = b64u(JSON.stringify({ e: email, r: role, p: purpose, x: Math.floor(now / 1000) + ttlSeconds, ...(v !== undefined ? { v } : {}), ...(s ? { s } : {}) }));
   return `${payload}.${sig(payload)}`;
 }
 
@@ -28,7 +28,7 @@ export function verifyToken(token, purpose, now = Date.now()) {
   if (!s || s.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected))) return null;
   let d; try { d = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch { return null; }
   if (d.p !== purpose || !d.e || d.x < Math.floor(now / 1000)) return null;
-  return { email: d.e, role: d.r === "admin" ? "admin" : "client", ...(d.v !== undefined ? { v: d.v } : {}) };
+  return { email: d.e, role: d.r === "admin" ? "admin" : "client", ...(d.v !== undefined ? { v: d.v } : {}), ...(d.s ? { s: d.s } : {}) };
 }
 
 // ---- passwords (scrypt) ----
