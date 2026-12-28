@@ -10,17 +10,22 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fields from "../docs/agreement-fields.mjs";
+import fieldsFounding from "../docs/agreement-fields-founding.mjs";
 import fieldsV12 from "../docs/agreement-fields-v1.2.mjs";
 
 // Every version anyone could have signed, so an older signature is rebuilt on the PDF it was made on.
-const VERSIONS = { [fieldsV12.version]: fieldsV12, [fields.version]: fields };
+const VERSIONS = { [fieldsV12.version]: fieldsV12, [fields.version]: fields, [fieldsFounding.version]: fieldsFounding };
 
-export const AGREEMENT = { version: fields.version, file: fields.file, sha256: fields.sha256, pages: fields.pages };
+const meta = (f) => ({ version: f.version, file: f.file, sha256: f.sha256, pages: f.pages });
+export const AGREEMENT = meta(fields);
+// Pay-after-results version for the first three clients (scripts/founding_agreement.py).
+export const FOUNDING_AGREEMENT = meta(fieldsFounding);
+export const unsignedPdf = (agreement) => readFile(find("docs", agreement.file));
 export const EDIFY_SIGNER = () => ({ name: process.env.EDIFY_SIGNER_NAME || "Cole Gorham", title: process.env.EDIFY_SIGNER_TITLE || "President" });
 export const TZ = () => process.env.EDIFY_TZ || "America/Chicago";
 
-export const consentText = (company) =>
-  `I have read the EDIFY Client Services Agreement (version ${AGREEMENT.version}). I am authorized to sign it for ${company || "the Client"}, ` +
+export const consentText = (company, version = AGREEMENT.version) =>
+  `I have read the EDIFY Client Services Agreement (version ${version}). I am authorized to sign it for ${company || "the Client"}, ` +
   `and I agree to it, including the 30-Day Payback Guarantee and its conditions in Section 6. ` +
   `I agree to sign electronically, and the name I typed is my signature.`;
 
