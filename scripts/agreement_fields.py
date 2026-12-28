@@ -5,7 +5,7 @@ anchor strings like \\n1\\ on each blank line. This finds them and writes their 
 netlify/functions/docs/agreement-fields.mjs, so netlify/functions/lib/agreement.mjs can stamp the signer's details on the right lines.
 
 Run whenever the agreement PDF changes (then also run scripts/sync_agreement.py):
-    python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.2.pdf
+    python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.3.pdf
 """
 import hashlib, json, pathlib, re, shutil, sys
 
@@ -22,7 +22,7 @@ def main(src):
     src = pathlib.Path(src)
     m = re.search(r"v(\d+(?:\.\d+)*)", src.name)
     if not m:
-        sys.exit("PDF name must include the version, e.g. EDIFY_Client_Agreement_v1.2.pdf")
+        sys.exit("PDF name must include the version, e.g. EDIFY_Client_Agreement_v1.3.pdf")
     version = m.group(1)
     OUT.mkdir(parents=True, exist_ok=True)
     dst = OUT / f"EDIFY_Client_Agreement_v{version}.pdf"
@@ -49,4 +49,4 @@ def main(src):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.2.pdf")
+    main(sys.argv[1] if len(sys.argv) > 1 else "/mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.3.pdf")

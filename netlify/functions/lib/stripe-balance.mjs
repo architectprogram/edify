@@ -1,4 +1,4 @@
-// Sends the $1,500 balance invoice automatically after a deposit checkout.
+// Sends the $2,500 balance invoice automatically after a deposit checkout.
 // Called from stripe-webhook.mjs on checkout.session.completed.
 //
 // Netlify env:
@@ -7,10 +7,15 @@
 //   BALANCE_DUE_DAYS      (optional) default 14
 //   STRIPE_AUTOMATIC_TAX  (optional) "on" once Stripe Tax has a head office address
 //
-// Identifies the deposit by price lookup_key "transformation_deposit" and bills the
-// price with lookup_key "transformation_balance", so the same code works in test and live.
+// Identifies the deposit by its price lookup_key and bills the matching balance price below,
+// so the same code works in test and live. The first pair is the $3,000 program sold before
+// December 27, 2026: anyone who paid that $1,500 deposit still gets a $1,500 balance.
 // Every write uses an idempotency key from the session id, so webhook retries are safe.
 const API = "https://api.stripe.com/v1";
+const BALANCE_FOR = {
+  transformation_deposit: "transformation_balance",
+  transformation_deposit_2500: "transformation_balance_2500",
+};
 
 function form(obj, prefix = "", out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -38,12 +43,12 @@ export async function sendBalanceInvoice(session) {
   try {
     if (!session?.id || !session.customer) return { ok: false, skipped: "no session customer" };
     const items = await stripe("GET", `/checkout/sessions/${session.id}/line_items?expand[]=data.price`);
-    const isDeposit = (items.data || []).some((li) => li.price?.lookup_key === "transformation_deposit");
-    if (!isDeposit) return { ok: false, skipped: "not a deposit checkout" };
+    const balanceKey = (items.data || []).map((li) => BALANCE_FOR[li.price?.lookup_key]).find(Boolean);
+    if (!balanceKey) return { ok: false, skipped: "not a deposit checkout" };
 
-    const prices = await stripe("GET", "/prices?lookup_keys[]=transformation_balance&active=true");
+    const prices = await stripe("GET", `/prices?lookup_keys[]=${balanceKey}&active=true`);
     const balance = prices.data?.[0];
-    if (!balance) throw new Error("no active price with lookup_key transformation_balance");
+    if (!balance) throw new Error(`no active price with lookup_key ${balanceKey}`);
 
     const days = parseInt(process.env.BALANCE_DUE_DAYS || "14", 10);
     const company = (session.custom_fields || []).find((f) => /company/i.test(f.key || ""))?.text?.value || "";
