@@ -12,14 +12,14 @@ export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans
 <p style="margin-top:28px">EDIFY<br><span style="color:#5d6169">Edify Construction Services · Better systems. Stronger relationships.</span></p></div></div>`;
 export const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="background:#E3262F;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">${esc(label)}</a></p>`;
 
-export function welcomeEmail({ name, email, amount, sessionId, portalLink, founding = false }) {
+export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
   const first = String(name || "").trim().split(/\s+/)[0];
   const link = portalLink || `${SITE}/portal/`;
   const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 500000 ? "deposit" : "payment"}` : "your deposit";
   return {
     subject: "You're in. Set up your EDIFY client portal",
     html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
-<p>Welcome to <b>The 30-Day Estimating Transformation</b>. ${founding ? "You're one of our first three founding clients, so there's nothing to pay today" : `We received ${esc(paid)}`}, and we're genuinely excited to build this with you and your team.</p>
+<p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
 <p>Everything happens in your <b>client portal</b>. Tap the button below to choose your password; after that you sign in at ${SITE}/portal/ with your email and password. Inside you'll find three quick tasks:</p>
 <ol>
 <li><b>Upload your 20 best jobs</b> as .esx files. They set your baseline, and we build up to 25 custom macros from them.</li>
@@ -31,7 +31,7 @@ ${btn(link, "Set up my portal")}
 <p><b>What happens next</b></p>
 <ul>
 <li>Your signed client agreement was emailed to you when you signed. A copy is in your portal under Documents.</li>
-<li>${founding ? "You pay the $5,000 fee after your 30-day Payback Score shows at least $5,000. If you do the work and it doesn't, you owe nothing. Sections 4 to 6 of your agreement have the details." : "Stripe emails you a separate invoice for the $2,500 balance, due before training Day 1."}</li>
+<li>Stripe emails you a separate invoice for the $2,500 balance, due before training Day 1.</li>
 <li>Before Day 1: we build your macros and your personal plan.</li>
 <li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
 <li>Days 1 to 3: live virtual training by video call (Quality, Profit, Speed). Then 30 days of practice with weekly video reviews.</li>

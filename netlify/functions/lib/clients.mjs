@@ -17,7 +17,6 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
     team: [],                                   // extra sign-in emails for the client's estimators
     deposit: { paid: false, at: null, amount: 0, session: null },
     agreement: { status: "sent", at: null },    // "sent" | "signed"
-    founding: false,                            // pays the full fee after results (agreement v1.3F), no deposit
     files: [],                                  // { id, name, size, kind: "job"|"scorecard", chunks, uploadedAt }
     jobsDone: false,                            // client says "that's all my jobs"
     scorecard: { status: "not started", rows: [], fileIds: [], submittedAt: null },
@@ -86,7 +85,7 @@ export function tasksFor(c, jobCount = 0) {
   const scoreFile = c.files.some((f) => f.kind === "scorecard");
   const onboarding = [
     { id: "agreement", title: "Sign your client agreement", detail: c.agreement.status === "signed" ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is under Documents.` : "Sign online at edifyconstructionservices.com/start/ before your deposit.", done: c.agreement.status === "signed" },
-    ...(c.founding ? [] : [{ id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid }]),
+    { id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid },
     { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. These set your baseline, and we build up to 25 custom macros from them.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
     { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `The numbers for the same ${SCORECARD_ROWS} jobs you upload. These set your baseline.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
     { id: "day1", title: "Schedule your Day 1", detail: "Pick the start of your 3 live virtual training days (1 hour a day).", done: !!c.day1.at },
@@ -213,9 +212,9 @@ export function payback(c, jobs, today = new Date()) {
   const reviewsDone = (c.reviews || []).filter((r) => r.done).length;
   const dayN = start ? Math.floor((new Date(today.toISOString().slice(0, 10)) - new Date(start)) / 86400000) + 1 : null;
   const conditions = [
-    ...(c.founding ? [] : [{ id: "paid", label: "Fee paid in full", ok: c.balancePaid === true ? true : null, note: "Mark when the $2,500 balance is paid" }]),
+    { id: "paid", label: "Fee paid in full", ok: c.balancePaid === true ? true : null, note: "Mark when the $2,500 balance is paid" },
     { id: "training", label: "Estimators attended all three bootcamp hours", ok: c.trainingAttended === true ? true : c.trainingAttended === false ? false : null },
-    { id: "jobs", label: `At least ${PAYBACK.minJobs} qualifying jobs logged, Day 1 to Day 30`, ok: q.length >= PAYBACK.minJobs ? true : c.founding ? null : false, note: `${q.length} logged${c.founding ? ". Fewer is fine if they logged every one they had (5(c))" : ""}` },
+    { id: "jobs", label: `At least ${PAYBACK.minJobs} qualifying jobs logged, Day 1 to Day 30`, ok: q.length >= PAYBACK.minJobs, note: `${q.length} logged` },
     { id: "late", label: `Every qualifying job logged within ${PAYBACK.logWithinHours} hours of sending`, ok: late.length === 0, note: late.length ? `${late.length} late` : "none late" },
     { id: "reviews", label: "Every weekly review attended (or rescheduled 24 h ahead)", ok: reviewsDone >= (c.reviews || []).length ? true : null, note: `${reviewsDone} of ${(c.reviews || []).length} marked done` },
     { id: "baseline", label: "Baseline sent in writing before Day 1", ok: B.locked && (!start || String(B.sentAt).slice(0, 10) <= start) ? true : B.locked ? false : null },
@@ -226,7 +225,7 @@ export function payback(c, jobs, today = new Date()) {
     day30Hours, hoursPerEstimate, hoursSaved, hoursValue, verifiedAdded: added, profitFound, signedValue, closeGP,
     score, target: PAYBACK.target, passes: score !== null ? score >= PAYBACK.target : null,
     capacityHours: hoursSaved, conditions,
-    deadlines: start && !c.founding ? { refundBy: addDays(start, PAYBACK.refundRequestDay - 1), extensionRefundBy: addDays(start, PAYBACK.extensionRequestDay - 1) } : null,
+    deadlines: start ? { refundBy: addDays(start, PAYBACK.refundRequestDay - 1), extensionRefundBy: addDays(start, PAYBACK.extensionRequestDay - 1) } : null,
     rate: PAYBACK.hourRate,
   };
 }

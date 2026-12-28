@@ -77,7 +77,7 @@
           <label class="check"><input type="checkbox" id="blConf"> Client confirmed it (silence by Day 1 also counts)</label>
           <div class="inline"><button class="btn sm" type="button" id="blSave">Save baseline</button></div></div>
         <div><h3>2. Conditions (6(e))</h3><div id="cond"></div>
-          <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="balPaid"> <span id="balLabel">$2,500 balance paid</span></label><label>Estimators attended all 3 bootcamp hours<select id="trained"><option value="">Not yet known</option><option value="1">Yes</option><option value="0">No</option></select></label></div>
+          <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="balPaid"> $2,500 balance paid</label><label>Estimators attended all 3 bootcamp hours<select id="trained"><option value="">Not yet known</option><option value="1">Yes</option><option value="0">No</option></select></label></div>
           <div class="inline"><button class="btn sm ghost" type="button" id="condSave">Save conditions</button></div></div>
       </div>
       <h3>3. Payback Score</h3><div class="tw"><table class="t" id="score"></table></div>
@@ -131,7 +131,7 @@ async function loadDetail(id){try{D=await api('admin/client?id='+encodeURICompon
 function renderDetail(){
   const c=D.client;
   $('#dName').textContent=c.company||c.name||c.email;
-  $('#dSub').textContent=`${c.founding?'Founding client, pays after results · ':''}${c.name||''} · ${c.email}${c.phone?' · '+c.phone:''}${c.team.length?' · team: '+c.team.join(', '):''}${D.programDay&&D.programDay>0?` · Day ${D.programDay} of 30`:''}`;
+  $('#dSub').textContent=`${c.name||''} · ${c.email}${c.phone?' · '+c.phone:''}${c.team.length?' · team: '+c.team.join(', '):''}${D.programDay&&D.programDay>0?` · Day ${D.programDay} of 30`:''}`;
   $('#export').href='/api/portal/admin/export?id='+c.id;$('#asClient').href='/portal/?client='+c.id;
   $('#dTasks').innerHTML=[...D.tasks.onboarding,...D.tasks.program].map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div></div></div>`).join('');
   $('#agrInfo').innerHTML=c.agreement.signatureId?`Signed online by ${esc(c.agreement.by||'')} on ${when(c.agreement.at)} · <a href="/api/portal/agreement.pdf?client=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Signed PDF</a>`:c.agreement.status==='signed'?'Marked signed by EDIFY (no online signature on file).':'Not signed yet. Send them <a href="/start/" target="_blank" rel="noopener">edifyconstructionservices.com/start/</a> to sign online.';
@@ -160,7 +160,7 @@ function renderPay(){
   const P=D.payback,B=P.baseline,pb=D.proposedBaseline,c=D.client,ov=c.baseline||{};
   const row=(k,l,u,from)=>`<tr><td>${l}</td><td class="num muted">${pb[k]===null||pb[k]===undefined?'–':fmt(pb[k])+u}<br><small>${from}</small></td><td><input data-bl="${k}" type="number" step="any" min="0" value="${ov[k]??''}" placeholder="${pb[k]===null||pb[k]===undefined?'':fmt(pb[k])}" style="min-height:34px;width:110px;padding:4px 8px;font-size:14px"></td><td class="num"><b>${B[k]===null?'–':fmt(B[k])+u}</b></td></tr>`;
   $('#bl').innerHTML='<thead><tr><th>Baseline item (6(b))</th><th class="num">From their data</th><th>Override</th><th class="num">Used</th></tr></thead><tbody>'+row('hours','(1) Median hours per estimate',' hrs','median of the 20 jobs')+row('margin','(2) Gross margin',' %','client figure')+row('monthlyGP','(3) Monthly gross profit','','client figure, $')+row('qc','(4) QC Checklist score on 3 of the 20','','EDIFY scores')+'</tbody>';
-  $('#blSent').checked=!!ov.sentAt;$('#blConf').checked=!!ov.confirmedAt;$('#balPaid').checked=!!c.balancePaid;$('#balLabel').textContent=c.founding?'$5,000 fee paid (after results)':'$2,500 balance paid';$('#trained').value=c.trainingAttended===true?'1':c.trainingAttended===false?'0':'';
+  $('#blSent').checked=!!ov.sentAt;$('#blConf').checked=!!ov.confirmedAt;$('#balPaid').checked=!!c.balancePaid;$('#trained').value=c.trainingAttended===true?'1':c.trainingAttended===false?'0':'';
   const ic=o=>o===true?'<span class="pill green">met</span>':o===false?'<span class="pill red">not met</span>':'<span class="pill">open</span>';
   $('#cond').innerHTML=P.conditions.map(x=>`<div class="task" style="padding:8px 0"><div>${ic(x.ok)}</div><div><b style="font-size:15px">${esc(x.label)}</b><span>${esc(x.note||'')}</span></div><div></div></div>`).join('');
   const W=P.window,r=(l,v,how)=>`<tr><td>${l}</td><td class="num"><b>${v}</b></td><td class="muted">${how}</td></tr>`;
@@ -171,8 +171,8 @@ function renderPay(){
     +r('A. Hours saved value',money(P.hoursValue),`hours saved × $${P.rate} fixed rate`)
     +r('B. Profit found',money(P.profitFound),`${money(P.verifiedAdded)} verified added items × ${B.margin===null?'–':fmt(B.margin)}% baseline margin`)
     +r('C. Added gross profit from closes',money(P.closeGP),`${money(P.signedValue)} signed × margin − ${money(B.monthlyGP)} monthly baseline (never below 0)`)
-    +`<tr><td><b>Payback Score (A + B + C)</b></td><td class="num"><b style="font-size:20px;color:${P.passes===null?'inherit':P.passes?'var(--ok)':'var(--rose)'}">${money(P.score)}</b></td><td>${P.passes===null?'Incomplete: fill the baseline first':P.passes?`<span class="pill green">$5,000 or more: ${c.founding?'their $5,000 fee is due once the score is confirmed':'no refund owed'}</span>`:`<span class="pill red">Under $5,000: ${c.founding?'no fee due if every condition is met':'refund owed only if every condition is met'}</span>`}</td></tr></tbody>`;
-  $('#payNote').textContent=(c.founding?'Founding client: email them the score and worksheet within 10 business days after Day 30. They have 5 business days to point out errors. If the confirmed score is $5,000 or more, send a $5,000 Stripe invoice due in 7 days. ':P.deadlines?`If under $5,000 and every condition is met, the client may request a refund by ${when(P.deadlines.refundBy)} (Day 44), or take the free 30-day Extension and request by ${when(P.deadlines.extensionRefundBy)} (Day 65). `:'')+`Capacity shown, not counted: ${P.capacityHours===null?'–':fmt(P.capacityHours)} estimator hours freed up.`;
+    +`<tr><td><b>Payback Score (A + B + C)</b></td><td class="num"><b style="font-size:20px;color:${P.passes===null?'inherit':P.passes?'var(--ok)':'var(--rose)'}">${money(P.score)}</b></td><td>${P.passes===null?'Incomplete: fill the baseline first':P.passes?'<span class="pill green">$5,000 or more: no refund owed</span>':'<span class="pill red">Under $5,000: refund owed only if every condition is met</span>'}</td></tr></tbody>`;
+  $('#payNote').textContent=(P.deadlines?`If under $5,000 and every condition is met, the client may request a refund by ${when(P.deadlines.refundBy)} (Day 44), or take the free 30-day Extension and request by ${when(P.deadlines.extensionRefundBy)} (Day 65). `:'')+`Capacity shown, not counted: ${P.capacityHours===null?'–':fmt(P.capacityHours)} estimator hours freed up.`;
 }
 $('#blSave').onclick=()=>{const b={sent:$('#blSent').checked,confirmed:$('#blConf').checked};$$('[data-bl]').forEach(i=>b[i.dataset.bl]=i.value);update({baseline:b},'Baseline saved')};
 $('#condSave').onclick=()=>update({balancePaid:$('#balPaid').checked,trainingAttended:$('#trained').value===''?null:$('#trained').value==='1'},'Conditions saved');

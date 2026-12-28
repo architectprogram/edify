@@ -69,15 +69,6 @@ python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source         
 ```
 A new version number means a new PDF file name; `agreement_fields.py` picks the version from it. Old signatures keep their own version on record.
 
-### Founding clients (pay after results)
-
-The first three clients can sign v1.3F of the agreement: the same $5,000, nothing due at signing, and the full fee due only when the confirmed Payback Score is $5,000 or more. It is off until `FOUNDING_CODE` (12+ characters) is set in Netlify; then send that client `https://edifyconstructionservices.com/start/?founding=<code>`. The code is checked on the server, the terms aren't on any public page, and signing closes after three companies. There is no Stripe checkout: the client gets a signed copy and a welcome email with their portal link. The invoice after results is sent by hand from the Stripe Dashboard, then ticked as paid in `/portal/admin/`.
-
-v1.3F is generated from the standard agreement. When `make_agreement.py` changes, rebuild it too:
-```
-python3 scripts/founding_agreement.py /mnt/project-files/client-docs/source
-```
-
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
