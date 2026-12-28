@@ -1,6 +1,6 @@
 // Changes to one Second Chair job. No storage in here, so the portal and the preview page behave the same.
 import { strip, LIMITS, SECTIONS, ACTIONS } from "./brain.mjs";
-import { KEEP, called } from "../../../../site/portal/desk/logic.js";
+import { KEEP, called, cash } from "../../../../site/portal/desk/logic.js";
 
 export const now = () => new Date().toISOString();
 const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
@@ -50,6 +50,17 @@ export function applyPatch(j, p) {
     if ("op" in p.budget) { const n = num(p.budget.op); if (n !== "" && n <= 90) B.op = n; else delete B.op; }
     (j.numbers ||= {}).pmBudget = Object.values(B.rows).some((r) => r.labor || r.material || r.bid);
   }
+  // The bottom line on this job: what it'll cost, who pays, what it really cost, and what's come in. brief() never carries any of it.
+  const amount = (v) => { const n = cash(v); return n === null || n >= 1e7 ? "" : n; }, dated = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") && !Number.isNaN(Date.parse(v)) ? v : "");
+  if ("cost" in p) j.cost = amount(p.cost);
+  for (const [k, ok] of [["pays", ["homeowner", "insurance"]], ["owes", ["homeowner", "insurance", "mortgage"]]]) if (k in p) j[k] = ok.includes(p[k]) ? p[k] : "";
+  if ("billedAt" in p) j.billedAt = dated(p.billedAt);
+  if ("done" in p) {
+    if (!p.done || typeof p.done !== "object") delete j.done;
+    else { const d = p.done, w = d.plan && typeof d.plan === "object" ? d.plan : null; j.done = { at: j.done?.at || now(), ...Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, amount(d[k])])), plan: j.done?.plan || (w && { ...Object.fromEntries(["cost", "labor", "material", "sub"].map((k) => [k, amount(w[k]) || 0])), from: w.from === "typed" ? "typed" : "budget" }) || null }; }
+  }
+  if (p.payment) { const n = amount(p.payment.amount); if (n > 0) j.pay = [...(j.pay || []), { id: "p" + (Math.max(0, ...(j.pay || []).map((x) => +x.id.slice(1))) + 1), at: dated(p.payment.at) || now().slice(0, 10), amount: n }].slice(-60); }
+  if (p.dropPay) j.pay = (j.pay || []).filter((x) => x.id !== p.dropPay);
   if (p.dropLine) { j.added = (j.added || []).filter((x) => x.id !== p.dropLine); delete j.marks[p.dropLine]; }
   if (p.agree) { for (const l of j.scope?.lines || []) if (!j.marks[l.id]) j.marks[l.id] = "in"; j.agreedAt = now(); }
   if (p.fixed) { j.fixed ||= {}; for (const [id, v] of Object.entries(p.fixed).slice(0, 20)) if (/^q\d{1,2}$/.test(id)) j.fixed[id] = !!v; }

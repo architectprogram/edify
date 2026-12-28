@@ -193,7 +193,7 @@ export function find(jobs, q) {
 // ---------- the company: its name on the paper, and what it keeps from each trade ----------
 // Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
 export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
-const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43 };
+const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43, books: {}, run: {}, runPass: {} };
 export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
 export function patchCo(c, p) {
   const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
@@ -206,7 +206,21 @@ export function patchCo(c, p) {
   if ("zip" in p) { const z = String(p.zip ?? "").trim(); if (/^(\d{5})?$/.test(z)) o.zip = z; }
   if ("goal" in p) { const n = Number(String(p.goal).replace(/[$,\s]/g, "")); o.goal = n > 0 && n < 1e9 ? n : ""; }
   for (const k of ["material", "op", "sub", "target"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
+  if (p.books && typeof p.books === "object") o.books = patchBooks(o.books, p.books);
+  // What running over has taught us, and only after a yes: plan on this much more. k is labor, material, sub or all.
+  if (p.run && ["labor", "material", "sub", "all"].includes(p.run.k)) { const n = Number(p.run.pct); if (Number.isFinite(n) && Math.abs(n) <= 100) o.run = { ...o.run, [p.run.k]: Math.round(n) }; }
+  if (p.runPass && ["labor", "material", "sub", "all"].includes(p.runPass.k) && +p.runPass.n > 0) o.runPass = { ...o.runPass, [p.runPass.k]: Math.round(+p.runPass.n) };
   if (p.keep && typeof p.keep === "object") for (const [k, v] of Object.entries(p.keep)) if (Object.hasOwn(KEEP, k)) { const n = pct(v); if (n !== null) o.keep = { ...o.keep, [k]: n }; }
+  return o;
+}
+// "1.2m", "$400k" and "1,200,000" all count. Blank, or null when it isn't an amount.
+export function cash(v) { const t = String(v ?? "").toLowerCase().replace(/[$,\s]/g, ""), m = t.match(/^(\d*\.?\d+)(k|m|mil|million|thousand)?$/); if (!t) return ""; if (!m) return null; const n = m[1] * (/^m/.test(m[2] || "") ? 1e6 : m[2] ? 1e3 : 1); return n < 1e10 ? Math.round(n * 100) / 100 : null; }
+// A year of the business, typed by the owner: money.js turns it into their floor. Never sent to the AI.
+function patchBooks(b, p) {
+  const o = { ...(b || {}) }; delete o.share; delete o.inJob;
+  for (const k of ["sales", "direct", "over", "wage"]) if (k in p) { const n = cash(p[k]); if (n !== null) o[k] = n; }
+  for (const [k, max] of [["want", 60], ["burden", 150]]) if (k in p) { const t = String(p[k] ?? "").replace(/[%\s]/g, ""), n = Number(t); if (t === "") o[k] = ""; else if (n >= 0 && n <= max) o[k] = Math.round(n * 10) / 10; }
+  if (p.sort && typeof p.sort === "object") for (const k of ["owner", "boss", "trucks", "gear", "taxes"]) { const x = p.sort[k]; if (!x || typeof x !== "object") continue; const was = o.sort?.[k] || {}, amt = "amt" in x ? cash(x.amt) : was.amt ?? ""; o.sort = { ...o.sort, [k]: { in: ["job", "over", "none"].includes(x.in) ? x.in : was.in || "", amt: amt === null ? was.amt ?? "" : amt } }; }
   return o;
 }
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

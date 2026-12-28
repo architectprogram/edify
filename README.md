@@ -77,7 +77,7 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 An AI partner for the estimator, from the front door to the signature. Page: `/portal/desk/`. API: `/api/desk/*`.
 **Off for every client until an admin turns it on** (Admin preview of a client, then Second Chair, then "EDIFY only").
 
-Two pages, **Job Board** (last name, first name, address, scope price; a row opens the job file with every deliverable and its PDF) and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
+Three pages, **Job Board** (last name, first name, address, scope price; a row opens the job file with every deliverable and its PDF) **Money** (the company's bottom line) and **Your way**, plus **Find** (the `/` key), which searches every walkthrough, note, scope, item and handoff.
 
 Homeowner name and address live in their own fields (`owner`) and never go to the AI. `cover()` in `site/portal/desk/logic.js` swaps them, plus phones, emails and claim numbers, for stand-ins before any prompt is written, and `finish()` puts the names back. It can't catch a misspelled name or somebody else's name, so the form has a "See what it reads" preview.
 
@@ -89,6 +89,14 @@ Homeowner name and address live in their own fields (`owner`) and never go to th
 
 "I sent it" asks for the total and the minutes, and fills in the rest. That feeds the client's metric log and the numbers beside the job list (close rate x average job / hours per estimate). **Your way** holds the paper, the shares kept (`deskrhythm/<clientId>/company`), and everything it has learned about how this estimator works. Fixing an item is what teaches it; filling in a missing size isn't. Nothing is shared between companies.
 After it's sent, **Write them a text** drafts a homeowner check-in in the estimator's own voice (`nudge`). They copy it and send it themselves. The adjuster read-through and messages (`read`, `send`, `reply`) still work in the API but have no screen since Dec 26 2026.
+
+**The bottom line** (`money.js` is the math, `moneyview.js` the screens). Plain arithmetic, never sent to the AI and never on a PDF:
+
+- **Your number**: overhead share = a year of overhead / a year of sales. Lowest safe price = job cost / (1 - share). Price that keeps a profit = job cost / (1 - share - profit). Five costs that hide in the books (owner's pay, supervisors, trucks, equipment, payroll tax) are each placed in job costs, overhead or neither, so none is counted twice or missed. At 100% or more it says so instead of showing a price.
+- **Floor check** on every job, from the budget or one typed cost. A budget with an empty trade is never called a cost. On insurance work it is a private check and never says to raise the price.
+- **Close it out**: what labor, material and subs really cost, beside the plan kept from that day. Three jobs running the same way asks to plan on it (`runovers`, the middle one of the three).
+- **Money owed**: signed jobs that are billed or finished, who owes, how many days.
+- Sales, overhead and the owner's pay show only on the owner's sign-in (`coFor` in `desk-api.mjs`). Team sign-ins get the share, so the floor still works for them.
 
 **The welcome** (`welcome()` in `desk.js`): the first time a client opens the Job Board it asks who they are, five questions, their goal and their zip code, while `street.js` builds a house behind it and `city.js` rises out of it into their city. It saves as it goes, sets `welcomed` and `met` on the company record, never shows to an EDIFY admin, and can be run again from Your way. A company with `welcomed` but no `met` saw the older questions, so it gets the five once.
 
@@ -125,6 +133,6 @@ It keeps learning without being asked (`logic.js`). `notices` counts their answe
 
  It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
 
-- Tests: `node --test test/desk.test.mjs`
+- Tests: `node --test test/desk*.test.mjs`
 - Hard walkthroughs against the live AI: `ANTHROPIC_API_KEY=... node scripts/desk-eval.mjs` (run this before the first client uses it)
 - The page the owner opens on claude.ai (same code, no server, starts empty): `node scripts/desk-preview.mjs`, output in `dist/desk-preview`

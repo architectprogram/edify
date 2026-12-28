@@ -9,6 +9,7 @@ import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
+import { yourNumber } from "../../site/portal/desk/money.js";
 import { STEPS, allJobs, slim, getJob, saveJob, createJob, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, saveRhythm, getCo, saveCo, shapeCo } from "./lib/desk/jobs.mjs";
 
 export const config = { path: "/api/desk/*" };
@@ -45,9 +46,12 @@ export default async (req) => {
     return json({ desk: c.desk });
   }
   const open = deskOpen(c);
+  // The totals behind their number (sales, overhead, the owner's pay) are for the owner's sign-in. An estimator gets the share, so the floor still works on every job.
+  const owner = admin || String(who.email).toLowerCase() === String(c.email).toLowerCase();
+  const coFor = (raw) => { const v = shapeCo(raw, c.company); if (owner) return v; const n = yourNumber(v); return { ...v, books: n ? { share: n.share, want: n.want * 100, sort: Object.fromEntries(Object.entries(v.books.sort || {}).map(([k, x]) => [k, { in: x.in }])) } : { closed: true } }; };
   if (route === "home" && !post) {
     const [jobs, u, r, co] = open || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id), getCo(c.id)]) : [[], { runs: 0 }, null, null];
-    return json({ open, admin, desk: c.desk || null, company: c.company, co: shapeCo(co, c.company), ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
+    return json({ open, admin, desk: c.desk || null, company: c.company, co: coFor(co), ready: aiReady(), team: c.team || [], jobs: jobs.map(slim), rhythm: r && rhythmView(r), use: { runs: u.runs, of: MONTHLY_RUNS() } });
   }
   if (!open && !admin) return err("Second Chair isn't on for your account. Message EDIFY to turn it on.", 403);
 
@@ -68,7 +72,7 @@ export default async (req) => {
     try { await start(c.id, r.id, origin); } catch (e) { console.error("Second Chair start", e.message); return err("Second Chair didn't start. Your work is saved. Try again.", 502); }
     return json({ run: r.id, removed });
   };
-  if (route === "company") return json({ co: shapeCo(await saveCo(c.id, patchCo(await getCo(c.id), b.patch && typeof b.patch === "object" ? b.patch : {})), c.company) });
+  if (route === "company") { const p = b.patch && typeof b.patch === "object" ? { ...b.patch } : {}; if (!owner) delete p.books; return json({ co: coFor(await saveCo(c.id, patchCo(await getCo(c.id), p))) }); }
   if (route === "rhythm") return json({ rhythm: rhythmView(await saveRhythm(c.id, patchRhythm(await getRhythm(c.id), b.patch && typeof b.patch === "object" ? b.patch : {}))) });
   const j = await getJob(c.id, b.id); if (!j) return err("Job not found", 404);
 
