@@ -72,6 +72,8 @@ A new version number means a new PDF file name; `agreement_fields.py` picks the 
 ## Price
 $2,500: $1,250 at checkout, $1,250 on completion. "75% off" is measured against the $10,000 full price and is for the first ten clients only. The Stripe payment link stops after ten completed checkouts. When it does, raise the price to $10,000 everywhere, or take the 75% line off the site.
 
+"10 spots left" on the home and signing pages comes from `/api/spots`: ten, minus clients whose deposit was paid at live Stripe checkout. Test checkouts and clients added by hand don't count. After a refund, or a real-card test, set that client's deposit to "Not paid" in `/portal/admin/`.
+
 ## Agreement page
 
 `site/legal/agreement/` must say exactly what the signed PDF says (see above). The portal's Payback Score (`payback()` in `netlify/functions/lib/clients.mjs`) implements Section 6: baseline from the 20 uploaded jobs plus the client's margin and monthly gross profit, estimator time at a fixed $50/hr, qualifying jobs $5K to $100K water, fire or mold, Day 1 to Day 30.
