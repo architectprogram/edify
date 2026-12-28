@@ -145,6 +145,8 @@ Walkthrough text is erased 90 days after a job is signed or lost, or any time fr
 
 It keeps learning without being asked (`logic.js`). `notices` counts their answers: the same yes or no three jobs running becomes a question on Your way, and a no isn't raised again until three more jobs say the same. `lookBack` sends the three sent estimates most like the new job, and `pastFixes` the last eight jobs' corrections, both without names or addresses. `known` swaps their ballpark numbers for real ones after five jobs. `gap` names the size that keeps getting left behind on walks. Learning from edits and from similar past work follows [CIPHER](https://arxiv.org/pdf/2404.15269).
 
+**What every client starts with** (`lib/desk/starter.mjs`): rules EDIFY approved on its own training jobs, on top of the base method. A client's own rules are marked `theirs` and win. To add to it: save the training company's rhythm record as JSON (and its jobs, so names can be caught), then `node scripts/desk-starter.mjs rhythm.json [jobs.json] [--names "Acme Restoration,Smith"]`. It lists each approved rule as ready or held back and why (`shipCheck`: names, addresses, prices, contact details, coverage talk, anything out of Xactimate). `--add r1,r2` adds the ones picked. Read each one first: a check can't tell that a rule only fits one house. Answers from the welcome and the training jobs themselves never go along. Test a new set on jobs it has never seen before it ships.
+
  It is instructions and examples sent with each request, not a trained model. `lib/desk/trades.mjs` is general building knowledge, written from scratch.
 
 - Tests: `node --test test/desk*.test.mjs`

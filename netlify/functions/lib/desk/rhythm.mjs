@@ -1,12 +1,13 @@
 // EDIFY Second Chair: how one estimator works, and how it learns.
-// BASE is the EDIFY method, in the words of the Dec 2026 training interview. Each company can switch a line off, and adds its own on top.
+// BASE is the EDIFY method, in the words of the Dec 2026 training interview, plus what EDIFY's own training jobs taught it (starter.mjs). Each company can switch a line off, and adds its own on top.
 // A line is only added when a person says yes to it. No network and no storage in here.
 import { strip } from "./brain.mjs";
+import { STARTER } from "./starter.mjs";
 import { cover, PLAIN } from "../../../../site/portal/desk/logic.js";
 
 export const KINDS = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
 
-export const BASE = [
+const METHOD = [
   { id: "b1", kind: "walk", text: "Use their first name and offer to take your shoes off. Ask before the note taker runs." },
   { id: "b2", kind: "walk", text: "Let the homeowner tell the whole story first. Listen like a first responder and don't talk over them." },
   { id: "b3", kind: "walk", text: "Then say the plan: snap some pictures, shoot measurements, take a few notes, and get out of their hair. Invite them to come room by room." },
@@ -25,6 +26,8 @@ export const BASE = [
   { id: "b16", kind: "send", text: "Then tell the homeowner it went to the adjuster, and that it comes to them once the adjuster approves it. You'll be the squeaky wheel so nobody forgets about them." },
   { id: "b17", kind: "send", text: "The relationship with the adjuster comes first. On small things, work the way they like to work. Tile and countertops are the ones worth holding." },
 ];
+// Every company starts with both. What they teach it goes on top and wins.
+export const BASE = [...METHOD, ...STARTER];
 
 // The three things that really differ from one estimator to the next: who reads it first, how it's laid out, and how they sound.
 // Each answer is [what it's called, the line it adds, what it looks like]. Changing one changes what gets written, so nothing else is asked.
@@ -95,7 +98,7 @@ export function landRhythm(r, result, { from, job = "", example }) {
 // What the AI is told before it reads. A job never gets its own scope back as an example, so a second run is still a fair one.
 export function rhythmFor(r, job = "") {
   const s = shape(r); s.examples = s.examples.filter((x) => !job || x.job !== job);
-  return { taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id]), ...s.rules].map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
+  return { taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id] && !s.rules.some((x) => same(x.text, b.text))).map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), ...s.rules.map(({ kind, text }) => ({ when: KINDS[kind], rule: text, theirs: true }))], examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
 // What the screen shows. The EDIFY method and the words behind each answer stay on the server: a client sees their own rules, never ours.
 export const rhythmView = (r, all_ = false) => {
