@@ -20,7 +20,7 @@ test("reads rooms, lines and notes, and checks itself against the PDF's own tota
 test("line numbers mark the change order, and the budget follows", () => {
   const f = S.readScope(page()); assert.deepEqual([...S.picks("3 on", f.lines)], [3]); assert.deepEqual([...S.picks("1, 2-3", f.lines)], [1, 2, 3]); assert.equal(S.picks("the tile", f.lines), null);
   const b = S.budgetFrom({ ...f, lines: f.lines.map((l) => ({ ...l, own: l.n === 3 })) }); assert.ok(b.rows.Tile.home); assert.ok(!b.rows.Drywall.home);
-  const j = kept(f, { budget: { rows: S.budgetFrom(f).rows, op: f.rate } }), B = L.budget(j, null); assert.ok(Math.abs(B.price - (f.got - f.tax)) < 3, String(B.price));
+  const j = kept(f, { budget: { rows: S.budgetFrom(f).rows, op: f.rate } }), B = L.byTrade(j, null); assert.ok(Math.abs(B.price - (f.got - f.tax)) < 3, String(B.price));
 });
 
 test("the approved scope stays on the job, gets cleaned, comes off, and never goes to the AI", () => {
@@ -30,8 +30,9 @@ test("the approved scope stays on the job, gets cleaned, comes off, and never go
   applyPatch(j, { final: null }); assert.equal(j.final, undefined);
 });
 
-test("sales tax isn't money made, and typing a new price forgets it", () => {
-  const j = kept(S.readScope(page())); assert.equal(M.workPrice(j), M.fullPrice(j) - 10); applyPatch(j, { price: "3000" }); assert.equal(j.tax, undefined); assert.equal(M.workPrice(j), 3000);
+test("the whole total is budgeted, tax and all, and typing a new price forgets the tax", () => {
+  const j = kept(S.readScope(page())); assert.equal(j.tax, 10); assert.equal(M.budgetOf(j, null).budget, 1237); assert.equal(M.shareOut(j, null).reduce((a, t) => a + t.budget, 0), 0, "no rows yet"); applyPatch(j, { budget: { rows: S.budgetFrom(S.readScope(page())).rows } }); assert.equal(M.shareOut(j, null).reduce((a, t) => a + t.budget, 0), 1237);
+  applyPatch(j, { price: "3000" }); assert.equal(j.tax, undefined); assert.equal(M.budgetOf(j, null).budget, 1710);
 });
 
 test("one line puts something on the bill-later list", () => {

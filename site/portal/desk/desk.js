@@ -1,8 +1,8 @@
 // Second Chair: the screen. The street behind it is street.js. Two pages, Job Board and Your way. A job is a few quick questions, then its file: estimate, budget, handoff. Data comes from an adapter (portal.js, or the preview page's own).
-import { shapeCo, isBlank, money, needs, calls, caught, sized, budget, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK, cover, called, PLAIN, laid, rowText, known, isRare, pace, oddPrice, notices, gap, MIX, cash, macrosFor, macroLine, macroLines, clockOf, clocked, spell } from "./logic.js";
-import { yourNumber, bottom, planOf, payerOf, extrasOf, runovers, moneyOut, hourOf, owed, targetOf, daysFrom } from "./money.js";
-import { big, planNow, closing, live as costing, week, isLive, stampWeek, charges, payKey, costSheet } from "./jobcost.js";
-import { tell, room, fillRoom, recap, laterFrom, splitOf, whoFrom, whoLine, walkMinutes, saidDeductible, guessTrade, notJob, logged } from "./quick.js";
+import { shapeCo, isBlank, money, needs, calls, caught, sized, byTrade, halfOf, inkOf, KEEP, nextFor, localDay, scopeNow, corrections, fit, itemsNow, itemText, itemFixes, handoffNow, handoffWords, workHours, scorecard, GOAL, BLANK, cover, called, PLAIN, laid, rowText, known, isRare, pace, oddPrice, notices, gap, MIX, cash, macrosFor, macroLine, macroLines, clockOf, clocked, spell } from "./logic.js";
+import { yourNumber, budgetOf, goalOf, payerOf, extrasOf, runovers, moneyOut, hourOf, owed, daysFrom } from "./money.js";
+import { closing, live as costing, week, isLive, stampWeek, charges, payKey, costSheet } from "./jobcost.js";
+import { tell, room, fillRoom, laterFrom, splitOf, whoFrom, whoLine, walkMinutes, saidDeductible, guessTrade, notJob, logged } from "./quick.js";
 import { readScope, budgetFrom, withParts, picks, pickText } from "./scopepdf.js";
 import { moneyview } from "./moneyview.js";
 import { street } from "./street.js";
@@ -15,7 +15,10 @@ const ASK = [["mix", "Living room"], ["reader", "Dining room"], ["style", "Bedro
 const STEPS = ["open", "meet", "look", ...ASK.map(([id]) => id), "goal", "city", "ready"];
 const LOSS = ["Water", "Fire", "Storm", "Mold", "Other"];
 const KIND = { walk: "Walking the house", scope: "Writing the scope", note: "Explaining it", send: "Sending it" };
-const TITLE = { estimate: "Estimate", check: "QC check", final: "Final scope", later: "Bill later", budget: "Budget", bottom: "Bottom line", costs: "Job costs", paid: "Getting paid", handoff: "PM handoff", walk: "Job walk", compare: "Yours and mine" };
+const TITLE = { estimate: "Estimate", check: "QC check", final: "Final scope", later: "Bill later", budget: "Budget", costs: "Job costs", paid: "Getting paid", handoff: "PM handoff", walk: "Job walk", compare: "Yours and mine" };
+// The two things this does. Every job is in one of them, and the screen always says which.
+const HALF = { write: ["Write the estimate", "Before it's approved"], run: ["Run the job", "After it's approved"] };
+const RUNS = new Set(["final", "budget", "costs", "later", "paid", "handoff"]), WRITES = new Set(["estimate", "check", "walk", "compare"]);
 const W = "Whole home";
 const THINK = {
   walk: ["Hearing their story out", "Writing down what you promised", "Going room by room, ceiling to floor", "Looking for what gets left on the table"],
@@ -34,6 +37,7 @@ export function start(io) {
   const app = $("#app");
   let H = null, J = null, tab = "file", busy = null, error = "", tick = 0, mic = null, R = null;
   let note = null, editing = "", adding = "", focus = "", copied = "", jump = "", open = new Set(); // what is open on the screen right now
+  let mode = "", want = ""; // the half they tapped over to, and the half a new job starts in
   let mpage = "", dropped = null, was = {}, bank = null, said1 = { hush: new Set() }; // which half of Money is open, what the last cost went on, the bank file being read, and what the one-line box is waiting on
   let here = [], board = "", dirty = false; // who else is in, which version of the board this is, and whether something typed isn't saved yet
   const nick = (e) => { const n = String(e || "").split("@")[0].split(/[._+-]/)[0]; return n.length < 2 || /^(info|office|admin|sales|hello|contact)$/i.test(n) ? String(e || "Someone") : n[0].toUpperCase() + n.slice(1); };
@@ -53,7 +57,7 @@ export function start(io) {
   const real = () => H.jobs.filter((j) => !isBlank(j));
 
   // ---------- the job board: every job, one line each ----------
-  const priceOf = (j) => { const b = j.price ? null : budget(j, H.co); return j.price || (b?.set ? Math.round(b.price) : 0); };
+  const priceOf = (j) => +j.price || Math.round(byTrade(j, H.co).price);
   let sort = "", order = [], lead = "";
   function home() {
     if (H.open && H.seat === false) return `<div class="body"><div class="in"><h1>All the seats are taken</h1><p class="lead">Your company's other people are using them. Ask ${esc(H.owner)} to add one for you.</p></div></div>`;
@@ -64,14 +68,16 @@ export function start(io) {
     if (!H.open && !H.admin) return `<div class="body"><div class="in"><h1>Second Chair isn't on yet</h1><p class="lead">Message EDIFY and we'll turn it on for your team.</p></div></div>`;
     const jobs = real(), left = gap(jobs), M = money(jobs), C = scorecard(jobs), n = caught(jobs), goal = +H.co?.goal || 0, quiet = needs(jobs).filter((x) => x.kind === "call");
     const rows = sort === "name" ? [...jobs].sort((a, b) => (a.name || "~").localeCompare(b.name || "~")) : sort === "price" ? [...jobs].sort((a, b) => priceOf(b) - priceOf(a)) : jobs;
-    const row = (j) => { const p = priceOf(j); return `<li><a href="#job-${j.id}" data-house="${j.id}"><b>${esc(j.name || "No name yet")}</b><em>${p ? usd(p) : "Not priced"}</em><span>${esc(j.owner?.address || "No address yet")}</span>${quiet.some((x) => x.id === j.id) ? "<i>Time to call</i>" : isLive(j) && over(j) ? `<i class="hot">${over(j)}</i>` : ""}</a></li>`; };
+    const row = (j) => { const p = priceOf(j), run = halfOf(j) === "run", L = run && costing(j, H.co), st = j.outcome === "lost" ? "Lost" : j.sentAt ? "Waiting on a yes" : ""; return `<li><a href="#job-${j.id}" data-house="${j.id}"><b>${esc(j.name || "No name yet")}</b><em>${run ? (L.budget ? `${usd(L.budget)} budget` : "No total yet") : p ? usd(p) : "Not priced"}</em><span>${esc(j.owner?.address || "No address yet")}</span>${quiet.some((x) => x.id === j.id) ? "<i>Time to call</i>" : isLive(j) && over(j) ? `<i class="hot">${over(j)}</i>` : !run && st ? `<i class="soft">${st}</i>` : ""}</a></li>`; };
+    // The board is in the same two halves as a job, so nobody mixes up a scope they're writing with a job they're running.
+    const halves = ["write", "run"].map((k) => [k, rows.filter((j) => halfOf(j) === k)]).filter(([, xs]) => xs.length);
     const by = (k, t) => `<button class="text" data-do="sort" data-v="${k}" aria-pressed="${sort === k}">${t}</button>`;
     const stat = (label, value, small = "") => `<div><dt>${label}</dt><dd><b>${value}</b>${small ? ` <span>${small}</span>` : ""}</dd></div>`;
     const stats = [goal || M.signed ? stat("Signed this month", usd(M.signed), goal ? `of ${usd(goal)}` : "") : "", M.open ? stat("Out there waiting on a yes", usd(M.open)) : "", n ? stat("Left off, then caught", plural(n, "item")) : "", C.size !== null ? stat("Average job", usd(C.size), H.co.size ? `you started at ${usd(H.co.size)}` : "") : "", C.hours !== null ? stat("Time per estimate", `${hrs(C.hours)} hr`, H.co.hours ? `you started at ${H.co.hours}` : `goal ${GOAL.hours}`) : "", C.close !== null ? stat("Jobs won", `${C.won} of ${C.decided}`, H.co.close ? `you started at ${H.co.close} of 10` : `goal ${GOAL.close * 100}%`) : "", C.found ? stat("Found by the QC check", usd(C.found)) : "", C.perHour !== null ? stat("Sales per estimating hour", usd(C.perHour)) : ""].join("");
-    order = rows.map((j) => j.id); lead = quiet[0]?.id || order[0] || "";
-    return `<div class="body"><div class="in"><div class="head"><div><h1>Job Board</h1>${where()}</div><button class="go" data-do="new">New job walk</button></div>${nudge(jobs) || (left ? `<p class="lead tip"><b>Next walk, don't leave without this: ${esc(left.what)}.</b> It got left behind on ${left.n} of your last ${left.of}.</p>` : "")}${ending()}${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
+    order = halves.flatMap(([, xs]) => xs.map((j) => j.id)); lead = quiet[0]?.id || order[0] || "";
+    return `<div class="body"><div class="in"><div class="head"><div><h1>Job Board</h1>${where()}</div><div class="starts"><button class="go" data-do="new" data-v="write">Write an estimate</button><button data-do="new" data-v="run">Run an approved job</button></div></div>${nudge(jobs) || (left ? `<p class="lead tip"><b>Next walk, don't leave without this: ${esc(left.what)}.</b> It got left behind on ${left.n} of your last ${left.of}.</p>` : "")}${ending()}${H.ready ? "" : '<p class="lead">Not hooked up yet. Add your job walks now and build the scopes once it is.</p>'}${oops()}
       ${!jobs.length ? `<ol class="how">${[["Walk the job", "Their story first. Then measure and talk it out loud, ceiling to floor."], ["Answer a few questions", "The little stuff that gets left on the table."], ["Get your scope, budget and PM handoff", "Your logo on it, ready for your crew."]].map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>` : `
-      ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}<ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${rows.map(row).join("")}</ul>
+      ${jobs.length > 6 ? `<div class="heads">${by("name", "By name")}${by("price", "By price")}</div>` : ""}${halves.map(([k, xs]) => `<h2 class="half">${HALF[k][0]} <small>${HALF[k][1]}</small></h2><ul class="board ${rows.length > 12 ? "many" : rows.length > 6 ? "some" : ""}">${xs.map(row).join("")}</ul>`).join("")}
       ${stats ? fold("numbers", "Your numbers", `<dl class="stats">${stats}</dl>`) : ""}`}
       ${H.admin ? access() : ""}${CREDIT()}</div></div>`;
   }
@@ -80,8 +86,8 @@ export function start(io) {
   const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(localDay())) / 864e5);
   const V = moneyview({ esc, usd, plural, nice, fold: (...a) => fold(...a) });
   // One line on the board when there's money to talk about: what's owed first, or how to find their number.
-  const over = (j) => { const L = costing(j, H.co); return L.left !== null && L.left < -0.5 ? "Headed for a loss" : L.bad.some(big) ? "Running over" : ""; };
-  const nudge = (jobs) => { const O = moneyOut(jobs); return O.rows.length ? `<p class="lead tip"><a href="#money" data-week><b>${usd(O.total)} owed to you.</b></a></p>` : !yourNumber(H.co) && !H.co.books?.closed ? '<p class="lead tip"><a href="#money"><b>Is your markup covering your overhead?</b></a></p>' : ""; };
+  const over = (j) => { const L = costing(j, H.co); return L.over > 0.5 ? `${usd(L.over)} over budget` : L.behind ? "Spending fast" : ""; };
+  const nudge = (jobs) => { const O = moneyOut(jobs); return O.rows.length ? `<p class="lead tip"><a href="#money" data-week><b>${usd(O.total)} owed to you.</b></a></p>` : ""; };
   const now1 = () => ({ editing, adding, was, ...said1, mic: !!(mic = mic || io.mic?.()), lastJob: H.jobs.find((j) => j.id === said1.on) });
   const moneyPage = () => `<div class="body"><div class="in">${V.company(H, real(), oops(), mpage, now1())}</div></div>`;
   const CREDIT = () => (onMap ? '<p class="credit">Map from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://overturemaps.org">Overture Maps</a></p>' : "");
@@ -142,7 +148,7 @@ export function start(io) {
         ${first ? "" : `<div class="row"><label>Your first name<input id="c-first" data-co="first" value="${esc(c.first)}" autocomplete="given-name"></label><label>Company name<input id="c-name" data-co="name" value="${esc(c.name)}" autocomplete="organization"></label></div>`}
         <div class="row"><label>Phone<input id="c-phone" data-co="phone" value="${esc(c.phone)}" inputmode="tel" autocomplete="tel"></label><label>License or website<input id="c-line" data-co="line" value="${esc(c.line)}"></label></div>${first ? "" : `<label>Signed work you want each month<input id="c-goal" data-co="goal" inputmode="decimal" value="${c.goal ? (+c.goal).toLocaleString("en-US") : ""}" placeholder="$"></label>`}</div>`; };
   const shares = () => { const c = H.co, pc = (k, v, label) => `<label>${label}<span class="pc"><input inputmode="decimal" data-co="${k}" id="c-${k.replace(/\W/g, "")}" value="${v}"></span></label>`;
-    return `<p class="lead">The share of each trade's labor you keep. The rest is the most you pay the trade. Insulation, cleaning and general are guesses until you set them.</p><div class="form pcs">${Object.keys(KEEP).map((t) => pc("keep." + t, c.keep[t], t)).join("")}${pc("material", c.material, "Material")}${pc("op", c.op, "Overhead and profit")}${pc("sub", c.sub, "Markup on a sub")}${pc("target", c.target, "Margin you want on a job, before overhead")}${pc("least", c.least, "Lowest margin you'll take")}</div>`; };
+    return `<p class="lead">Every job's budget is the estimate total, less the margin you want. At ${c.target}%, a job can cost ${Math.round((100 - c.target) * 10) / 10} cents of every dollar. You can change it on any one job.</p><div class="form pcs">${pc("target", c.target, "Margin you want")}${pc("least", c.least, "Lowest margin you'll take")}${pc("op", c.op, "Overhead and profit on extras")}</div>`; };
   const teach = () => { const done = H.jobs.filter((j) => j.blind), n = done.reduce((a, j) => a + j.blind.got, 0), of = done.reduce((a, j) => a + j.blind.of, 0), kept = new Set(R.examples.map((e) => e.job || e.id)), gone = R.examples.filter((e) => !done.some((j) => j.id === e.job));
     return `${of ? `<p class="score"><b>${n} of ${of}</b> of your lines, first try, across ${plural(done.length, "job")}.</p>` : `<p class="lead">On a new job walk, paste the scope you wrote for it too. I'll write mine without looking, then learn from what I missed.</p>`}
         ${done.length || gone.length ? `<ul class="list">${done.map((j) => `<li class="split"><a href="#job-${j.id}">${esc(j.name || "No name yet")}</a><span>${j.blind.got} of ${j.blind.of}</span>${kept.has(j.id) ? `<button class="text" data-do="unteach" data-id="${j.id}">Forget it</button>` : ""}</li>`).join("")}${gone.map((e) => `<li class="split"><span>${esc(e.name || "A job that's gone")}</span><button class="text" data-do="unteach" data-id="${e.id}">Forget it</button></li>`).join("")}</ul><p class="mute">I keep your last seven scopes to learn from, without the name or address.</p>` : ""}`; };
@@ -181,7 +187,7 @@ export function start(io) {
     const p = R.proposed[0] || notices(H.jobs, R)[0], f = [...H.jobs].map(fit).find(Boolean);
     return `<div class="body"><div class="in"><div class="head"><div><h1>Your way</h1><p class="lead">${f ? `Last job, you left ${f.right} of ${f.of} lines alone. ` : ""}Every job you send and every line you fix, I get closer to how you do it.</p></div></div>${oops()}
       ${p ? noticed(p) : ""}${picked()}
-      <div class="folds">${portrait()}${fold("paper", "Your name and logo", company())}${H.co?.zip ? fold("town", "Your city", `<form class="zip" data-zip><input id="c-zip" value="${esc(H.co.zip)}" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" aria-label="Your zip code" autocomplete="postal-code" required><button>Move the map</button></form>`, town ? esc(town.city) : esc(H.co.zip)) : ""}${fold("shares", "What you keep from each trade", shares())}${fold("macros", "Your macros", macroBox(), R.macros?.length ? String(R.macros.length) : "")}${fold("teach", "Scopes you've taught me with", teach())}${fold("rules", R.base.length ? "Everything I go by" : "Your rules", rules())}${H.seats && !H.admin ? fold("team", "Your team", people()) : ""}${H.plan?.mine ? fold("plan", "Your plan", planBox()) : ""}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
+      <div class="folds">${portrait()}${fold("paper", "Your name and logo", company())}${H.co?.zip ? fold("town", "Your city", `<form class="zip" data-zip><input id="c-zip" value="${esc(H.co.zip)}" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" aria-label="Your zip code" autocomplete="postal-code" required><button>Move the map</button></form>`, town ? esc(town.city) : esc(H.co.zip)) : ""}${fold("shares", "The margin you budget for", shares(), `${H.co.target}%`)}${fold("macros", "Your macros", macroBox(), R.macros?.length ? String(R.macros.length) : "")}${fold("teach", "Scopes you've taught me with", teach())}${fold("rules", R.base.length ? "Everything I go by" : "Your rules", rules())}${H.seats && !H.admin ? fold("team", "Your team", people()) : ""}${H.plan?.mine ? fold("plan", "Your plan", planBox()) : ""}</div><button class="text" data-do="bootagain">Run through the welcome again</button></div></div>`;
   }
 
   // ---------- a job ----------
@@ -205,7 +211,7 @@ export function start(io) {
         <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button class="text" data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden></div>
         <label class="tick"><input type="checkbox" id="f-consent" ${d.consent ? "checked" : ""}><span>Everyone there said yes to the note taker, or I didn't run one.</span></label>
         <div class="acts"><button class="go big" data-do="listen">Build the scope</button></div>
-        <div class="folds">${fold("gotit", "Already have the final scope?", `<p class="lead">Skip the job walk. Pick the Final Draft and the Internal TAM together. The Final Draft is the scope. The TAM has the real labor and material.</p>${dropScope()}`)}${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
+        <div class="folds">${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
         ${fold("walkmore", "Add details", `<div class="form"><div class="row">${reach("f", d.owner || {})}</div><label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || (H.me && !H.seats ? "" : H.co?.first) || "")}" placeholder="First name" autocomplete="off"></label></div><p class="mute">Their name, address, phone and email stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div></div>`)}</div></div>`;
   }
   // A whole "name, address" pasted into the first box still works. The address moves over to its own.
@@ -221,29 +227,30 @@ export function start(io) {
 
   // ---------- the job file: every deliverable, one tap each ----------
   function fileTab() {
-    const on = liveRows(), inn = on.filter((x) => x.mark === "in").length, blank = on.filter((x) => x.qty === "").length, b = budget(J, H.co), need = J.sentAt ? [] : J.scope?.unknown || [], p = priceOf(J);
+    const on = liveRows(), inn = on.filter((x) => x.mark === "in").length, blank = on.filter((x) => x.qty === "").length, need = J.sentAt ? [] : J.scope?.unknown || [], p = priceOf(J);
     const row = (k, line, pdf) => `<li><button class="open" data-do="tab" data-v="${k}"><b>${TITLE[k]}</b><span>${line}</span></button>${pdf ? `<button class="text" data-do="pdf" data-v="${k}" aria-label="${TITLE[k]} as a PDF">PDF</button>` : ""}</li>`;
     const quiet = needs([J]).find((x) => x.kind === "call"), sent = J.sentAt, st = J.outcome;
-    const rowsOf = { estimate: () => row("estimate", blank ? `${blank} ${blank === 1 ? "needs" : "need"} a size` : inn && inn === on.length ? "All in" : inn ? `${inn} of ${on.length} in` : plural(on.length, "item"), on.length), check: () => row("check", J.numbers?.usedQC ? ["Done", added().length && `${added().length} added`].filter(Boolean).join(", ") : "Not run yet"), budget: () => row("budget", b.set ? `Up to ${usd(b.cost)}` : "", b.set), costs: () => row("costs", spentLine()), final: () => row("final", J.final ? usd(J.final.got) : "Drop the PDF in", J.final), later: () => { const X = extrasOf(J); return row("later", X.open ? `${usd((J.extras || []).filter((x) => x.price > 0 && !["yes", "no"].includes(x.state)).reduce((a, x) => a + x.price, 0))} to bill` : X.count ? `${usd(X.price)} approved` : ""); }, paid: () => row("paid", owed(J).due > 0.5 ? `${usd(owed(J).due)} owed` : +J.price > 0 ? "Paid in full" : ""), handoff: () => row("handoff", J.handoff ? "" : "Not written yet", J.handoff), walk: () => row("walk", J.people?.promises.length ? plural(J.people.promises.length, "promise") : ""), compare: () => row("compare", J.compare ? `${J.compare.got.length} of ${J.compare.got.length + J.compare.missed.length}` : "Not compared yet") };
-    // Two halves of a job: before the estimate goes out, and after. The half it's in stays out. The other one is one tap down.
-    const early = [J.items && "estimate", J.items && "check", J.people && "walk", J.mine && "compare"].filter(Boolean), late = ["final", "budget", J.items && "handoff", st === "signed" && "costs", (sent || st || J.final) && "later", st === "signed" && "paid"].filter(Boolean), after = !!(sent || st || J.final);
-    const files = (ks, small) => `<ul class="files ${small ? "small" : ""}">${ks.map((k) => rowsOf[k]()).join("")}</ul>`;
+    const rowsOf = { estimate: () => row("estimate", blank ? `${blank} ${blank === 1 ? "needs" : "need"} a size` : inn && inn === on.length ? "All in" : inn ? `${inn} of ${on.length} in` : plural(on.length, "item"), on.length), check: () => row("check", J.numbers?.usedQC ? ["Done", added().length && `${added().length} added`].filter(Boolean).join(", ") : "Not run yet"), budget: () => { const B = budgetOf(J, H.co); return row("budget", B.budget ? usd(B.budget) : "Needs a total", B.budget); }, costs: () => row("costs", spentLine()), final: () => row("final", J.final ? usd(J.final.got) : "Drop the PDF in", J.final), later: () => { const X = extrasOf(J); return row("later", X.open ? `${usd((J.extras || []).filter((x) => x.price > 0 && !["yes", "no"].includes(x.state)).reduce((a, x) => a + x.price, 0))} to bill` : X.count ? `${usd(X.price)} approved` : ""); }, paid: () => row("paid", owed(J).due > 0.5 ? `${usd(owed(J).due)} owed` : +J.price > 0 ? "Paid in full" : ""), handoff: () => row("handoff", J.handoff ? "" : "Not written yet", J.handoff), walk: () => row("walk", J.people?.promises.length ? plural(J.people.promises.length, "promise") : ""), compare: () => row("compare", J.compare ? `${J.compare.got.length} of ${J.compare.got.length + J.compare.missed.length}` : "Not compared yet") };
+    const run = side() === "run", ks = run ? ["budget", "final", J.items && "handoff", st === "signed" && "costs", "later", st === "signed" && "paid"] : [J.items && "estimate", J.items && "check", J.people && "walk", J.mine && "compare"];
+    const files = `<ul class="files">${ks.filter(Boolean).map((k) => rowsOf[k]()).join("")}</ul>`, price = `<div class="price ${run ? "total" : ""}"><label class="sr" for="f-price">Estimate total</label><span>$</span><input id="f-price" inputmode="decimal" value="${p ? p.toLocaleString("en-US") : ""}" placeholder="Not priced"><p>${st === "signed" ? "Signed estimate total" : st === "lost" ? "Lost" : sent ? "Sent " + nice(sent) : p ? "Estimate total" : ""}</p></div>`;
+    if (run) return `${V.card(J, H.co)}${price}${files}
+      ${st === "signed" ? "" : '<div class="acts"><button class="go" data-do="approved">It\'s approved, start the job</button>' + (sent ? "" : '<button class="text" data-do="sent">Still waiting on a yes</button>') + "</div>"}
+      ${J.people ? "" : '<div class="acts end"><button class="text" data-do="del">Delete this job</button></div>'}`;
     const n = J.numbers || {}, clock = sent && !st && Date.now() - Date.parse(sent) < 3 * 864e5 && !said1.hush.has("time") ? (n.siteMin ? (n.writeMin ? "" : "writeMin") : "siteMin") : "";
-    return `<div class="price"><label class="sr" for="f-price">Scope price</label><span>$</span><input id="f-price" inputmode="decimal" value="${p ? p.toLocaleString("en-US") : ""}" placeholder="Not priced"><p>${st === "signed" ? "Signed" : st === "lost" ? "Lost" : sent ? "Sent " + nice(sent) : ""}</p></div>
+    return `${price}
       ${quiet ? `<div class="squeak"><b>Quiet for ${plural(quiet.days, "workday")}.</b> ${quiet.about ? `Call and ask about this: ${esc(quiet.about.replace(/\.$/, ""))}.` : "Give them a call."} <button class="text" data-do="called" data-id="${J.id}">I called</button></div>` : ""}
-      ${st === "lost" ? "" : V.card(bottom(J, H.co), J, H.co)}
       ${note?.id === J.id ? `<div class="form text-it"><label>A text for ${esc(J.owner?.first || J.people?.homeowner || "the homeowner")}<textarea id="t-body" rows="4">${esc(note.body)}</textarea></label>${checks(note.checks, note.body)}<div class="acts"><button class="go" data-do="copytext">Copy it</button><button class="text" data-do="notext">Never mind</button></div></div>` : ""}
       ${clock ? `<section class="ask"><h3>${clock === "siteMin" ? "How long were you on site?" : "And writing it up?"}</h3><div class="opts">${[[30, "30 min"], [60, "1 hour"], [90, "1½"], [120, "2"], [180, "3"], [240, "4"]].map(([m, t]) => `<button data-do="took" data-k="${clock}" data-v="${m}">${t}</button>`).join("")}<button class="text" data-do="hush" data-v="time">Skip</button></div></section>` : ""}
-      <h2 class="half">${after ? "After the estimate" : "Before the estimate"}</h2>${files(after ? late : early)}
-      <div class="acts">${sent ? (st ? "" : `<button class="go" data-do="outcome" data-v="signed">They signed</button><button class="text" data-do="outcome" data-v="lost">Lost it</button>${J.transcript && note?.id !== J.id ? '<button class="text" data-do="text">Write them a text</button>' : ""}`) : J.final ? '<button class="go" data-do="approved">It\'s approved, start the job</button><button class="text" data-do="sent">Still waiting on a yes</button>' : J.items && !J.numbers?.usedQC ? '<button class="go" data-do="tab" data-v="check">Check it before it goes</button><button class="text" data-do="sent">I sent it</button>' : '<button class="go" data-do="sent">I sent it</button>'}</div>
-      <div class="folds">${(after ? early : late).length ? fold("rest", after ? "Before the estimate" : "After the estimate", files(after ? early : late, true)) : ""}${fold("sheet", "Price, time and type of job", '<div class="acts"><button data-do="sheet">Open it</button></div>')}${need.length ? fold("need", "Still need to get", `<ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul>`, String(need.length)) : ""}</div>`;
+      ${files}
+      <div class="acts">${st === "signed" ? "" : sent ? (st ? "" : `<button class="go" data-do="outcome" data-v="signed">They signed</button><button class="text" data-do="outcome" data-v="lost">Lost it</button>${J.transcript && note?.id !== J.id ? '<button class="text" data-do="text">Write them a text</button>' : ""}`) : J.items && !J.numbers?.usedQC ? '<button class="go" data-do="tab" data-v="check">Check it before it goes</button><button class="text" data-do="sent">I sent it</button>' : '<button class="go" data-do="sent">I sent it</button>'}</div>
+      <div class="folds">${fold("sheet", "Price, time and type of job", '<div class="acts"><button data-do="sheet">Open it</button></div>')}${need.length ? fold("need", "Still need to get", `<ul class="list">${need.map((u) => `<li><b>${esc(u.what)}</b><p>${esc(u.how)}</p></li>`).join("")}</ul>`, String(need.length)) : ""}</div>`;
   }
 
   // ---------- the final scope: what got approved, read off their PDF and kept with the job ----------
   const dropScope = (again) => `<div class="acts"><button class="${again ? "" : "go"}" data-do="pickscope">${again ? "Drop in another PDF" : "Pick the PDFs"}</button><input type="file" id="scope" accept="application/pdf,.pdf" multiple hidden></div><p class="mute">Read right here on this computer. The PDFs aren't saved, and nothing in it goes to the AI.</p>`;
   function finalTab() {
     const F = J.final; if (dropped) return `<section class="ask"><h3>What's this one?</h3><p class="lead">${plural(dropped.lines.length, "line")}, ${usd(dropped.got)}.</p><div class="opts"><button class="go" data-key="1" data-do="usescope" data-v="new">A newer version of the whole scope</button><button data-key="2" data-do="usescope" data-v="own">The homeowner's change order</button><button class="text" data-do="usescope" data-v="">Never mind</button></div></section>`;
-    if (!F) return `<div class="ans"><h2>Drop in the approved scope</h2><p class="lead">Pick the Final Draft and the Internal TAM together. The Final Draft is the scope. The TAM has the real labor and material, so the budget comes out right.</p></div>${dropScope()}`;
+    if (!F) return `<div class="ans"><h2>Drop in the approved scope</h2><p class="lead">Pick the Final Draft and the Internal TAM together. The Final Draft is the scope. The TAM is optional. It has the real labor and material.</p></div>${dropScope()}`;
     const rooms = laid(F.lines.map((l, i) => ({ ...l, i })), "room"), one = F.lines.filter((l) => l.doc !== 2), own = F.lines.filter((l) => l.own), pick = pickText(one), c2 = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const asks = !F.asked && !own.length && payerOf(J) !== "homeowner", marks = `<form class="tell" data-own><input id="o-lines" value="${esc(pick)}" placeholder="Line numbers, like 120 on" aria-label="Which line numbers are the change order?" autocomplete="off"><button class="go">Mark them</button></form>`;
     const li = (l) => `<li><div class="split"><span>${esc(l.what)}<small>${esc([`Line ${l.n}`, `${l.qty.toLocaleString("en-US")} ${l.unit}`, l.own && "Change order"].filter(Boolean).join(", "))}</small>${l.note ? `<small>${esc(l.note)}</small>` : ""}</span><span class="amount"><b>${c2(l.total)}</b>${editing === "l" + l.i ? `<select data-ftrade="${l.i}" aria-label="Which trade">${Object.keys(KEEP).map((t) => `<option ${t === l.trade ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<button class="text" data-do="edit" data-id="l${l.i}">${esc(l.trade)}</button>`}</span></div></li>`;
@@ -278,11 +285,11 @@ export function start(io) {
     const fresh = f.price !== undefined, settled = extrasOf(J).count > 0 && J.price; // once extras are approved, the price already has a history
     if (J.id && !J.owner?.last && ($("#f-who")?.value.trim() || $("#f-address")?.value.trim())) await save({ owner: ownerIn() });
     await save({ final, budget: { rows, ...(fresh && f.rate > 0 ? { op: f.rate } : {}) }, ...(fresh && !settled ? { price: f.price, tax: f.tax } : {}), ...(fresh && f.deductible && !J.deductible ? { deductible: f.deductible } : {}), ...(fresh && f.held && !J.held ? { held: f.held } : {}) });
-    dropped = null; editing = ""; tab = "final"; draw(true); toast(say || (final.ok ? (final.parts ? "It's on the job, and the budget has the real labor and material." : "It's on the job. Add the Internal TAM to get the real labor and material.") : "It's on the job, but the total is off. Look it over."), 5000);
+    dropped = null; editing = ""; tab = "final"; draw(true); toast(say || (final.ok ? (final.parts ? "It's on the job, with the real labor and material." : "It's on the job.") : "It's on the job, but the total is off. Look it over."), 5000);
   }
-  const rescope = async (lines, more = {}) => { const y = scrollY, at = tab; await keepScope({ ...J.final, ...more, lines }, null, "Saved. The budget moved with it."); tab = at; draw(); scrollTo(0, y); };
+  const rescope = async (lines, more = {}) => { const y = scrollY, at = tab; await keepScope({ ...J.final, ...more, lines }, null, "Saved."); tab = at; draw(); scrollTo(0, y); };
 
-  const spentLine = () => { const L = costing(J, H.co); return L.planned ? `${usd(L.spent.all || (L.done ? L.done.cost : 0))} of ${usd(L.planned)}` : L.spent.all ? usd(L.spent.all) : ""; };
+  const spentLine = () => { const L = costing(J, H.co); return L.budget ? `${usd(L.used)} spent` : L.used ? usd(L.used) : ""; };
 
   // ---------- yours and mine: the scope they wrote beside the one it wrote blind ----------
   function compareTab() {
@@ -338,45 +345,25 @@ export function start(io) {
   // The words behind an item decide if a whole room's size can answer it.
   const withSaid = (x) => ({ ...x, quote: from(x)?.quote || "" });
 
-  // ---------- the budget: type totals, see what each trade can cost ----------
-  const answer = (b) => {
-    if (b.margin === null) return `<h2>What can each trade cost?</h2><p class="lead">Give me the totals and I'll tell you the most you can pay.</p>`;
-    const n = yourNumber(H.co), P = planOf({ ...J, cost: "" }, H.co), m = (Math.round(b.margin * 10) / 10).toFixed(b.margin % 1 ? 1 : 0), left = n && !P.open ? b.price - b.cost - b.price * n.share : null;
-    return `<h2>${left === null ? `${usd(b.profit)} left before overhead` : left < -0.5 ? `You'd lose ${usd(-left)} after overhead` : `You keep ${usd(left)} after overhead`}</h2><p class="lead">${usd(b.price)} price, up to ${usd(b.cost)} in cost.${+J.price > 0 && Math.abs(J.price - (+J.tax || 0) - b.price) > b.price * 0.03 ? ` <span class="warm">${J.sentAt ? "But you sent it at" : "But the job's price is"} ${usd(J.price)}${b.split && Math.abs(J.price - b.split.ins.price) <= b.split.ins.price * 0.03 ? ", which leaves out the change order" : ""}.</span>` : ""} That's a ${m}% margin${b.short > 0.5 ? `, ${b.low ? `<span class="warm">under your ${b.least}% floor</span>. Take ${usd(b.short)} out of the cost to get to ${b.target}%` : `${usd(b.short)} short of your ${b.target}%`}` : `, and it clears your ${b.target}%`}.${n ? (P.open ? ` ${P.open} ${P.open === 1 ? "trade still needs" : "trades still need"} a number, or a 0.` : "") : ` It still has to pay for the rent, the trucks and you.`}</p>${b.split ? payers(b) : ""}`;
-  };
-  // Each payer on its own. When the whole job is short, the change order shows the price that would fix it. Insurance never does, because that price isn't theirs to raise.
-  const payers = (b) => { const bid = b.rows.some((r) => !r.set && r.home.labor + r.home.material > 0), one = (t, s, own) => own && bid ? `<li class="split"><span>${t}<small>Put the sub's bid in and I'll price it.</small></span></li>` : `<li class="split"><span>${t}<small>${s.margin === null ? (s.price < -0.5 ? "The credits come to more than the new work." : "Nothing left to charge.") : `Up to ${usd(Math.max(0, s.cost))} in cost.${own && b.short > 0.5 && s.price > 0 ? ` At ${usd(Math.ceil(s.price + b.needs - b.price))} the whole job clears ${b.target}%.` : ""}`}</small></span><span class="amount"><b>${usd(s.price)}</b>${s.margin === null ? "" : s.margin < 0 ? `<small class="warm">loses ${usd(s.cost - s.price)}</small>` : `<small>${Math.round(s.margin * 10) / 10}% margin</small>`}</span></li>`; return `<ul class="list owed payers">${one("Insurance", b.split.ins)}${one("Change order", b.split.own, true)}</ul>`; };
-  const limits = (r) => (r.over ? '<span class="warm">Credit is more than insurance pays</span>' : r.gone ? "Not doing it" : !r.set ? (["labor", "material", "bid"].some((k) => J.budget?.rows?.[r.trade]?.[k] === 0) ? "Nothing" : r.sub && r.sold ? `Get a bid under <b>${usd(Math.floor(r.most))}</b>` : "Needs a number") : r.sub ? `Pay <b>${usd(r.pay)}</b>${r.sold && r.pay > r.most + 0.5 ? `, <span class="warm">${usd(r.pay - r.most)} over</span>` : ""}` : [r.pay > 0.5 && `Labor <b>${usd(r.pay)}</b>`, r.buy > 0.5 && `${r.pay > 0.5 ? "material" : "Material"} <b>${usd(r.buy)}</b>`].filter(Boolean).join(", "));
-  // The boxes hold what the estimate has. The number beside the trade is what's left to spend after their share.
-  const keeps = (r) => (r.sub || r.gone || !(r.pay + r.buy > 0.5) ? "" : `You keep ${[r.pay > 0.5 && `${Math.round(r.keep)}% of labor`, r.buy > 0.5 && `${Math.round(shapeCo(H.co).material)}% of material`].filter(Boolean).join(" and ")}. The rest is what you can spend.`);
-  function budgetTab() {
-    const b = budget(J, H.co), v = (n) => (n ? n.toLocaleString("en-US") : ""), rest = Object.keys(KEEP).filter((t) => !b.rows.some((r) => r.trade === t)), nil = (r) => ["labor", "material", "bid"].some((k) => J.budget?.rows?.[r.trade]?.[k] === 0), next = b.set ? b.rows.find((r) => !r.set && !nil(r))?.trade : "";
-    const box = (r, k, label) => `<label><span>${label}</span><input inputmode="decimal" id="b-${r.trade.replace(/\W/g, "")}-${k}" data-b="${k}" data-t="${esc(r.trade)}" value="${J.budget?.rows?.[r.trade]?.[k] === 0 ? 0 : v(r[k])}" placeholder="$" aria-label="${esc(r.trade)}, ${label.toLowerCase()}"></label>`;
-    const row = (r) => `<li data-r="${esc(r.trade)}"><details class="fold" data-fold="b-${esc(r.trade)}" ${open.has("b-" + r.trade) ? "open" : r.trade === next ? "open data-force" : ""}><summary><span>${esc(r.trade)}</span><em class="lim">${limits(r)}</em></summary><div class="boxes">${r.sub ? box(r, "bid", "Their bid") : mine(r)}<button class="text" data-do="sub" data-t="${esc(r.trade)}">${r.sub ? "My crew does this" : "A sub does this"}</button></div><p class="mute share">${keeps(r)}</p></details></li>`;
-    // The homeowner's part only shows on a job insurance could be paying for, and its boxes only once there is one.
-    const owns = !!b.split || payerOf(J) !== "homeowner", hbox = (r, k, label) => `<label><span>${label}</span><input inputmode="decimal" id="h-${r.trade.replace(/\W/g, "")}-${k}" data-b="${k}" data-home data-t="${esc(r.trade)}" value="${v(r.home[k])}" placeholder="$" aria-label="${esc(r.trade)}, ${label.toLowerCase()}"></label>`;
-    // Only the boxes that have something in them: a trade the homeowner pays for doesn't ask about insurance.
-    const mine = (r) => { const h = r.home, own = h.labor + h.material > 0, in1 = r.labor + r.material > 0 || !(own || h.credit); return `${in1 ? box(r, "labor", b.split ? "Insurance labor" : "Labor in the estimate") + box(r, "material", b.split ? "Insurance material" : "Material in the estimate") : ""}${own ? hbox(r, "labor", "Change order labor") + hbox(r, "material", "Change order material") : ""}${h.credit ? hbox(r, "credit", "Credit back") : ""}`; };
-    const change = `<form class="form" data-change><label>What's the homeowner paying for, by trade?<textarea id="b-change" rows="4" placeholder="Tile 4,200&#10;Plumbing 1,850&#10;Credit flooring 2,150">${esc(b.rows.flatMap((r) => [r.home.labor + r.home.material && `${r.trade} ${r.home.labor.toLocaleString("en-US")} ${r.home.material.toLocaleString("en-US")}`, r.home.credit && `Credit ${r.trade.toLowerCase()} ${r.home.credit.toLocaleString("en-US")}`]).filter(Boolean).join("\n"))}</textarea></label><p class="mute">Totals before overhead and profit. A credit is work insurance pays for that you won't be doing. It gives back the line, and you keep the O&P.</p><div class="acts"><button class="go">${b.split ? "Save it" : "Add the change order"}</button>${b.split ? '<button type="button" class="text" data-do="nochange">No change order on this one</button>' : ""}</div></form>`;
-    const paste = `<form class="form" data-recap><label>Paste your totals by trade<textarea id="b-paste" rows="${b.set ? 4 : 6}" placeholder="Drywall 3,224&#10;Paint 1,860&#10;Flooring 5,400"></textarea></label><div class="acts"><button class="go">Fill in the budget</button></div><p class="mute">Read on this computer. I keep the totals, and none of it goes to the AI.</p></form>`;
-    return `<div class="ans" id="ans" aria-live="polite">${answer(b)}</div>${b.set ? "" : paste}
-      ${b.set ? `<p class="most"><span>Trade</span><span>Most you can spend</span></p><ul class="bud">${b.rows.map(row).join("")}</ul>` : `<div class="folds">${fold("byhand", "Or type it by trade", `<ul class="bud">${b.rows.map(row).join("")}</ul>`)}</div>`}
-      <div class="folds">${b.set && owns ? fold("change", b.split ? "Change order" : "Is the homeowner paying for part of it?", change) : ""}${b.set ? fold("repaste", "Paste new totals", paste) : ""}${fold("op", "Overhead and profit", `<div class="budx"><label>On top of every trade<span class="pc"><input id="b-op" inputmode="decimal" value="${+(+b.op).toFixed(1)}"></span></label>${rest.length ? `<label>Add a trade<select id="b-add"><option value="">Pick one</option>${rest.map((t) => `<option>${esc(t)}</option>`).join("")}</select></label>` : ""}</div>`, `${+(+b.op).toFixed(1)}%`)}</div>`;
+  // ---------- starting a job that's already approved: the scope, or just its total ----------
+  function startRun() {
+    const o = J.owner || {}, writing = J.items || J.scope; return `<div class="ans"><h2>${writing ? "Is this one approved?" : "Drop in the approved scope"}</h2><p class="lead">${writing ? "Once it is, drop in the approved scope and I'll budget the job off its total." : "I'll read the total and give you one number to run the job on."} Pick the Final Draft PDF. Add the Internal TAM if you have it.</p></div>${dropScope()}
+      <div class="folds">${fold("totals", "No PDF? Type the total", `<form class="form" data-start><div class="row">${writing ? "" : `<label>Homeowner<input id="g-who" value="${esc(whoLine({ ...o, address: "" }))}" placeholder="Pat Nguyen" autocomplete="off" maxlength="240"></label>`}<label>Estimate total<input id="g-total" inputmode="decimal" value="${J.price ? J.price.toLocaleString("en-US") : ""}" placeholder="$" autocomplete="off"></label></div><div class="acts"><button class="go">It's approved, start the job</button></div></form>`)}</div>`;
   }
 
   // ---------- the handoff: one page for the project manager ----------
   function handoffTab() {
     if (!J.handoff) return `<section class="deck"><h2>The handoff didn't come through</h2><p class="lead">Everything else is saved.</p><div class="opts"><button class="go" data-do="build" data-step="handoff">Try again</button></div></section>`;
-    const text = handoffWords(J), stop = live(J.handoff.checks, text).some((c) => c.level === "stop"), blocks = handoffNow(J, layout()), c = H.co, B = costs();
+    const text = handoffWords(J), stop = live(J.handoff.checks, text).some((c) => c.level === "stop"), blocks = handoffNow(J, layout()), c = H.co, B = budgetOf(J, H.co).budget;
     if (editing === "handoff") return `<section class="form"><label>The handoff<textarea id="h-body" rows="22">${esc(text)}</textarea></label><div class="acts"><button class="go" data-do="savehandoff">Save</button><button data-do="build" data-step="handoff">Write it again</button><button class="text" data-do="stopedit">Never mind</button></div></section>`;
     return `<div class="bar2"><div><button class="go" data-do="pdf" ${stop ? "disabled" : ""}>Save as PDF</button><button class="text" data-do="copyhandoff" ${stop ? "disabled" : ""}>Copy</button><button class="text" data-do="edit" data-id="handoff">Change the words</button></div>${c.logo || c.name ? "" : '<a class="text" href="#setup" data-open="paper">Add your logo</a>'}</div>${checks(J.handoff.checks, text)}
       <article class="paper" style="--co:${c.color};--ci:${inkOf(c.color)}">${letter(c)}<header><p>PM handoff</p><h2>${esc(J.name || "No name yet")}</h2><p>${esc(metaOf())}</p></header>
       ${blocks.map(([h, ...rs]) => { const ol = /^order of work/i.test(h), li = rs.map((x) => `<li>${esc(x)}</li>`).join(""); return `<section><h3>${esc(h)}</h3>${ol ? `<ol>${li}</ol>` : `<ul>${li}</ul>`}</section>`; }).join("")}
-      ${B ? `<section class="cost"><h3>What each trade can cost</h3><table><thead><tr>${B.head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${B.rows.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr>${B.total.map((x) => `<td>${esc(x)}</td>`).join("")}</tr></tfoot></table></section>` : ""}</article>
-      <p class="mute after">${B ? "Your price and margin stay off this page." : "Fill in the budget and your PM gets what each trade can cost, too."}</p>`;
+      ${B ? `<section class="cost"><h3>Budget</h3><p>The whole job can cost ${usd(B)}.</p></section>` : ""}</article>
+      <p class="mute after">${B ? "Your price and margin stay off this page." : "Put the estimate total on the job and your PM gets the budget, too."}</p>`;
   }
   const metaOf = () => [J.owner?.address, J.estimator && "From " + J.estimator, J.walkedAt && "walked " + nice(J.walkedAt)].filter(Boolean).join(". ").replace(/\bwalked/, "Walked");
-  const costs = () => { const b = budget(J, H.co), rs = b.rows.filter((r) => r.set && r.cost > 0.5); return rs.length ? { head: ["Trade", "Labor, up to", "Material, up to", "In all"], rows: rs.map((r) => (r.sub ? [r.trade, "Sub's bid", "", usd(r.cost)] : [r.trade, usd(r.pay), usd(r.buy), usd(r.cost)])), total: ["The whole job", "", "", usd(b.cost)] } : null; };
+
 
   // ---------- their story: what was said, and anything since ----------
   const feed = () => [...(J.log || []), ...(J.touches || []).filter((t) => t.to === "homeowner").map((t) => ({ at: t.at, text: t.text }))].sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -403,15 +390,19 @@ export function start(io) {
   const timeLeft = () => { const c = clockOf(J); return c ? (c.left >= 0 ? `<b class="mono">${spell(c.left)}</b> left` : `<b class="mono">${spell(-c.left)}</b> over two hours`) : ""; };
   const timer = (blank) => (busy ? "" : clockOf(J) ? `<p class="clock"><span id="left">${timeLeft()}</span><button class="text" data-do="unhere">Stop the clock</button></p>` : blank && !J.hereAt ? '<p class="clock"><button data-do="here">I\'m here, start the clock</button></p>' : "");
   setInterval(() => { const el = $("#left"); if (el && J) el.innerHTML = timeLeft(); }, 15000);
+  const side = () => (RUNS.has(tab) ? "run" : WRITES.has(tab) ? "write" : mode || halfOf(J));
+  // Which of the two they're in, on every screen of a job, and one tap to the other.
+  const modes = () => `<div class="modes" role="group" aria-label="What are you doing on this job?">${Object.entries(HALF).map(([k, [t, sub]]) => `<button data-do="mode" data-v="${k}" aria-pressed="${side() === k}"><b>${t}</b><small>${sub}</small></button>`).join("")}</div>`;
+  const begun = () => halfOf(J) === "run", onFile = () => tab === "file" && !busy && (side() === "run" ? begun() : !!J.items);
   function head() {
-    const deep = TITLE[tab] && (J.items || J.final || tab === "walk" || tab === "final") && !busy, blank = !busy && !J.scope && !J.people && !J.final && tab !== "final", asking = !busy && !blank && J.scope && !J.items && !J.final; // while it asks, the question is the biggest thing on the screen
-    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a></p>${asking ? `<p class="when small">${esc(J.name)}</p>` : `<h1 class="name">${blank ? "New job walk" : esc(J.name || "New job")}</h1>`}${asking || blank ? "" : person()}`}${timer(blank)}</div>`;
+    const run = side() === "run", deep = TITLE[tab] && (J.items || begun() || tab === "walk" || tab === "final") && !busy, bare = !J.scope && !J.people && !begun(), blank = !busy && bare && tab !== "final", asking = !busy && !blank && !run && J.scope && !J.items; // while it asks, the question is the biggest thing on the screen
+    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button><span>${HALF[side()][0]}</span></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a>${busy || asking ? `<span>${HALF[side()][0]}</span>` : ""}</p>${asking ? `<p class="when small">${esc(J.name)}</p>` : `<h1 class="name">${esc(J.name || "New job")}</h1>`}${asking || blank ? "" : person()}${busy || asking ? "" : modes()}`}${run ? "" : timer(blank)}</div>`;
   }
   function job() {
-    const main = busy ? thinking(busy) : tab === "final" ? finalTab() : J.final && !J.items && tab !== "walk" ? doc() : !J.scope && !J.people ? intake() : tab === "walk" ? walkTab() : !J.scope ? `<section class="deck"><h2>The scope didn't come through</h2><p class="lead">Your job walk is saved.</p><div class="opts"><button class="go" data-do="again" data-step="scope">Run it again</button></div></section>` : !J.items ? questions() : doc();
-    return `<div class="body ${(J.items || J.final) && tab === "file" && !busy ? "" : "work"}"><div class="in">${head()}${oops()}${main}</div></div>`;
+    const main = busy ? thinking(busy) : tab === "final" ? finalTab() : side() === "run" ? (begun() || tab !== "file" ? doc() : startRun()) : !J.scope && !J.people ? (begun() ? '<p class="lead">This job started from the approved scope, so there\'s no estimate to write.</p>' : intake()) : tab === "walk" ? walkTab() : !J.scope ? `<section class="deck"><h2>The scope didn't come through</h2><p class="lead">Your job walk is saved.</p><div class="opts"><button class="go" data-do="again" data-step="scope">Run it again</button></div></section>` : !J.items ? questions() : doc();
+    return `<div class="body ${onFile() ? "" : "work"}"><div class="in">${head()}${oops()}${main}</div></div>`;
   }
-  const doc = () => ({ file: fileTab, estimate: estimateTab, check: checkTab, budget: budgetTab, bottom: () => (J.outcome === "signed" ? V.costs(J, H.co, now1()) : V.job(J, H.co, real())), costs: () => V.costs(J, H.co, now1()), paid: () => V.paid(J, now1()), later: () => V.later(J, H.co, now1()), handoff: handoffTab, compare: compareTab }[tab] || fileTab)();
+  const doc = () => ({ file: fileTab, estimate: estimateTab, check: checkTab, budget: () => V.budget(J, H.co), costs: () => V.costs(J, H.co, now1()), paid: () => V.paid(J, now1()), later: () => V.later(J, H.co, now1()), handoff: handoffTab, compare: compareTab }[tab] || fileTab)();
 
   // ---------- sent: the four things the scorecard can't work out for itself ----------
   const S = document.createElement("dialog"); S.id = "sheet"; S.setAttribute("aria-label", "This estimate went out"); document.body.append(S);
@@ -421,7 +412,7 @@ export function start(io) {
     const v = { lossType: n.lossType || (LOSS.includes(J.people?.lossType) ? J.people.lossType : "Water"), rooms: n.rooms || new Set(on.map((l) => l.room).filter((x) => x && x !== W)).size, trades: n.trades || new Set(on.map((l) => l.section).filter((x) => !/^(Whole job|Misc)$/.test(x))).size }; return v;
   };
   function sheet() {
-    const n = J.numbers || {}, v = guessed(), B = Math.round(budget(J, H.co).price), first = !J.sentAt, T = clocked(J, Date.now(), walkMinutes(J.transcript)) || {};
+    const n = J.numbers || {}, v = guessed(), B = Math.round(byTrade(J, H.co).price), first = !J.sentAt, T = clocked(J, Date.now(), walkMinutes(J.transcript)) || {};
     const f = (id, label, val, extra = "") => `<label>${label}<input id="n-${id}" value="${esc(val ?? "")}" ${extra}></label>`;
     S.innerHTML = `<form method="dialog"><h2>${first ? "What was the price?" : "This estimate"}</h2><p id="s-err" class="nosay" role="alert"></p>${f("price", "Estimate total", J.price ? J.price.toLocaleString("en-US") : B ? B.toLocaleString("en-US") : "", 'inputmode="decimal" placeholder="$"')}
       <details class="more" ${first ? "" : "open"}><summary>Filled in for you</summary><div class="form"><div class="row">${f("siteMin", "Minutes on site", n.siteMin || T.siteMin || walkMinutes(J.transcript), 'inputmode="numeric"')}${f("writeMin", "Minutes writing", n.writeMin || T.writeMin, 'inputmode="numeric"')}</div>
@@ -480,7 +471,7 @@ export function start(io) {
   const near = (e) => { const a = e.target.closest?.("[data-house]"); if (!a || J || a.dataset.house === held) return; hold(a.dataset.house); };
   app.addEventListener("pointerover", (e) => e.pointerType === "mouse" && near(e)); app.addEventListener("focusin", near);
   const sky = document.createElement("canvas"); sky.id = "street"; sky.setAttribute("aria-hidden", "true"); document.body.prepend(sky); street(sky).then((v) => { view3 = v; sky.className = "on"; scene(); locate(); }).catch(() => sky.remove());
-  function draw(top) { document.body.dataset.map = onMap && !J && (view() === "home" || (boot !== null && STEPS[boot] === "ready")) ? "on" : ""; document.body.dataset.bootAt = !J && boot !== null ? STEPS[boot] : ""; document.body.dataset.at = J ? ((J.items || J.final) && tab === "file" && !busy ? "file" : "work") : view(); dirty = false; app.className = top ? "enter" : ""; app.innerHTML = J ? job() : boot !== null ? welcome() : view() === "setup" ? setup() : view() === "money" ? moneyPage() : home(); places(); drawFloat(); showHere(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), boot !== null ? 5200 : 1500); } }
+  function draw(top) { document.body.dataset.map = onMap && !J && (view() === "home" || (boot !== null && STEPS[boot] === "ready")) ? "on" : ""; document.body.dataset.bootAt = !J && boot !== null ? STEPS[boot] : ""; document.body.dataset.at = J ? (onFile() ? "file" : "work") : view(); dirty = false; app.className = top ? "enter" : ""; app.innerHTML = J ? job() : boot !== null ? welcome() : view() === "setup" ? setup() : view() === "money" ? moneyPage() : home(); places(); drawFloat(); showHere(); scene(); fresh = ""; if (top) { scrollTo(0, 0); clearTimeout(settle); settle = setTimeout(() => (app.className = ""), boot !== null ? 5200 : 1500); } }
   // Between screens, the job's name travels from the list to the panel and back. Browsers that can't do this just switch.
   const carry = (id) => { for (const b of app.querySelectorAll(".board b")) b.style.viewTransitionName = ""; const a = id && app.querySelector(`[href="#job-${id}"]`), el = a && a.querySelector("b"); if (el) el.style.viewTransitionName = "job"; };
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".body") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
@@ -512,10 +503,8 @@ export function start(io) {
     if (bad) throw bad.reason;
   });
 
-  // A change order goes in whole: what isn't in the new one comes off. null means the paste didn't have one, so it's left alone.
-  const homeIn = (home, rows = {}) => { const all = { ...rows }; if (!home) return all; for (const t of new Set([...Object.keys(home), ...Object.entries(J.budget?.rows || {}).filter(([, r]) => r.home).map(([t]) => t)])) all[t] = { ...(J.budget?.rows?.[t] || {}), ...all[t], home: home[t] || null }; return all; };
-  // The budget as it stands the day they sign is what every cost gets measured against.
-  const freeze = (j = J) => { const p = !j.plan && planNow(j, H.co); return p ? { plan: p } : {}; }, signing = () => { const d = J.deductible === undefined && saidDeductible(J.transcript); const B = budget(J, H.co), own = B.split && J.change === undefined && payerOf(J) !== "homeowner" && Math.abs(J.price - (+J.tax || 0) - B.price) <= B.price * 0.03 ? Math.round(J.final?.lines.some((l) => l.own) ? J.final.lines.reduce((a, l) => a + (l.own ? l.total : 0), 0) : B.split.own.price) : 0; return { outcome: "signed", ...freeze(), ...(d ? { deductible: d } : {}), ...(own > 0 ? { change: own } : {}) }; };
+  // The day they sign, the percentage it was budgeted at stays with the job. Changing the company's later doesn't move this one.
+  const signing = () => { const d = J.deductible === undefined && saidDeductible(J.transcript), own = J.change === undefined && payerOf(J) !== "homeowner" ? Math.round((J.final?.lines || []).reduce((a, l) => a + (l.own ? l.total : 0), 0)) : 0; mode = ""; return { outcome: "signed", target: goalOf(J, H.co), numbers: { pmBudget: budgetOf(J, H.co).budget > 0 }, ...(d ? { deductible: d } : {}), ...(own > 0 ? { change: own } : {}) }; };
   const paper = async (name, d) => { const c = H.co; if (await io.download(`${`${J.name || "Job"} ${name}`.replace(/[^\w ]+/g, "").trim().replace(/\s+/g, "-")}.pdf`, new Blob([handoffPdf({ company: c.name, contact: [c.phone, c.line], color: c.color, ink: inkOf(c.color), title: J.name || "Job", meta: J.owner?.address || "", logo: c.logo ? await jpeg(c.logo) : null, ...d })], { type: "application/pdf" }))) toast("Saved"); };
   const cents = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const put = (r) => { H.jobs = H.jobs.map((j) => (j.id === r.job.id ? { ...j, ...r.job } : j)); }; // a job changed from the Money page
@@ -526,7 +515,7 @@ export function start(io) {
   const crewCost = () => hourOf(H.co), blankSay = (o = {}) => { said1 = { hush: said1.hush, ...o }; };
   async function log1(j, c) {
     if (c.hours) { const h = crewCost(); if (!h) { if (H.co.books?.share !== undefined || H.co.books?.closed) throw new Error("The owner has to put in what an hour of crew costs first."); said1 = { ...said1, whose: null, wage: true, job: j.id, cost: c }; keepY(draw); $("#t-wage")?.focus({ preventScroll: true }); return; } c = { ...c, amount: Math.round(c.hours * h * 100) / 100 }; }
-    const r = J?.id === j.id ? await save({ spend: c, ...freeze() }) : await io.save(j.id, { spend: c, ...freeze(j) }); put(r); blankSay({ last: r.job.costs.at(-1).id, on: j.id }); was = { trade: c.trade, at: c.at }; const k = payKey(c.who || ""); if (k && c.trade && c.kind !== "labor" && !H.co.stores?.[k]) H.co = await io.company({ store: { k, kind: c.kind, trade: c.trade } }).catch(() => H.co); keepY(draw); if (matchMedia("(pointer:fine)").matches) $("#t-say")?.focus({ preventScroll: true });
+    const r = J?.id === j.id ? await save({ spend: c }) : await io.save(j.id, { spend: c }); put(r); blankSay({ last: r.job.costs.at(-1).id, on: j.id }); was = { trade: c.trade, at: c.at }; const k = payKey(c.who || ""); if (k && c.trade && c.kind !== "labor" && !H.co.stores?.[k]) H.co = await io.company({ store: { k, kind: c.kind, trade: c.trade } }).catch(() => H.co); keepY(draw); if (matchMedia("(pointer:fine)").matches) $("#t-say")?.focus({ preventScroll: true });
   }
   async function hear(line, only = null) {
     const live1 = real().filter((j) => j.outcome === "signed" && isLive(j)), t = tell(line, { jobs: live1, here: only || J, stores: H.co.stores || {} }); said1 = { hush: said1.hush, saying: line }; if (!t) return;
@@ -534,9 +523,9 @@ export function start(io) {
     if (!t.job) { said1 = { ...said1, whose: t.maybe }; return keepY(draw); }
     if (t.type === "cost") return log1(t.job, t.cost);
     if (t.type === "finished") { blankSay(); return step1(t.job, "finished"); }
-    const L = costing(t.job, H.co), k = L.whole && L.base ? "Whole job" : t.trade; await along1(t.job, k, t.pct);
+    await along1(t.job, "Whole job", t.pct);
   }
-  const along1 = async (j, t, v) => { put(J?.id === j.id ? await save({ along: { [t]: v }, ...freeze() }) : await io.save(j.id, { along: { [t]: v }, ...freeze(j) })); blankSay(); keepY(draw); toast(v === 100 ? `${t === "Whole job" ? "The job" : t} is done` : "Got it"); };
+  const along1 = async (j, t, v) => { put(J?.id === j.id ? await save({ along: { [t]: v } }) : await io.save(j.id, { along: { [t]: v } })); blankSay(); keepY(draw); toast(v === 100 ? `${t === "Whole job" ? "The job" : t} is done` : "Got it"); };
   const step1 = async (j, k) => { put(J?.id === j.id ? await save({ [k === "finished" ? "finishedAt" : "billedAt"]: localDay() }) : await io.save(j.id, { [k === "finished" ? "finishedAt" : "billedAt"]: localDay() })); keepY(draw); toast(k === "finished" ? "Nice. Send the bill." : "I'll tell you when it's been too long."); };
 
   const DO = {
@@ -553,16 +542,16 @@ export function start(io) {
     async undo(b) { const { id, job } = b.dataset; put(J?.id === job ? await save({ dropSpend: id }) : await io.save(job, { dropSpend: id })); blankSay(); keepY(draw); toast("Taken off"); },
     ear(b) { if (b.classList.contains("live")) return mic.stop(); b.classList.add("live"); mic.start((t) => { const f = $("#t-say"); if (f && t) { f.value = t; mic.stop(); } }, (why) => { const m = app.querySelector(".ear"); m?.classList.remove("live"); if (why) toast(why); $("#t-say")?.focus({ preventScroll: true }); }); },
     skipjunk: () => nextCharge({ books: { sorted: H.co.books.pile.filter((x) => notJob(x.who)).map((x) => x.id) } }, "Skipped"),
+    mode(b) { mode = b.dataset.v; tab = "file"; editing = adding = ""; draw(true); },
     mpage(b) { mpage = b.dataset.v; draw(true); },
     kind(b) { const f = b.closest("form"), k = b.dataset.v, h = k === "labor" && !!hourOf(H.co); f.dataset.kind = k; for (const x of b.parentElement.children) x.setAttribute("aria-pressed", x === b); for (const x of f.querySelectorAll(".hrs")) x.hidden = !h; f.querySelector(".amt-in").hidden = h; f.querySelector("#s-who").previousSibling.textContent = k === "labor" ? "Who" : "Paid to"; f.querySelector(h ? "#s-hours" : "#s-amount").focus({ preventScroll: true }); },
     editspend(b) { editing = b.dataset.id; adding = ""; draw(); app.querySelector(".spend")?.scrollIntoView({ block: "center" }); },
     async dropspend(b) { if (!sure(b, "Tap again to take it off")) return; await save({ dropSpend: b.dataset.id }); editing = ""; keepY(draw); toast("Taken off"); },
     async paidup(b) { await save({ paidUp: b.dataset.id }); keepY(draw); toast("Paid"); },
-    async replan() { await save({ plan: planNow(J, H.co, true) }); keepY(draw); toast("Got it. That's the plan now."); },
-    async extrais(b) { await save({ extraIs: { id: b.dataset.id, state: b.dataset.v }, ...freeze() }); keepY(draw); toast(b.dataset.v === "yes" ? "Nice. It counts now." : "Saved"); },
+    async extrais(b) { await save({ extraIs: { id: b.dataset.id, state: b.dataset.v } }); keepY(draw); toast(b.dataset.v === "yes" ? "Nice. It counts now." : "Saved"); },
     async dropextra(b) { if (!sure(b, "Tap again to take it off")) return; await save({ dropExtra: b.dataset.id }); editing = ""; keepY(draw); },
     async closeout(b) {
-      if (!J.costs?.length) return toast("Put in what it cost first."); const L = costing(J, H.co), bare = L.rows.filter((r) => r.planned > 0 && !r.costs.length), loose = [bare.length && L.rows.length > 1 && (bare.length > 2 ? `${bare.length} trades have no costs` : `${bare.map((r) => r.trade).join(" and ")} ${bare.length === 1 ? "has" : "have"} no costs`), L.spent.open && `${usd(L.spent.open)} isn't paid yet`, L.X.open && `${usd(L.X.waiting)} of extra work isn't signed`].filter(Boolean).join(" and ");
+      if (!J.costs?.length) return toast("Put in what it cost first."); const L = costing(J, H.co), loose = [false, L.spent.open && `${usd(L.spent.open)} isn't paid yet`, L.X.open && `${usd(L.X.waiting)} of extra work isn't signed`].filter(Boolean).join(" and ");
       if (!sure(b, loose ? `${loose}. Tap again to close it anyway` : "Every bill in? Tap again to close it")) return; await save({ done: { log: true, plan: closing(J, H.co) } }); draw(true); toast("Closed out. That one's in the books.");
     },
     changeorder(b) {
@@ -577,7 +566,7 @@ export function start(io) {
     async putcharge(b) {
       const x = H.co.books.pile[0], v = $("#k-amount").value, n = v.trim() === "" ? x.amount : cash(v), kind = $("#k-kind").value, trade = $("#k-trade").value, src = x.id + (x.part ? "." + x.part : ""), j = H.jobs.find((y) => y.id === b.dataset.id); if (!(n > 0) || n > x.amount) return toast(`That charge was ${cents(x.amount)}. Put in that much or less.`, 5000);
       for (const y of app.querySelectorAll(".sortit button")) y.disabled = true; open.delete("split");
-      try { put(await io.save(j.id, { spend: { at: x.at, who: x.who, amount: n, kind, trade, src }, ...freeze(j) })); await nextCharge({ books: n < x.amount ? { split: { id: x.id, amount: x.amount - n } } : { sorted: [x.id] }, store: { k: payKey(x.who), kind, trade } }, n < x.amount ? `Got it. ${cents(x.amount - n)} left to place.` : `On ${j.name || "that job"}`); } catch (e) { for (const y of app.querySelectorAll(".sortit button")) y.disabled = false; toast(e.message, 5000); }
+      try { put(await io.save(j.id, { spend: { at: x.at, who: x.who, amount: n, kind, trade, src } })); await nextCharge({ books: n < x.amount ? { split: { id: x.id, amount: x.amount - n } } : { sorted: [x.id] }, store: { k: payKey(x.who), kind, trade } }, n < x.amount ? `Got it. ${cents(x.amount - n)} left to place.` : `On ${j.name || "that job"}`); } catch (e) { for (const y of app.querySelectorAll(".sortit button")) y.disabled = false; toast(e.message, 5000); }
     },
     nocharge: () => nextCharge({ books: { sorted: [H.co.books.pile[0].id] } }, "Skipped"),
     async neverstore(b) { if (!sure(b, "Tap again and I'll always skip them")) return; const k = payKey(H.co.books.pile[0].who); await nextCharge({ books: { sorted: H.co.books.pile.filter((x) => payKey(x.who) === k).map((x) => x.id) }, store: { k, skip: true } }, "Okay. I'll always skip them."); },
@@ -588,7 +577,7 @@ export function start(io) {
     async bootskip() { H.co = await io.company({ welcomed: true, met: true }); boot = null; first = 0; draw(true); },
     bootdone() { boot = null; first = 0; H.co.welcomed = true; if (location.hash && location.hash !== "#home") location.hash = "home"; else draw(true); },
     bootjob() { boot = null; first = 0; return DO.new(); },
-    async new() { const mine = (j) => !H.me || j.createdBy === H.me, last = real().find(mine)?.estimator, empty = H.jobs.find((j) => isBlank(j) && mine(j)); J = empty ? await io.get(empty.id) : await io.create(); H.last = last; location.hash = "job-" + J.id; },
+    async new(b) { want = b?.dataset.v === "run" ? "run" : "write"; const mine = (j) => !H.me || j.createdBy === H.me, last = real().find(mine)?.estimator, empty = H.jobs.find((j) => isBlank(j) && mine(j)); J = empty ? await io.get(empty.id) : await io.create(); H.last = last; location.hash = "job-" + J.id; },
     async access(b) { const v = b.dataset.v, d = new Date(); d.setDate(d.getDate() + 29); await io.access({ on: v !== "off", plan: v === "monthly" ? "monthly" : "program", until: v === "program" ? localDay(d) : null }); H = await io.home(); draw(); toast("Saved"); },
     async qc(b) {
       const at = QC.asks[0], v = b.dataset.v; if (v === "macro") await keepRhythm({ cover: { id: b.dataset.id, text: at.name } });
@@ -622,27 +611,24 @@ export function start(io) {
     async size(b) { const box = b.closest(".now"), z = sized(box.querySelector("[data-size]").value), x = itemsNow(J).find((y) => y.id === b.dataset.id); if (!z) return toast("Type a size, like 22 x 8 or 44."); await save({ item: { id: x.id, item: x.item, action: x.action, qty: z.qty, how: z.how, unit: box.querySelector("[data-unit]").value } }); focus = x.id; keepY(draw); },
     async float() { if (pip) return pip.close(); const w = await documentPictureInPicture.requestWindow({ width: 420, height: 330 }); for (const l of document.querySelectorAll('link[rel="stylesheet"]')) w.document.head.append(l.cloneNode()); w.document.title = "Second Chair"; w.document.addEventListener("click", press); w.document.addEventListener("keydown", sizeKey); w.addEventListener("pagehide", () => { pip = null; }); pip = w; drawFloat(); },
     sheet: () => sheet(),
-    async sub(b) { const t = b.dataset.t, r = J.budget?.rows?.[t] || {}; await save({ budget: { rows: { [t]: { ...r, sub: !r.sub } } } }); keepY(draw); },
-    async nochange(b) { if (!sure(b, "Tap again to take it off")) return; await save({ budget: { rows: homeIn({}) } }); open.delete("change"); keepY(draw); },
     number() { mpage = "number"; location.hash = "money"; },
     async billing(b) { b.disabled = true; try { location.href = await io.billing(); } catch (e) { b.disabled = false; toast(e.message); } },
     async unseat(b) { if (!sure(b, "Tap again to take them off")) return; const e = b.dataset.v; H.seats = { ...H.seats, ...(await io.people({ remove: e })).seats }; keepY(draw); toast(`${e} is off, and signed out everywhere.`, 5000); },
     async seats(b) { const n = +b.dataset.v, up = n > H.seats.of; if (!sure(b, up ? `Tap again to pay ${usd(monthly(n))} a month from now on` : `Tap again. Your next bill drops to ${usd(monthly(n))}`)) return; b.disabled = true; try { H.seats = { ...H.seats, ...(await io.people({ seats: n })).seats }; keepY(draw); toast(up ? "Seat added. Your card was charged for the rest of this month." : "Done. Your next bill is lower.", 5000); } catch (e) { keepY(draw); toast(e.message, 7000); } },
     async pays(b) { await save({ pays: b.dataset.v }); keepY(draw); },
     async hide(b) { H.co = await io.company({ books: { sort: { [b.dataset.k]: { in: b.dataset.v } } } }); open.add("hides"); keepY(draw); $(`#m-hide-${b.dataset.k}`)?.focus({ preventScroll: true }); },
-    async planon(b) { H.co = await io.company({ run: { k: b.dataset.k, pct: +b.dataset.v } }); keepY(draw); toast(+b.dataset.v ? "Got it. Every job from now on." : "Okay. Back to your plan."); },
     async notyet(b) { H.co = await io.company({ runPass: { k: b.dataset.k, n: +b.dataset.n } }); keepY(draw); toast("Okay. I'll keep watching it."); },
     async droppay(b) { if (!sure(b, "Tap again to remove it")) return; await save({ dropPay: b.dataset.id }); keepY(draw); },
     async reopen(b) { if (!sure(b, "Tap again to clear what it cost")) return; await save({ done: null }); keepY(draw); },
     picklogo() { $("#logo").click(); },
     async nologo() { H.co = await io.company({ logo: "" }); keepY(draw); },
     async pdf(b) {
-      const c = H.co, text = b.textContent, k = b.dataset.v || "handoff", on = liveRows(), B = budget(J, c); b.disabled = true; b.textContent = "Making it";
-      const [kind, blocks, table] = k === "estimate" ? ["Scope of work", laid(on, layout()).map(([r, xs]) => [r, ...xs.map((x) => rowText(x, layout()) + (x.qty === "" ? " (needs a size)" : ""))]), null]
+      const c = H.co, text = b.textContent, k = b.dataset.v || "handoff", on = liveRows(), B = budgetOf(J, c); b.disabled = true; b.textContent = "Making it";
+      const [kind, blocks] = k === "estimate" ? ["Scope of work", laid(on, layout()).map(([r, xs]) => [r, ...xs.map((x) => rowText(x, layout()) + (x.qty === "" ? " (needs a size)" : ""))]), null]
         : k === "final" ? ["Scope of work", laid(J.final.lines, "room").map(([r, xs]) => [r, ...xs.map((l) => `${l.what}, ${l.qty.toLocaleString("en-US")} ${l.unit}${l.own ? " (change order)" : ""}${l.note ? `. ${l.note}` : ""}`)]), null]
-        : k === "budget" ? ["Job budget. Not for the crew.", [["The numbers", `Price before tax: ${usd(B.price)}`, `The job can cost up to: ${usd(B.cost)}`, `Left before overhead: ${usd(B.profit)}, ${(Math.round(B.margin * 10) / 10)}%`], ...(B.split ? [["Who pays", ...[["Insurance", B.split.ins], ["Change order", B.split.own]].map(([t, s]) => `${t}: ${usd(s.price)} price, up to ${usd(Math.max(0, s.cost))} in cost${s.margin === null ? "" : `, ${Math.round(s.margin * 10) / 10}% margin`}`)]] : [])], costs()] : ["PM handoff", handoffNow(J, layout()), costs()];
+        : k === "budget" ? ["Job budget", [["Budget", `This job can cost ${usd(B.budget)}.`]], null] : ["PM handoff", [...handoffNow(J, layout()), ...(B.budget ? [["Budget", `The whole job can cost ${usd(B.budget)}.`]] : [])], null];
       try {
-        const data = handoffPdf({ kind, company: c.name, contact: [c.phone, c.line], color: c.color, ink: inkOf(c.color), title: J.name || "Job", meta: metaOf(), blocks, budget: table, logo: c.logo ? await jpeg(c.logo) : null });
+        const data = handoffPdf({ kind, company: c.name, contact: [c.phone, c.line], color: c.color, ink: inkOf(c.color), title: J.name || "Job", meta: metaOf(), blocks, logo: c.logo ? await jpeg(c.logo) : null });
         if (await io.download(`${(J.name || "Job").replace(/[^\w ]+/g, "").trim().replace(/\s+/g, "-") || "Job"}-${k}.pdf`, new Blob([data], { type: "application/pdf" }))) toast("Saved");
       } finally { b.disabled = false; b.textContent = text; }
     },
@@ -654,8 +640,8 @@ export function start(io) {
       await keepScope({ ...J.final, lines: all, got: first + f.got, said: J.final.said === null || f.said === null ? null : J.final.said + f.said, ok: J.final.ok && f.ok, asked: true, price, tax: (+J.tax || 0) + f.tax, rate: J.budget?.op ?? f.rate });
     },
     async noown() { if (!payerOf(J)) await save({ pays: "insurance" }); await rescope(J.final.lines, { asked: true }); },
-    async nofinal(b) { if (!sure(b, "Tap again to take it off")) return; await save({ final: null }); tab = "file"; draw(true); toast("Taken off. The budget and price stayed."); },
-    async billit(b) { const c = J.costs.find((x) => x.id === b.dataset.id), ins = payerOf(J) === "insurance", op = 1 + budget(J, H.co).op / 100; await save({ extra: { what: [c.note || (c.trade ? `Extra ${c.trade.toLowerCase()}` : "Extra work"), c.who].filter(Boolean).join(", "), price: Math.round(c.amount * op), cost: c.amount, trade: c.trade, from: ins ? "insurance" : "homeowner", src: c.id } }); tab = "later"; draw(true); toast("On the list. I put your overhead and profit on top.", 5000); },
+    async nofinal(b) { if (!sure(b, "Tap again to take it off")) return; await save({ final: null }); tab = "file"; draw(true); toast("Taken off. The total and the budget stayed."); },
+    async billit(b) { const c = J.costs.find((x) => x.id === b.dataset.id), ins = payerOf(J) === "insurance", op = 1 + byTrade(J, H.co).op / 100; await save({ extra: { what: [c.note || (c.trade ? `Extra ${c.trade.toLowerCase()}` : "Extra work"), c.who].filter(Boolean).join(", "), price: Math.round(c.amount * op), cost: c.amount, trade: c.trade, from: ins ? "insurance" : "homeowner", src: c.id } }); tab = "later"; draw(true); toast("On the list. I put your overhead and profit on top.", 5000); },
     mic(b) {
       if (b.classList.contains("live")) return mic.stop();
       b.classList.add("live"); b.textContent = "Listening. Tap to stop";
@@ -686,7 +672,7 @@ export function start(io) {
     async markitem(b) { const { id, v } = b.dataset, M = (J.itemMarks ||= {}), nv = M[id] === v ? "" : v; if (nv) M[id] = nv; else delete M[id]; if (id[0] === "x" && nv === "no") J.itemsAdded = J.itemsAdded.filter((x) => x.id !== id); focus = nv === "no" ? "" : id; copied = editing = ""; keepY(draw); await save({ itemMark: { [id]: nv } }); },
     async saveitem(b) { const { id } = b.dataset, raw = $("#i-qty").value, z = sized(raw); if (!$("#i-item").value.trim()) return toast("What's the item?"); if (raw.trim() && !z) return toast("Type a size, like 22 x 8 or 44."); const x = { item: $("#i-item").value, action: $("#i-action").value, qty: z?.qty ?? "", how: z?.how || "", unit: $("#i-unit").value }; await save(id ? { item: { id, ...x } } : { addItem: { ...x, room: b.dataset.room } }); editing = adding = ""; focus = id || J.itemsAdded?.at(-1)?.id || ""; copied = ""; keepY(draw); toast(id ? "Got it. I'll remember that." : "Added"); },
     copyitems: () => copy(laid(liveRows(), layout()).map(([r, xs]) => [r, ...xs.map((x) => `- ${rowText(x, layout())}${x.how ? ` (${x.how})` : ""}${x.qty === "" ? " (needs a size)" : ""}`)].join("\n")).join("\n\n")),
-    copyhandoff: () => { const B = costs(); return copy([H.co.name, J.name || "Job", handoffNow(J, layout()).map(([h, ...l]) => [h, ...l.map((x) => "- " + x)].join("\n")).join("\n\n"), B && `What each trade can cost\n${B.rows.map((r) => `- ${r[0]}: ${r[1] === "Sub's bid" ? `sub's bid, ${r[3]}` : `labor up to ${r[1]}, material up to ${r[2]}`}`).join("\n")}`].filter(Boolean).join("\n\n")); },
+    copyhandoff: () => { const B = budgetOf(J, H.co).budget; return copy([H.co.name, J.name || "Job", handoffNow(J, layout()).map(([h, ...l]) => [h, ...l.map((x) => "- " + x)].join("\n")).join("\n\n"), B && `Budget\n- The whole job can cost ${usd(B)}.`].filter(Boolean).join("\n\n")); },
     async savehandoff() { const v = $("#h-body").value; if (!v.trim()) return toast("The handoff can't be empty."); await save({ handoff: v }); editing = ""; draw(true); },
     async savenumbers() {
       const g = (k) => $("#n-" + k).value, at = g("sentAt"), first = !J.sentAt, took = clockOf(J)?.min; if (!at) return fail(new Error("Add when it went out."));
@@ -743,7 +729,7 @@ export function start(io) {
     if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|who|address|phone|email)$/.test(e.target.id)) keepDraft();
     // Their name and color go on the sign while they type.
     if (e.target.id === "x-price") e.target.dataset.own = 1;
-    if (e.target.id === "x-cost" && !$("#x-price").dataset.own && !app.querySelector("[data-extra]").dataset.id && $("#x-from").value === "homeowner") { const n = yourNumber(H.co), c = cash(e.target.value), t = c > 0 && n && targetOf(c, n); $("#x-price").value = t ? (Math.ceil(t / 5) * 5).toLocaleString("en-US") : ""; }
+    if (e.target.id === "x-cost" && !$("#x-price").dataset.own && !app.querySelector("[data-extra]").dataset.id && $("#x-from").value === "homeowner") { const c = cash(e.target.value), t = c > 0 ? (c * 100) / (100 - goalOf(J, H.co)) : 0; $("#x-price").value = t ? (Math.ceil(t / 5) * 5).toLocaleString("en-US") : ""; }
     if (/^x-(cost|price)$/.test(e.target.id)) $("#x-out").textContent = $("#x-less").checked ? "" : V.tryExtra(cash($("#x-cost").value), cash($("#x-price").value), $("#x-from").value, H.co, costing(J, H.co));
     if (/^t-(cost|price)$/.test(e.target.id)) $("#t-out").innerHTML = V.tryIt(cash($("#t-price").value), cash($("#t-cost").value), yourNumber(H.co));
     if (boot !== null && e.target.id === "c-goal") { const K = known(real(), H.co); $("#pace").textContent = math(+e.target.value.replace(/[$,\s]/g, ""), K.size?.v, K.close?.v); }
@@ -763,12 +749,12 @@ export function start(io) {
     async spend() {
       const f = app.querySelector(".spend"), kind = f.dataset.kind, hour = hourOf(H.co), h = kind === "labor" && !$("#s-hours").closest("label").hidden ? typed("#s-hours", "those hours") : "", raw = $("#s-amount").value.trim(), back = raw[0] === "-"; let n = back ? cash(raw.slice(1)) : raw && !(h > 0) ? typed("#s-amount", "that") : "";
       if (h > 0) n = Math.round(h * hour * 100) / 100; if (!(n > 0)) { (kind === "labor" && hour ? $("#s-hours") : $("#s-amount")).focus(); throw new Error(kind === "labor" && hour ? "How many hours?" : "How much was it?"); }
-      const trade = $("#s-trade")?.value || "", at = $("#s-at").value, id = f.dataset.id; await save({ spend: { ...(id ? { id } : {}), kind, trade, at, amount: back ? -n : n, hours: h, who: $("#s-who").value, open: $("#s-open").checked }, ...freeze() });
-      was = { trade, at }; editing = ""; keepY(draw); toast(id ? "Saved" : `${cents(back ? -n : n)}${trade ? ` on ${trade.toLowerCase()}` : ""}`); if (!id) { DO.kind(app.querySelector(`.spend [data-v="${kind}"]`)); }
+      const at = $("#s-at").value, id = f.dataset.id, trade = J.costs?.find((c) => c.id === id)?.trade || ""; await save({ spend: { ...(id ? { id } : {}), kind, trade, at, amount: back ? -n : n, hours: h, who: $("#s-who").value, open: $("#s-open").checked } });
+      was = { trade, at }; editing = ""; keepY(draw); toast(id ? "Saved" : `${cents(back ? -n : n)}`); if (!id) { DO.kind(app.querySelector(`.spend [data-v="${kind}"]`)); }
     },
     async extra() {
       const less = $("#x-less").checked ? -1 : 1, cost = typed("#x-cost", "what it costs"), price = typed("#x-price", "the price"), what = $("#x-what").value.trim(), id = app.querySelector("[data-extra]").dataset.id; if (!what) { $("#x-what").focus(); throw new Error("What's changing?"); } if (price === "") { $("#x-price").focus(); throw new Error("What are they paying for it? Put a 0 if it's on you."); }
-      await save({ extra: { ...(id ? { id } : {}), what, price: price ? price * less : "", cost: cost ? cost * less : "", trade: $("#x-trade")?.value || guessTrade(what), from: $("#x-from").value } }); editing = adding = ""; keepY(draw); open.add("extras"); if (!id) said1.hush.add(J.extras.at(-1).id); keepY(draw); toast(id ? "Saved" : "Added. It counts once they say yes.");
+      await save({ extra: { ...(id ? { id } : {}), what, price: price ? price * less : "", cost: cost ? cost * less : "", trade: guessTrade(what), from: $("#x-from").value } }); editing = adding = ""; keepY(draw); open.add("extras"); if (!id) said1.hush.add(J.extras.at(-1).id); keepY(draw); toast(id ? "Saved" : "Added. It counts once they say yes.");
     },
     async week() {
       const bal = typed("#w-bank", "the bank balance"), bills = typed("#w-bills", "those bills"); if (bal === "") throw new Error("What's in the bank today?"); const last = (H.co.weeks || []).at(-1), W = week(real(), H.co), S1 = last && daysFrom(last.at) < 7 ? { ...last } : stampWeek(W, "", "");
@@ -778,21 +764,16 @@ export function start(io) {
     async later() { const x = laterFrom($("#l-say").value, payerOf(J) === "insurance" ? "insurance" : "homeowner"); if (!x) throw new Error("Tell me what it is and how much. Like rotted subfloor, 850."); await save({ extra: { ...x, cost: "", trade: guessTrade(x.what) } }); keepY(draw); $("#l-say")?.focus({ preventScroll: true }); toast(x.price < 0 ? "Got it. That's a credit back to them." : "Got it. It stays here until it's billed."); },
     tell: () => hear($("#t-say").value),
     async wage() { const w = typed("#t-wage", "that"); if (!(w > 0)) return $("#t-wage").focus(); const { job: id, cost } = said1; H.co = await io.company({ books: { wage: w, burden: 0 } }); await log1(J?.id === id ? J : H.jobs.find((j) => j.id === id), cost); },
-    async recap() {
-      const before = splitOf(real()), r = recap($("#b-paste").value, before), n = new Set([...Object.keys(r.rows), ...Object.keys(r.home || {})]).size; if (!n) throw new Error("I couldn't find a trade and a total in that. One trade on a line, then its total.");
-      for (const [t, x] of Object.entries(r.rows)) { const was = J.budget?.rows?.[t]; if (was?.sub) Object.assign(x, { sub: true, bid: was.bid }); } await save({ budget: { rows: homeIn(r.home, r.rows) } }); open.delete("repaste"); draw(true); const guess = r.split.filter((t) => before(t) === null);
-      toast([`${plural(n, "trade")} filled in.`, guess.length ? "I split labor and material down the middle. Tap a trade to fix it." : "", r.lost.length ? `I couldn't place ${r.lost.slice(0, 3).join(", ")}.` : ""].filter(Boolean).join(" "), 9000);
-    },
-    async change() {
-      const before = splitOf(real()), r = recap($("#b-change").value, before, true), n = Object.keys(r.home).length; if (!n) throw new Error("I couldn't find a trade and a total in that. One trade on a line, then its total.");
-      await save({ budget: { rows: homeIn(r.home) } }); open.delete("change"); draw(true); toast(r.lost.length ? `I couldn't place ${r.lost.slice(0, 3).join(", ")}.` : "Change order's in. Each one has its own margin now.", 6000);
+    async start() {
+      const n = typed("#g-total", "the total"); if (!(n > 0)) { $("#g-total").focus(); throw new Error("What's the estimate total?"); } const who = $("#g-who") && whoFrom($("#g-who").value); if (who && !who.last && !who.first) { $("#g-who").focus(); throw new Error("Whose job is it?"); }
+      if (who) await save({ owner: { ...J.owner, last: who.last, first: who.first, address: J.owner?.address || who.address || "" } }); await save({ price: n }); await save({ ...(J.sentAt ? {} : { sentAt: nowLocal() }), ...signing() }); tab = "file"; draw(true); view3?.signed(J.id); toast("The job's on. That's your budget.");
     },
     async room() { const at = app.querySelector("[data-room].ask").dataset.room, d = room($("#r-size").value); if (!d) throw new Error("Type it like 14 x 12."); const z = fillRoom(liveRows().filter((x) => (x.room || W) === at && x.qty === "" && !x.mark).map(withSaid), d); await save({ sizes: z }); keepY(draw); toast(`${plural(Object.keys(z).length, "size")} in. Doors and windows aren't taken out.`, 5000); },
     note: () => DO.addlog(),
     async done() {
       const d = Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, $("#d-" + k) ? typed("#d-" + k, "that") : J.done?.[k] ?? ""])), hour = hourOf(H.co);
       if (d.labor === "" && d.hours > 0 && hour) d.labor = Math.round(d.hours * hour); if (!["labor", "material", "sub", "other"].some((k) => d[k] > 0)) throw new Error("Put in what it cost first.");
-      const p = planOf(J, H.co), first = !J.done; await save({ done: { ...d, ...(first && (p.cost || p.labor || p.material || p.sub) ? { plan: p } : {}) } }); keepY(draw); scrollTo(0, 0); toast(first ? "Closed out. That one's in the books." : "Saved");
+      const p = closing(J, H.co), first = !J.done; await save({ done: { ...d, ...(first && p ? { plan: p } : {}) } }); keepY(draw); scrollTo(0, 0); toast(first ? "Closed out. That one's in the books." : "Saved");
     },
   };
   app.addEventListener("submit", async (e) => { const m = Object.keys(MONEY).find((k) => k in e.target.dataset); if (m) { e.preventDefault(); try { await MONEY[m](); } catch (x) { x.clash ? fail(x) : toast(x.message, 5000); } return; } if (e.target.matches("[data-boot]")) { e.preventDefault(); try { await onward(); } catch (x) { fail(x); } return; } if (!e.target.matches("[data-zip]")) return; e.preventDefault(); try { const zip = $("#c-zip").value.trim(); if (!/^\d{5}$/.test(zip)) return toast("That needs five numbers."); H.co = await io.company({ zip }); editing = ""; $("#c-zip").blur(); await locate(); keepY(draw); } catch (x) { fail(x); } });
@@ -800,22 +781,18 @@ export function start(io) {
     if (e.target.id === "q-worth") return void save({ numbers: { qcAdded: e.target.value.trim() } });
     const t = e.target;
     try {
-      if (t.id === "f-price") { await save({ price: t.value }); const y = V.card(bottom(J, H.co), J, H.co), was = app.querySelector(".keepline"); if (was) was.outerHTML = y; else if (y && J.outcome !== "lost") app.querySelector(".price").insertAdjacentHTML("afterend", y); t.value = J.price ? J.price.toLocaleString("en-US") : ""; toast(oddPrice(J.price, known(real().filter((j) => j.id !== J.id), H.co)) ? "Saved. That's a long way from your usual job. Right number?" : "Saved"); }
-      else if (t.id === "j-cost") { const n = cash(t.value); if (n === null) return toast("Type it like 24,000."); await save({ cost: n }); t.value = J.cost ? J.cost.toLocaleString("en-US") : ""; $("#sums").innerHTML = V.sums(J, H.co, real()); toast("Saved"); }
+      if (t.id === "f-price") { await save({ price: t.value }); keepY(draw); toast(oddPrice(J.price, known(real().filter((j) => j.id !== J.id), H.co)) ? "Saved. That's a long way from your usual job. Right number?" : "Saved"); }
+      else if (t.id === "b-total") { const n = cash(t.value); if (!(n > 0)) return toast("Type it like 24,000."); await save({ price: n }); keepY(draw); toast("That's your budget."); }
+      else if (t.id === "b-goal") { const n = Number(t.value.replace(/[%\s]/g, "")); if (t.value.trim() && !(n >= 0 && n <= 90)) return toast("Type a percentage, like 43."); await save({ target: t.value }); keepY(draw); toast("Saved for this job"); }
       else if (t.id === "j-finished") { await save({ finishedAt: t.value }); keepY(draw); toast("Saved"); }
       else if (["j-deductible", "j-held", "j-change"].includes(t.id)) { const n = cash(t.value); if (n === null) return toast("Type it like 2,500."); await save({ [t.id.slice(2)]: n }); keepY(draw); toast("Saved"); }
-      else if (t.id === "j-plan") { const n = cash(t.value); if (!(n > 0)) return toast("Type it like 24,000."); await save({ plan: { from: "typed", cost: n, rows: {} } }); keepY(draw); toast("Got it. That's the plan."); }
-      else if (t.dataset.fixtrade) { const { fixtrade: id, job } = t.dataset, j = J?.id === job ? J : H.jobs.find((x) => x.id === job), { src, note: _n, ...c } = j.costs.find((x) => x.id === id), patch = { spend: { ...c, trade: t.value } }; put(J?.id === job ? await save(patch) : await io.save(job, patch)); if (c.who && c.kind !== "labor") H.co = await io.company({ store: { k: payKey(c.who), kind: c.kind, trade: t.value } }); keepY(draw); toast(c.who && c.kind !== "labor" ? `Got it. ${c.who} goes on ${t.value.toLowerCase()} from now on.` : "Got it"); }
-      else if (t.dataset.along) { await save({ along: { [t.dataset.along]: +t.value }, ...freeze() }); keepY(draw); }
+      else if (t.dataset.along) { await save({ along: { [t.dataset.along]: +t.value } }); keepY(draw); }
       else if (t.id === "bank" && t.files[0]) await takeBank(t.files[0]);
       else if (t.id === "j-billed") { await save({ billedAt: t.value }); keepY(draw); toast("Saved"); }
       else if (t.id === "j-owes") { await save({ owes: t.value }); toast("Saved"); }
       else if (t.dataset.hide) { const n = cash(t.value); if (n === null) return toast("Type it like 85,000."); H.co = await io.company({ books: { sort: { [t.dataset.hide]: { in: "none", amt: n } } } }); keepY(draw); toast("Saved"); }
-      else if (t.dataset.b) { const k = t.dataset.t, li = t.closest("li"), row = { ...(J.budget?.rows?.[k] || {}) }; for (const i of li.querySelectorAll("[data-b]")) if ("home" in i.dataset) (row.home = { ...row.home })[i.dataset.b] = i.value; else row[i.dataset.b] = i.value; await save({ budget: { rows: { [k]: row } } }); tally(); }
-      else if (t.id === "b-op") { await save({ budget: { op: t.value } }); t.value = budget(J, H.co).op; tally(); }
-      else if (t.id === "b-add" && t.value) { await save({ budget: { rows: { [t.value]: {} } } }); keepY(draw); }
       else if (t.id === "logo" && t.files[0]) { H.co = await io.company({ logo: await shrink(t.files[0]) }); keepY(draw); toast("Looks good"); }
-      else if (t.dataset.co) { const [k, sub] = t.dataset.co.split("."); H.co = await io.company(sub ? { keep: { [sub]: t.value } } : { [k]: t.value }); if (k === "goal") t.value = H.co.goal ? (+H.co.goal).toLocaleString("en-US") : ""; else t.value = sub ? H.co.keep[sub] : H.co[k]; const m = $("#mini .lh"); if (m && k !== "goal") m.outerHTML = letter(H.co); toast("Saved"); }
+      else if (t.dataset.co) { const k = t.dataset.co; H.co = await io.company({ [k]: t.value }); if (k === "goal") t.value = H.co.goal ? (+H.co.goal).toLocaleString("en-US") : ""; else t.value = H.co[k]; const m = $("#mini .lh"); if (m && k !== "goal") m.outerHTML = letter(H.co); toast("Saved"); }
       else if (t.id === "file" && t.files[0]) await takeWalk(t.files[0]);
       else if (t.id === "f-who") { const o = whoFrom(t.value); if (o.address && !$("#f-address").value.trim()) { $("#f-address").value = o.address; t.value = whoLine({ ...o, address: "" }); } }
       else if (t.id === "scope" && t.files.length) { const fs = [...t.files]; t.value = ""; await takeScope(fs); }
@@ -832,8 +809,7 @@ export function start(io) {
     const r = read(flip), skip = H.co.stores || {}, before = (H.co.books.pile || []).length, seen = new Set(H.co.books.seen || []), fresh = r.rows.filter((x) => !seen.has(x.id)), have = new Set(logged(fresh, H.jobs)); H.co = await io.company({ books: { pile: r.rows.filter((x) => !skip[payKey(x.who)]?.skip ), ...(have.size ? { sorted: [...have] } : {}) } });
     keepY(draw); const n = H.co.books.pile.length - before; toast(n ? `${plural(n, "charge")} to sort${have.size ? `. ${have.size} already on a job` : ""}` : have.size ? "Those are all on a job already." : fresh.length ? "Nothing new. Those are all stores you skip." : "You've already sorted everything in that file.", 5000);
   }
-  // Only the answers change while someone types, so the boxes keep their place.
-  const tally = () => { if (tab !== "budget" || !$("#ans")) return; const b = budget(J, H.co); $("#ans").innerHTML = answer(b); for (const r of b.rows) { const li = [...app.querySelectorAll("[data-r]")].find((x) => x.dataset.r === r.trade); if (li) { li.querySelector(".share").innerHTML = keeps(r); li.querySelector(".lim").innerHTML = limits(r); for (const i of li.querySelectorAll("[data-b]")) if (i !== document.activeElement) i.value = "home" in i.dataset ? (r.home[i.dataset.b] ? r.home[i.dataset.b].toLocaleString("en-US") : "") : r[i.dataset.b] ? r[i.dataset.b].toLocaleString("en-US") : J.budget?.rows?.[r.trade]?.[i.dataset.b] === 0 ? 0 : ""; } } };
+
 
   // ---------- find: every word said on every job ----------
   const D = document.createElement("dialog"); D.id = "find"; D.setAttribute("aria-label", "Find anything"); D.innerHTML = '<form method="dialog"><input id="q" type="search" placeholder="A name, a street, something they said" autocomplete="off" aria-label="Find anything"><button aria-label="Close">Close</button></form><div id="hits" aria-live="polite"></div>'; document.body.append(D);
@@ -852,7 +828,7 @@ export function start(io) {
   async function route() {
     const id = location.hash.match(/^#job-(\w+)$/)?.[1], from = J?.id; error = editing = adding = focus = copied = ""; blankSay(); if (S.open) S.close();
     try {
-      if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; }
+      if (id) { if (J?.id !== id) J = await io.get(id); H ||= await io.home(); if (!J) throw new Error("gone"); tab = jump || "file"; jump = ""; mode = isBlank(J) ? want : ""; want = ""; }
       else { J = null; H = { ...(await io.home()), last: H?.last }; R = H.rhythm; board = H.board; if (boot === null && H.open && H.seat !== false && !H.admin) { if (!H.co.welcomed) boot = first = 0; else if (!H.co.met) boot = first = STEPS.indexOf("mix"); } }
       await glide(id || from); if (!id) { locate(); snap(); }
     } catch (e) { J = null; app.innerHTML = `<p class="wait">${esc(e.message === "gone" ? "That job isn't here anymore." : e.message)}<br><br><a href="#home">Back to the Job Board</a></p>`; }

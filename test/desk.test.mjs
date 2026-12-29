@@ -130,7 +130,7 @@ test("one next thing at a time, and a scorecard that waits for real numbers", ()
   assert.equal(L.nextFor({}).step, "walk"); assert.equal(L.nextFor(j).text, `${s.missing.length} quick questions`); j.marks = Object.fromEntries(s.missing.map((l) => [l.id, "in"])); assert.equal(L.nextFor(j).text, "Make the list");
   j.items = { items: [{ id: "i1", item: "a", action: "Paint", qty: 1, unit: "EA" }] }; assert.match(L.nextFor(j).text, /^1 item to enter/); j.itemMarks = { i1: "in" }; assert.equal(L.nextFor(j).text, "Ready to send");
   j.sentAt = "2026-12-18T16:00"; assert.match(L.nextFor(j).text, /price and time/); assert.equal(L.scorecard([j]).perHour, null);
-  j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j).step, "budget"); j.numbers.pmBudget = true; assert.equal(L.nextFor(j), null);
+  j.numbers = { siteMin: 50, writeMin: 70 }; j.price = 20000; assert.equal(L.nextFor(j).idle, true); assert.equal(L.scorecard([j]).perHour, null, "nothing decided yet"); j.outcome = "signed"; assert.equal(L.nextFor(j), null);
   const c = L.scorecard([j, { sentAt: "x", price: 10000, outcome: "lost", numbers: { siteMin: 60, writeMin: 60 } }, { price: 999999 }]); assert.deepEqual([c.hours, c.close, c.size, c.perHour], [2, 0.5, 15000, 3750]);
 });
 
@@ -232,14 +232,15 @@ test("seven hour-long job walks still fit in one request", () => {
   assert.equal(r.examples.filter((e) => e.walk).length, 1); assert.ok(size < 262144, String(size)); assert.ok(Buffer.byteLength(JSON.stringify(r)) < 262144);
 });
 
-test("the budget: same math as the labor sheet, and the AI never sees a price", async () => {
-  const { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs"), j = blankJob("budgetjob1");
-  j.scope = { lines: [{ id: "s1", room: "Kitchen", section: "Floor", work: "New oak", size: "" }], missing: [], unknown: [] }; j.items = { items: [{ id: "i1", section: "Floor", action: "Install", item: "Oak" }, { id: "i2", section: "Walls", action: "Paint", item: "Walls" }, { id: "i3", section: "Cabinetry & countertops", action: "Detach and reset", item: "Quartz countertop with sink" }, { id: "i4", section: "Millwork & trim", action: "Replace", item: "Baseboard, painted" }] };
-  assert.deepEqual(L.budget(j).rows.map((r) => r.trade), ["Paint", "Trim & carpentry", "Flooring", "Countertops"]); assert.equal(L.budget(j).margin, null);
-  applyPatch(j, { budget: { rows: { Flooring: { labor: "$10,000", material: 5000 }, Countertops: { bid: 1000, sub: true }, Bogus: { labor: 9 }, constructor: { labor: 9 } } } });
-  let b = L.budget(j); assert.deepEqual([b.price, b.cost, Math.round(b.margin * 10) / 10, b.set, j.numbers.pmBudget], [19200, 10500, 45.3, 2, true]); assert.equal(b.short, 0);
-  applyPatch(j, { budget: { op: 0 } }); b = L.budget(j); assert.deepEqual([b.price, Math.round(b.short)], [16200, 1266]);
-  assert.ok(!/10000|16200/.test(JSON.stringify(N.brief(j)))); assert.equal(L.budget(j, { keep: { Flooring: 40 } }).rows.find((r) => r.trade === "Flooring").pay, 6000);
+test("what each kind of work sells for comes off the estimate, and the AI never sees a price", async () => {
+  const { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs"), j = blankJob("budgetjob1"); assert.equal(L.byTrade(j).price, 0);
+  applyPatch(j, { budget: { rows: { Flooring: { labor: "$10,000", material: 5000 }, Tile: { home: { labor: 2000, material: 0, credit: 500 } }, Bogus: { labor: 9 }, constructor: { labor: 9 } } } });
+  assert.deepEqual(L.byTrade(j).rows.map((r) => [r.trade, Math.round(r.price)]), [["Flooring", 18000], ["Tile", 1900]]); applyPatch(j, { budget: { op: 0 }, target: 41.7 }); assert.equal(L.byTrade(j).price, 16500);
+  assert.ok(!/10000|16500|41\.7/.test(JSON.stringify(N.brief(j))));
+});
+
+test("a job is in one half or the other: approved means run it, everything else means write it", () => {
+  const at = (p) => L.halfOf({ ...p }); assert.equal(at({}), "write"); assert.equal(at({ sentAt: "x" }), "write"); assert.equal(at({ outcome: "signed" }), "run"); assert.equal(at({ final: { at: "x" } }), "run"); assert.equal(at({ final: { at: "x" }, outcome: "lost" }), "write");
 });
 
 test("today: the biggest quiet job first, notes that can be found, and a company record that only takes safe values", async () => {
@@ -249,13 +250,13 @@ test("today: the biggest quiet job first, notes that can be found, and a company
   assert.equal(L.isBlank(blankJob("x")), true); assert.equal(L.isBlank(a), false); assert.equal(L.money([a, b, c], now).open, 159000);
   assert.equal(applyPatch(b, { log: { text: "Gate code is on the fridge\n120.00 SF @ 2.41" } }), 1); assert.equal(b.log[0].text, "Gate code is on the fridge"); assert.ok(N.brief(b).notes.includes("Gate code"));
   assert.deepEqual(L.find([a, b], "gate fridge").map((h) => [h.id, h.step]), [["big", "walk"]]); assert.equal(L.find([a], "").length, 0);
-  let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000, keep: { Paint: 45 } });
-  co = L.shapeCo(L.patchCo(co, { logo: "data:image/png;base64,AAAA", color: "#ffee00" })); assert.equal(co.logo.length, 26); assert.equal(L.inkOf(co.color), "#10161B"); assert.equal(co.keep.Drywall, 50);
+  let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000 });
+  co = L.shapeCo(L.patchCo(co, { logo: "data:image/png;base64,AAAA", color: "#ffee00" })); assert.equal(co.logo.length, 26); assert.equal(L.inkOf(co.color), "#10161B"); assert.equal(co.target, 43);
 });
 
 test("the handoff PDF is a well-formed file and long words still wrap", async () => {
   const { handoffPdf, wrap, width } = await import("../site/portal/desk/pdf.js");
-  const s = Buffer.from(handoffPdf({ company: "Muñoz & Sons (LLC)", contact: ["555"], color: "#1D5B4C", ink: "#1D5B4C", title: "Kitchen", meta: "", blocks: Array.from({ length: 12 }, (_, i) => [`Part ${i}`, "It’s “done” \\ right".repeat(9)]), budget: { head: ["Trade", "a", "b", "c"], rows: [["Paint", "$1", "$2", "$3"]], total: ["All", "", "", "$3"] }, logo: null })).toString("latin1");
+  const s = Buffer.from(handoffPdf({ company: "Muñoz & Sons (LLC)", contact: ["555"], color: "#1D5B4C", ink: "#1D5B4C", title: "Kitchen", meta: "", blocks: Array.from({ length: 12 }, (_, i) => [`Part ${i}`, "It’s “done” \\ right".repeat(9)]), logo: null })).toString("latin1");
   const at = +s.match(/startxref\n(\d+)/)[1]; assert.equal(s.slice(at, at + 4), "xref"); for (const [i, m] of [...s.slice(at).matchAll(/(\d{10}) 00000 n/g)].entries()) assert.ok(s.startsWith(`${i + 1} 0 obj`, +m[1]));
   assert.ok(s.includes("Mu\xf1oz & Sons \\(LLC\\)")); assert.ok(+s.match(/\/Count (\d+)/)[1] > 1); assert.ok(wrap("W".repeat(200), 10, false, 100).every((l) => width(l, 10) <= 100));
 });
@@ -291,12 +292,3 @@ test("names and addresses never reach the AI, and come back in what it writes", 
   for (const t of [JSON.stringify(X.SCOPE), JSON.stringify(X.HANDOFF), JSON.stringify(X.SEND)]) assert.doesNotMatch(t, B.STIFF);
 });
 
-test("a sub on a trade the estimate already prices changes the cost, never the price", async () => {
-  const { budget } = await import("../site/portal/desk/logic.js");
-  const rows = { Drywall: { labor: 6000, material: 2000 }, Paint: { labor: 3000, material: 1000 }, Flooring: { labor: 4000, material: 4000 } }, of = (f) => budget({ scope: { lines: [], missing: [] }, marks: {}, budget: { rows: { ...rows, Flooring: { ...rows.Flooring, ...f } } } }, {});
-  const own = of({}), sub = of({ sub: true, bid: 6500 }), F = (b) => b.rows.find((r) => r.trade === "Flooring");
-  assert.equal(own.price, 24000); assert.equal(sub.price, 24000); assert.equal(Math.round(sub.cost), 13400);
-  assert.equal(Math.round(F(sub).most), 5472); // $8,000 sells for $9,600, and 57% of that keeps 43%
-  assert.equal(F(of({ sub: true })).set, false); assert.equal(of({ sub: true }).price, 14400); // no bid yet, so it isn't profit
-  assert.equal(budget({ scope: { lines: [], missing: [] }, marks: {}, budget: { rows: { Tile: { sub: true, bid: 1000 } } } }, {}).price, 1200); // nothing to go by: the bid plus the markup
-});

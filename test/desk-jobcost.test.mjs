@@ -5,43 +5,42 @@ Object.assign(process.env, { PORTAL_LOCAL_STORE: "1", PORTAL_SECRET: "test-secre
 const M = await import("../site/portal/desk/money.js"), C = await import("../site/portal/desk/jobcost.js"), L = await import("../site/portal/desk/logic.js"), N = await import("../netlify/functions/lib/desk/memory.mjs");
 const { applyPatch, blankJob, clash, stamp } = await import("../netlify/functions/lib/desk/patch.mjs"), { createClient, saveClient, indexEmail } = await import("../netlify/functions/lib/clients.mjs"), { signToken, COOKIE } = await import("../netlify/functions/lib/portal-auth.mjs"), { default: api } = await import("../netlify/functions/desk-api.mjs");
 const CO = L.patchCo(null, { books: { sales: 1e6, over: 200000, want: 10, wage: 30, burden: 50 } }), round = Math.round, today = L.localDay();
-// Drywall may cost 2,000 in labor and 1,600 in material. A tile sub bid 3,000.
-const signed = (more = {}) => { const j = blankJob("job123456"); applyPatch(j, { budget: { rows: { Drywall: { labor: 4000, material: 2000 }, Tile: { bid: 3000, sub: true } } } }); applyPatch(j, { price: 12000, outcome: "signed", plan: C.planNow(j, CO), ...more }); return j; };
-const spend = (j, kind, amount, trade, more = {}) => applyPatch(j, { spend: { kind, amount, trade, at: today, ...more } }), row = (j, t) => C.live(j, CO).rows.find((r) => r.trade === t);
+// A $12,000 estimate at 43% can cost $6,840.
+const signed = (more = {}) => { const j = blankJob("job123456"); applyPatch(j, { price: 12000, outcome: "signed", target: 43, ...more }); return j; };
+const spend = (j, kind, amount, trade, more = {}) => applyPatch(j, { spend: { kind, amount, trade, at: today, ...more } });
 
-test("a signed job starts on its plan, and changing the budget later can't move it", () => {
-  const j = signed(), L1 = C.live(j, CO); assert.equal(L1.planned, 6600); assert.equal(L1.left, 12000 - 6600 - 2400); assert.equal(L1.togo, 6600);
-  applyPatch(j, { budget: { rows: { Drywall: { labor: 9000, material: 2000 } } } }); assert.equal(C.live(j, CO).planned, 6600); assert.equal(C.drift(j, CO).cost, 9100);
-  applyPatch(j, { plan: C.planNow(j, CO, true) }); assert.equal(C.live(j, CO).planned, 9100); assert.equal(C.drift(j, CO), null);
+test("the budget is one number: the estimate total times what's left after the margin they want", () => {
+  for (const [price, target, budget] of [[12000, 43, 6840], [76000.45, 43, 43320], [4445, 43, 2534], [10000, 30, 7000], [10000, 0, 10000], [999.99, 37.5, 625]]) { const j = blankJob("job123456"); applyPatch(j, { price, target }); const B = M.budgetOf(j, CO); assert.equal(B.budget, budget, `${price} at ${target}`); assert.equal(B.budget + B.keep, round(B.total)); assert.equal(C.live(j, CO).budget, budget); assert.equal(C.live(j, CO).pct, 100 - target, "the percentage on every screen is theirs"); assert.equal(C.closing(j, CO).cost, budget); }
+  const j = blankJob("job123456"); applyPatch(j, { price: 10000 }); assert.equal(M.budgetOf(j, null).budget, 5700, "43 until they say otherwise"); assert.equal(M.budgetOf(j, L.patchCo(CO, { target: 40 })).budget, 6000);
+  applyPatch(j, { target: "35%" }); assert.equal(M.budgetOf(j, CO).budget, 6500, "the job's own percentage wins"); applyPatch(j, { target: "lots" }); assert.equal(j.target, 35); applyPatch(j, { target: "" }); assert.equal(M.budgetOf(j, CO).goal, 43); assert.equal(M.budgetOf(blankJob("job123457"), CO).budget, 0);
 });
 
-test("where a trade is headed: careful until it's done", () => {
-  const j = signed(); spend(j, "labor", 1600, "Drywall"); assert.equal(row(j, "Drywall").headed, 3600, "under the plan, so the plan stands");
-  applyPatch(j, { along: { Drywall: 50 } }); assert.equal(row(j, "Drywall").headed, 3200 + 1600, "half done on 80% of the labor");
-  spend(j, "material", 1550, "Drywall"); assert.equal(row(j, "Drywall").headed, 4800, "material bought up front is never doubled");
-  applyPatch(j, { along: { Drywall: 75 } }); assert.equal(round(row(j, "Drywall").headed), 3733); applyPatch(j, { along: { Drywall: 25 } }); spend(j, "labor", -1200, "Drywall"); assert.equal(row(j, "Drywall").headed, 3600, "a fast start isn't counted as a saving yet");
-  applyPatch(j, { along: { Drywall: 100 } }); assert.equal(row(j, "Drywall").headed, 400 + 1550, "done, so the saving counts");
-  const k = signed(); spend(k, "sub", 3400, "Drywall"); assert.equal(row(k, "Drywall").headed, 3600, "planned for the crew, then subbed out"); spend(k, "sub", 3500, "Tile"); assert.equal(C.live(k, CO).bad[0].trade, "Tile"); assert.equal(C.live(k, CO).bad[0].over, 500);
-  spend(k, "other", 200, "Paint"); assert.equal(row(k, "Paint").over, 200, "a trade nobody planned is all over"); applyPatch(k, { along: { Drywall: 33, Nope: 50 } }); assert.equal(k.along, undefined);
+test("how the estimate splits by labor, material or trade can't change the budget, and an old plan can't either", () => {
+  const of = (rows, more = {}) => { const j = blankJob("job123456"); applyPatch(j, { price: 12000, tax: 300, budget: { rows } }); return Object.assign(j, more); };
+  for (const j of [of({ Paint: { labor: 9000, material: 1000 } }), of({ Plumbing: { labor: 1000, material: 9000 } }), of({ Tile: { bid: 3000, sub: true } }), of({}, { cost: 9999, plan: { from: "budget", cost: 5555, rows: { Paint: { labor: 5555, material: 0, sub: 0 } } } })]) { assert.equal(M.budgetOf(j, CO).budget, 6840); assert.equal(C.live(j, CO).budget, 6840); }
+  const j = of({ Drywall: { labor: 3333, material: 0 }, Paint: { labor: 3333, material: 0 }, Tile: { labor: 3333, material: 1 } }), T = M.shareOut(j, CO); assert.equal(T.reduce((a, t) => a + t.budget, 0), 6840, "to the dollar"); assert.ok(T.every((t) => Math.abs(t.budget - 2280) <= 1));
 });
 
-test("extra work counts once somebody says yes, never before", () => {
-  const j = signed({ extra: { what: "Move an outlet", price: "900", cost: "500", trade: "Drywall" } }); assert.equal(M.fullPrice(j), 12000); assert.equal(C.live(j, CO).planned, 6600); assert.equal(M.extrasOf(j).waiting, 900);
-  applyPatch(j, { extraIs: { id: j.extras[0].id, state: "yes" } }); const a = C.live(j, CO); assert.equal(a.price, 12900); assert.equal(a.planned, 7100); assert.equal(round(a.left), 12900 - 7100 - 2580); assert.equal(M.owed(j).due, 12900); assert.equal(row(j, "Drywall").over, 0);
-  applyPatch(j, { extra: { what: "Skip the closet", price: "-1000", cost: "-600", trade: "Drywall" } }); applyPatch(j, { extraIs: { id: j.extras[1].id, state: "yes" } }); assert.equal(M.fullPrice(j), 11900); assert.equal(C.live(j, CO).headed, 6500);
+test("where the job is headed: careful until it's done", () => {
+  const j = signed(); let l = C.live(j, CO); assert.deepEqual([l.budget, l.left, l.headed, l.over, round(l.margin)], [6840, 6840, 6840, 0, 43]);
+  spend(j, "labor", 4000, "Drywall"); l = C.live(j, CO); assert.deepEqual([l.left, l.headed], [2840, 6840], "under the budget isn't a saving yet");
+  applyPatch(j, { along: { "Whole job": 25 } }); assert.deepEqual(C.live(j, CO).behind, { spent: 58, along: 25 }); assert.match(C.reason(C.live(j, CO)), /58% of the budget and it's a quarter done/);
+  applyPatch(j, { along: { "Whole job": 100 } }); l = C.live(j, CO); assert.deepEqual([l.headed, l.over], [4000, 0]); spend(j, "sub", 3840, "Tile"); l = C.live(j, CO); assert.equal(l.over, 1000); assert.equal(l.left, -1000);
+  applyPatch(j, { along: { Drywall: 33, Nope: 50 } }); assert.deepEqual(j.along, { "Whole job": 100 });
+  const bare = blankJob("job123457"); applyPatch(bare, { outcome: "signed" }); spend(bare, "material", 100, "Paint"); l = C.live(bare, CO); assert.deepEqual([l.budget, l.left, l.over, l.margin, l.used], [0, null, 0, null, 100]);
+});
+
+test("extra work counts once somebody says yes, at the job's own percentage", () => {
+  const j = signed({ extra: { what: "Move an outlet", price: "900", cost: "500", trade: "Drywall" } }); assert.equal(M.fullPrice(j), 12000); assert.equal(C.live(j, CO).budget, 6840); assert.equal(M.extrasOf(j).waiting, 900);
+  applyPatch(j, { extraIs: { id: j.extras[0].id, state: "yes" } }); assert.equal(C.live(j, CO).total, 12900); assert.equal(C.live(j, CO).budget, 7353); assert.equal(M.owed(j).due, 12900);
+  applyPatch(j, { extra: { what: "Skip the closet", price: "-1000", cost: "-600", trade: "Drywall" } }); applyPatch(j, { extraIs: { id: j.extras[1].id, state: "yes" } }); assert.equal(M.fullPrice(j), 11900); assert.equal(C.live(j, CO).budget, 6783);
   applyPatch(j, { extraIs: { id: j.extras[1].id, state: "no" } }); assert.equal(M.fullPrice(j), 12900); applyPatch(j, { extra: { what: "", price: 5 } }); assert.equal(j.extras.length, 2); assert.deepEqual(j.extras.map((x) => x.n), [1, 2]);
 });
 
-test("closing off the list: nobody retypes it, extras don't look like a miss, and a late bill still counts", () => {
-  const j = signed({ extra: { what: "Extra wall", price: 900, cost: 660, trade: "Drywall" } }); applyPatch(j, { extraIs: { id: j.extras[0].id, state: "yes" } }); spend(j, "labor", 2200, "Drywall", { hours: 48.9 }); spend(j, "material", 1760, "Drywall"); spend(j, "sub", 3300, "Tile");
-  applyPatch(j, { done: { log: true, plan: C.closing(j, CO) } }); assert.equal(M.doneOf(j).cost, 7260); assert.equal(round(M.missBy(j, "labor")), 0); assert.equal(round(M.missBy(j, "sub")), 0); assert.equal(C.isLive(j), false);
-  spend(j, "other", 140, "Drywall"); assert.equal(M.doneOf(j).cost, 7400); assert.equal(M.bottom(j, CO).left, 12900 - 7400 - 2580); assert.equal(C.live(j, CO).left, M.bottom(j, CO).left); assert.equal(M.finished([j], CO)[0].left, M.bottom(j, CO).left);
-});
-
-test("a job planned with one number still gets watched", () => {
-  const j = blankJob("job123456"); applyPatch(j, { price: 10000, cost: 6000, outcome: "signed" }); assert.equal(C.live(j, CO).planned, 6000); spend(j, "material", 5000, "Paint"); applyPatch(j, { along: { "Whole job": 50 } });
-  const l = C.live(j, CO); assert.equal(l.rows.length, 1); assert.equal(l.headed, 6000); assert.deepEqual(l.behind, { spent: 83, pct: 50 }); assert.match(C.reason(l), /83% of the plan and it's half done/);
-  const bare = blankJob("job123457"); applyPatch(bare, { price: 9000, outcome: "signed" }); spend(bare, "material", 100, "Paint"); const b = C.live(bare, CO); assert.equal(b.left, null); assert.equal(b.bad.length, 0); assert.equal(b.spent.all, 100);
+test("closing off the list: nobody retypes it, and a late bill still counts", () => {
+  const j = signed(); spend(j, "labor", 2200, "Drywall", { hours: 48.9 }); spend(j, "sub", 4640, "Tile");
+  applyPatch(j, { done: { log: true, plan: C.closing(j, CO) } }); assert.equal(M.doneOf(j).cost, 6840); assert.equal(M.missBy(j), 0); assert.equal(C.isLive(j), false); assert.equal(C.live(j, CO).left, 0);
+  spend(j, "other", 160, "Drywall"); assert.equal(M.doneOf(j).cost, 7000); assert.equal(C.live(j, CO).over, 160); assert.equal(M.finished([j], CO)[0].left, 12000 - 7000 - 2400);
 });
 
 test("costs people type: junk is dropped, returns come off, the same charge never lands twice", () => {
@@ -58,10 +57,10 @@ test("insurance money comes in pieces", () => {
   applyPatch(j, { finishedAt: today, billedAt: today }); assert.match(C.week([j], CO).todo[0].head, /\$3,000 held back/); applyPatch(j, { pays: "homeowner" }); assert.equal(M.owed(j).held, undefined);
 });
 
-test("the week: worst first, and what moved", () => {
-  const a = signed(), b = { ...signed(), id: "job222222", name: "Loser" }; spend(b, "sub", 7000, "Tile"); applyPatch(b, { extra: { what: "x", price: 50 } }); a.outcomeAt = new Date(Date.now() - 12 * 864e5).toISOString();
-  let W = C.week([a, b], CO); assert.equal(W.rows[0].j.name, "Loser"); assert.match(W.todo[0].head, /Headed to lose \$1,000/); assert.equal(W.todo.filter((t) => t.id === b.id).length, 2, "the loss, and the extra nobody signed"); assert.match(W.todo.at(-1).head, /Signed 12 days ago, and no costs yet/); assert.equal(W.left, 3000 - 1000); assert.equal(W.spent, 7000);
-  const co = L.patchCo(CO, { week: C.stampWeek(W, "18,400", 9000) }); assert.equal(co.weeks[0].bank, 18400); assert.equal(L.patchCo(co, { week: C.stampWeek(W, 5, 5) }).weeks.length, 1, "twice in a day is one week"); assert.equal(C.week([a, b], co).last, null, "today is never compared with today"); co.weeks[0].at = L.localDay(new Date(Date.now() - 7 * 864e5)); spend(b, "sub", 400, "Tile"); W = C.week([a, b], co); assert.equal(W.rows[0].moved, -400); assert.equal(W.rows[1].moved, 0);
+test("the week: tightest first, against the same budgets", () => {
+  const a = signed(), b = { ...signed(), id: "job222222", name: "Loser" }; spend(b, "sub", 9000, "Tile"); applyPatch(b, { extra: { what: "x", price: 50 } }); a.outcomeAt = new Date(Date.now() - 12 * 864e5).toISOString();
+  const W = C.week([a, b], CO); assert.equal(W.rows[0].j.name, "Loser"); assert.match(W.todo[0].head, /\$2,160 over budget/); assert.match(W.todo[0].text, /under your 30% floor/); assert.equal(W.todo.filter((t) => t.id === b.id).length, 2, "over, and the extra nobody signed"); assert.match(W.todo.at(-1).head, /Signed 12 days ago, and no costs yet/); assert.equal(W.budget, 13680); assert.equal(W.left, 13680 - 9000); assert.equal(W.spent, 9000);
+  const co = L.patchCo(CO, { week: C.stampWeek(W, "18,400", 9000) }); assert.equal(co.weeks[0].bank, 18400); assert.equal(L.patchCo(co, { week: C.stampWeek(W, 5, 5) }).weeks.length, 1, "twice in a day is one week"); assert.equal(C.week([a, b], co).last, null, "today is never compared with today");
 });
 
 test("a bank file, whatever shape the bank gives it", () => {
@@ -77,7 +76,7 @@ test("the bookkeeper's file can't run anything", () => { const j = signed(); j.n
 
 test("none of it reaches the AI", () => {
   const j = signed({ transcript: "We walked the kitchen.", extra: { what: "SECRETWALL", price: 4321, cost: 1234 }, deductible: 2511, held: 3322 }); spend(j, "sub", 8765, "Tile", { who: "SECRETSUB" }); applyPatch(j, { done: { log: true, plan: C.closing(j, CO) } });
-  const said = JSON.stringify([N.brief(j), N.shopMemory([j], "", "", {}, L.patchCo(CO, { books: { pile: [{ id: "abcd1", at: today, who: "SECRETSTORE", amount: 5 }] }, week: { left: {}, bank: 55555 } }))]); for (const x of ["SECRET", "4321", "1234", "2511", "3322", "8765", "55555", "6600"]) assert.ok(!said.includes(x), x);
+  const said = JSON.stringify([N.brief(j), N.shopMemory([j], "", "", {}, L.patchCo(CO, { books: { pile: [{ id: "abcd1", at: today, who: "SECRETSTORE", amount: 5 }] }, week: { left: {}, bank: 55555 } }))]); for (const x of ["SECRET", "4321", "1234", "2511", "3322", "8765", "55555", "6840"]) assert.ok(!said.includes(x), x);
 });
 
 test("the team can log costs and hours; the bank, the wage and the card charges stay with the owner", async () => {
