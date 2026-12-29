@@ -171,7 +171,7 @@ const NAME={agreement:'their signature',deposit:'their deposit',jobs:'their esti
 const say=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 const setBuild=async(p,msg)=>{try{D=await post('admin/build',{id:D.client.id,...p});renderDetail();toast(msg||'Saved')}catch(x){toast(x.message)}};
 function renderBuild(){
-  const k=D.tasks.clock,B=D.build,left=B.steps.filter(s=>!s.done).length,chair='/portal/desk/?client='+encodeURIComponent(D.client.id);
+  const k=D.tasks.clock,B=D.build,left=B.steps.filter(s=>!s.done).length,chair='/portal/desk/?client='+encodeURIComponent(D.client.id)+'#setup';
   const line=k.ready?`<div class="big">Ready.</div><p>Marked ready ${when(B.readyAt)}. They can start training any day they like.</p>`
     :k.startedAt?`<div class="big">${k.late?`${k.late} day${k.late>1?'s':''} over`:`Day ${k.day} <small>of ${k.days}</small>`}</div><div class="days" aria-hidden="true">${Array.from({length:k.days},(_,i)=>`<i class="${i+1<k.day?'past':i+1===k.day?'now':''}"></i>`).join('')}</div><p>Started ${when(k.startedAt)}. ${k.late?'They were told':'They\'re told'} to expect it <b>${when(k.readyOn)}</b>. ${left?`${left} thing${left>1?'s':''} left.`:'Everything\'s ticked.'}</p>`
     :`<div class="big">${k.hold?'On hold':'Not started'}</div><p>${k.waiting.length?`Waiting on ${say(k.waiting.map(x=>NAME[x]))}.`:D.client.day1.at?'Day 1 was already set before this clock existed.':'Everything is in.'}</p>`;

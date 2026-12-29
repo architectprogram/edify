@@ -13,13 +13,15 @@ export const today = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { time
 const plus = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const gap = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
 
-// Where the clock stands. day 1 is the day it started; readyOn is the first day training can be.
+const weekday = (d) => { while ([0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay())) d = plus(d, 1); return d; };
+
+// Where the clock stands. day 1 is the day it started; readyOn is the target, day1From is the first weekday from there, when training can start.
 export function clockFor(c, onboarding, now = new Date()) {
   const waiting = onboarding.filter((t) => CLOCK_NEEDS.includes(t.id) && !t.done).map((t) => t.id);
   const k = c.clock || {}, base = { days: BUILD_DAYS, waiting, hold: !!k.hold };
-  if (!k.startedAt) return { ...base, startedAt: null, day: null, readyOn: null, ready: false, late: 0 };
-  const from = today(new Date(k.startedAt)), day = gap(from, today(now)) + 1, readyOn = plus(from, BUILD_DAYS), ready = !!c.build?.readyAt;
-  return { ...base, startedAt: k.startedAt, day, readyOn, ready, late: ready ? 0 : Math.max(0, day - BUILD_DAYS) };
+  if (!k.startedAt) return { ...base, startedAt: null, day: null, readyOn: null, day1From: null, ready: false, late: 0 };
+  const from = today(new Date(k.startedAt)), day = gap(from, today(now)) + 1, readyOn = plus(from, BUILD_DAYS), day1From = weekday(readyOn), ready = !!c.build?.readyAt;
+  return { ...base, startedAt: k.startedAt, day, readyOn, day1From, ready, late: ready ? 0 : Math.max(0, day - BUILD_DAYS) };
 }
 // Starts the clock the moment the last thing lands. Once it's running, a file taken back or a reopened scorecard doesn't restart it.
 export function startIfReady(c, onboarding, now = new Date()) {
@@ -36,7 +38,7 @@ export const STEPS = [
   { id: "names", by: 5, title: "Teach Second Chair their macros", detail: "Macro names and the plain words that call for each one." },
   { id: "walk", by: 5, auto: true, title: "Their job walkthrough is in", detail: "Paste the words into their Second Chair as a job." },
   { id: "test", by: 6, title: "Test Second Chair on that walkthrough", detail: "Did it catch every macro they said out loud? Fix the words it missed." },
-  { id: "decks", by: 6, title: "Tune the three training days", detail: "Use the training focus below." },
+  { id: "decks", by: 6, title: "Tune the three training days", detail: "Lead with the day marked under Training focus." },
   { id: "baseline", by: 7, auto: true, title: "Send their baseline in writing", detail: "Tick it in the guarantee card. It has to reach them before Day 1." },
   { id: "call", by: 7, title: "Hold the plan review call", detail: "Up to 60 minutes, before Day 1." },
   { id: "disto", by: 7, title: "Ship the Leica DISTO D2G", detail: "Promised before Day 1." },
@@ -59,7 +61,7 @@ export function patchBuild(c, p, now = new Date()) {
 export function focusFor(stats, targets) {
   const v = (k) => (stats[k] === null || stats[k] === undefined ? null : Number(stats[k]));
   const rows = [
-    { day: 1, name: "Quality", metric: "Supplements per job", unit: "", value: v("supplements"), target: 0.5, off: (x) => x / 3 },
+    { day: 1, name: "Quality", metric: "Supplements per job", unit: "", value: v("supplements"), target: 0.5, off: (x) => (x - 0.5) / 2.5 },
     { day: 2, name: "Profit", metric: "Job margin", unit: "%", value: v("margin"), target: targets.margin, off: (x) => (targets.margin - x) / 15 },
     { day: 3, name: "Speed", metric: "Hours, inspection to sent", unit: " hrs", value: v("turnaroundHours"), target: targets.turnaroundHours, off: (x) => (x - targets.turnaroundHours) / 94 },
   ].map(({ off, ...r }) => ({ ...r, gap: r.value === null ? null : Math.min(1, Math.max(0, off(r.value))) })); // 1 = as far off as an F on the scorecard's own grades
@@ -74,7 +76,7 @@ const hi = (c) => { const f = String(c.name || "").trim().split(/\s+/)[0]; retur
 const jobFiles = (c) => c.files.filter((f) => f.kind === "job");
 export const clockEmail = (c, clock) => ({ subject: "We have everything. Your build starts now", html: shell(`${hi(c)}
 <p>Your estimates and your scorecard are in, so we've started building. For the next seven days we make your macros and shape your three training days around your own numbers.</p>
-<p><b>We're aiming for ${esc(nice(clock.readyOn))}.</b> You can put your Day 1 on the calendar now, for that day or later.</p>
+<p><b>We're aiming for ${esc(nice(clock.readyOn))}.</b> You can put your Day 1 on the calendar now, for ${esc(nice(clock.day1From))} or later.</p>
 ${c.walk?.at || c.files.some((f) => f.kind === "walk") ? "" : "<p><b>One thing helps us this week:</b> record one job walkthrough and add it to your portal. Talk the work out loud the way you always do. Ask everyone there before you record.</p>"}
 ${btn(`${SITE}/portal/`, "Open my portal")}
 <p>Questions? Just reply to this email.</p>`) });

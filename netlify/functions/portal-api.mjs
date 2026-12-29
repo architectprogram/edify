@@ -16,7 +16,8 @@ import { today as edifyDay, buildView, patchBuild, focusFor, tellClock, filesAle
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
 import { chairOnly } from "./lib/chair.mjs";
 import { openSession, whoIs, closeSession, closeAll } from "./lib/sessions.mjs";
-import { setTeam } from "./lib/seats.mjs";
+import { setTeam, programAccess } from "./lib/seats.mjs";
+import { getMacros } from "./lib/desk/jobs.mjs";
 import { sendFinalInvoice } from "./lib/stripe-balance.mjs";
 
 export const config = { path: "/api/portal/*" };
@@ -103,7 +104,6 @@ async function saveAndStart(c) {
   if (started) await tellClock(c, tasksFor(c).clock);
   return started;
 }
-const macrosOf = async (id) => (await store().get(`deskrhythm/${id}/macros`, { type: "json" }))?.list || []; // kept and edited in their Second Chair
 
 // What a client may see: no internal notes, no grades, baseline only once revealed.
 async function clientView(c) {
@@ -127,7 +127,7 @@ async function adminView(c) {
     client: c, jobs, tasks: tasksFor(c, jobs.length), trainingDays: trainingDays(c), programDay: programDay(c),
     current, currentGrades: gradeAll(current), baseline, baselineGrades: gradeAll(baseline), config: config_(),
     payback: payback(c, jobs), proposedBaseline: proposedBaseline(c),
-    build: buildView(c, await macrosOf(c.id)), focus: focusFor(baseline, TARGETS), walk: await store().get(`walks/${c.id}`, { type: "json" }),
+    build: buildView(c, await getMacros(c.id)), focus: focusFor(baseline, TARGETS), walk: await store().get(`walks/${c.id}`, { type: "json" }),
   };
 }
 
@@ -334,7 +334,7 @@ export default async (req) => {
         c.agreement = p.agreement === "signed" ? { ...c.agreement, status: "signed", at: c.agreement.at || new Date().toISOString() } : { status: "sent", at: null };
       }
       if ("depositPaid" in p) c.deposit.paid = !!p.depositPaid;
-      if ("day1" in p) c.day1 = { at: isoOrBlank(p.day1) || null, setBy: "edify" };
+      if ("day1" in p && (isoOrBlank(p.day1) || null) !== c.day1.at) { c.day1 = { at: isoOrBlank(p.day1) || null, setBy: "edify" }; programAccess(c, trainingDays(c)[0]); } // Second Chair runs Day 1 through Day 30
       if (Array.isArray(p.reviews)) c.reviews = c.reviews.map((r0, i) => ({ ...r0, at: isoOrBlank(p.reviews[i]?.at) || null, done: !!p.reviews[i]?.done }));
       if ("plan" in p) c.plan = str(p.plan, 20000);
       if ("strategy" in p) c.strategy = str(p.strategy, 20000);
@@ -500,8 +500,8 @@ export default async (req) => {
     if (!at) return err("Pick the date and time you booked.");
     const k = tasksFor(c).clock;
     if (!admin && !c.day1.at && !k.startedAt) return err("Day 1 opens as soon as your estimates and scorecard are in.");
-    if (!admin && k.readyOn && !k.ready && (!/^\d{4}-\d{2}-\d{2}/.test(at) || at.slice(0, 10) < k.readyOn)) return err(`Pick ${new Date(k.readyOn + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })} or later, so your macros are ready for it.`);
-    c.day1 = { at, setBy: "client" };
+    if (!admin && k.readyOn && !k.ready && (!/^\d{4}-\d{2}-\d{2}/.test(at) || at.slice(0, 10) < k.day1From)) return err(`Pick ${new Date(k.day1From + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })} or later, so your macros are ready for it.`);
+    c.day1 = { at, setBy: "client" }; programAccess(c, trainingDays(c)[0]);
     await saveClient(c);
     return json(await clientView(c));
   }

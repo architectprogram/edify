@@ -106,11 +106,11 @@ export const startClock = (c) => startIfReady(c, tasksFor(c).onboarding);
 export function tasksFor(c, jobCount = 0) {
   const jobFiles = c.files.filter((f) => f.kind === "job").length;
   const scoreFile = c.files.some((f) => f.kind === "scorecard");
-  const signed = c.agreement.status === "signed";
+  const signed = c.agreement.status === "signed", jobsDone = jobFiles >= JOBS_GOAL || (!!c.jobsDone && jobFiles > 0);
   const onboarding = [
-    { id: "agreement", title: "Sign your client agreement", detail: signed ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is under Documents.` : "Read it and sign online. It takes about five minutes.", done: signed },
+    { id: "agreement", title: "Sign your client agreement", detail: signed ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is in your toolkit below.` : "Read it and sign online. It takes about five minutes.", done: signed },
     { id: "deposit", title: "Pay your 50% deposit", detail: c.deposit.paid ? "Paid at checkout." : "$1,250 at secure Stripe checkout, right after you sign.", done: !!c.deposit.paid },
-    { id: "jobs", title: `Upload your ${JOBS_GOAL} best estimates (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. Make a copy of each one and take the homeowner and claim info out first.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
+    { id: "jobs", title: `Upload your ${JOBS_GOAL} best estimates (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded.${jobsDone ? "" : " Make a copy of each one and take the homeowner and claim info out first."}`, done: jobsDone, progress: Math.min(1, jobFiles / JOBS_GOAL) },
     { id: "scorecard", title: "Fill in your scorecard", detail: `The numbers for those same ${SCORECARD_ROWS} jobs. They show us where you'll gain the most.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
     { id: "walk", title: "Record one job walkthrough", detail: "Your phone is fine. Talk the work out loud the way you always do, so Second Chair learns your words.", done: walkIn(c) },
   ];

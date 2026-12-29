@@ -120,7 +120,7 @@ table.grid td{padding:4px 6px}
 .clock p{margin:0 0 8px}
 .how{padding-left:22px;margin:14px 0 18px;display:grid;gap:8px}
 .task.locked{opacity:.6}
-.task.step{cursor:pointer;margin:0;font-weight:400}
+.task.step{cursor:pointer;margin:0;font-weight:400;background:none;padding-inline:0;color:var(--ink);grid-template-columns:36px minmax(0,1fr) auto}
 .task.step input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--r)}
 .task.step span span{display:block}
 .task.step small{color:var(--mute);white-space:nowrap}
@@ -134,3 +134,5 @@ table.grid td{padding:4px 6px}
 .focus.lead u{background:var(--r)}
 details summary{cursor:pointer;font-weight:600;padding:10px 0}
 #bWalk .plan{max-height:360px;overflow:auto;background:var(--bg);border-radius:4px;padding:16px;margin-top:10px}
+.check+.drop{margin-top:14px}
+@media(max-width:560px){.pnav #whoName{display:none}.files li:not(:has(button)){grid-template-columns:minmax(0,1fr)}}

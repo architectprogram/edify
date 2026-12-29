@@ -43,16 +43,20 @@ test("the clock starts when both are in, once, and tells both sides", async () =
   assert.equal(out.length, 1); assert.match(out[0], /ESTIMATES IN: Clock Co sent 3 files/);
   assert.equal((await call("day1", { at: "2099-01-04T08:00" }, ck)).status, 400);
   out = await mails(async () => { me = await (await call("scorecard", { rows: [{ name: "1", hours: 30 }], submit: true }, ck)).json(); });
-  assert.equal(out.length, 2); assert.equal(me.tasks.clock.day, 1); const { readyOn, startedAt } = me.tasks.clock;
+  assert.equal(out.length, 2); assert.equal(me.tasks.clock.day, 1); const { readyOn, day1From, startedAt } = me.tasks.clock;
   assert.equal("build" in me.client, false); assert.equal("strategy" in me.client, false);
   // a reopened scorecard doesn't restart it
   await call("admin/update", { id: c.id, patch: { scorecardStatus: "draft" } }, boss);
   out = await mails(async () => { me = await (await call("scorecard", { rows: [], submit: true }, ck)).json(); });
   assert.equal(out.length, 0); assert.equal(me.tasks.clock.startedAt, startedAt);
   // Day 1 waits for the build
-  const before = new Date(Date.parse(readyOn) - 864e5).toISOString().slice(0, 10);
+  const before = new Date(Date.parse(day1From) - 864e5).toISOString().slice(0, 10);
   assert.equal((await call("day1", { at: before + "T08:00" }, ck)).status, 400);
-  assert.equal((await call("day1", { at: readyOn + "T08:00" }, ck)).status, 200);
+  assert.equal((await call("day1", { at: day1From + "T08:00" }, ck)).status, 200);
+  // and Second Chair follows it, Day 1 through Day 30
+  const desk = async () => (await L.getClient(c.id)).desk, start = L.trainingDays(await L.getClient(c.id))[0];
+  assert.equal((await desk()).from, start); assert.equal((await desk()).until, new Date(Date.parse(start) + 29 * 864e5).toISOString().slice(0, 10));
+  await call("admin/update", { id: c.id, patch: { day1: "" } }, boss); assert.equal((await desk()).on, false);
 });
 
 test("unpaid or unsigned never starts it; hold keeps it off", () => {
@@ -68,7 +72,7 @@ test("unpaid or unsigned never starts it; hold keeps it off", () => {
 test("days are counted in Chicago, and it says how late it is", () => {
   const c = { clock: { startedAt: "2027-01-05T03:30:00Z" }, files: [] }; // 9:30 PM on the 4th
   const at = (d) => B.clockFor(c, [], new Date(d));
-  assert.equal(at("2027-01-05T04:00:00Z").day, 1); assert.equal(at("2027-01-05T15:00:00Z").day, 2); assert.equal(at("2027-01-05T15:00:00Z").readyOn, "2027-01-11");
+  assert.equal(at("2027-01-05T04:00:00Z").day, 1); assert.equal(at("2027-01-05T15:00:00Z").day, 2); assert.equal(at("2027-01-05T15:00:00Z").readyOn, "2027-01-11"); assert.equal(B.clockFor({ clock: { startedAt: "2027-01-02T18:00:00Z" }, files: [] }, []).day1From, "2027-01-11"); // the 9th is a Saturday
   assert.equal(at("2027-01-10T18:00:00Z").late, 0); assert.equal(at("2027-01-12T18:00:00Z").late, 2);
   c.build = { readyAt: "x" }; assert.equal(at("2027-01-12T18:00:00Z").late, 0);
 });
