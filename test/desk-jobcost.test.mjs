@@ -18,7 +18,14 @@ test("the budget is one number: the estimate total times what's left after the m
 test("how the estimate splits by labor, material or trade can't change the budget, and an old plan can't either", () => {
   const of = (rows, more = {}) => { const j = blankJob("job123456"); applyPatch(j, { price: 12000, tax: 300, budget: { rows } }); return Object.assign(j, more); };
   for (const j of [of({ Paint: { labor: 9000, material: 1000 } }), of({ Plumbing: { labor: 1000, material: 9000 } }), of({ Tile: { bid: 3000, sub: true } }), of({}, { cost: 9999, plan: { from: "budget", cost: 5555, rows: { Paint: { labor: 5555, material: 0, sub: 0 } } } })]) { assert.equal(M.budgetOf(j, CO).budget, 6840); assert.equal(C.live(j, CO).budget, 6840); }
-  const j = of({ Drywall: { labor: 3333, material: 0 }, Paint: { labor: 3333, material: 0 }, Tile: { labor: 3333, material: 1 } }), T = M.shareOut(j, CO); assert.equal(T.reduce((a, t) => a + t.budget, 0), 6840, "to the dollar"); assert.ok(T.every((t) => Math.abs(t.budget - 2280) <= 1));
+  const j = of({ Drywall: { labor: 10000, material: 0 } }); assert.equal(M.budgetOf(j, CO).budget, 6840);
+});
+
+test("what to offer each trade comes off the one budget", () => {
+  const j = blankJob("job123456"); applyPatch(j, { price: 30000, budget: { rows: { Drywall: { labor: 10000, material: 1000 }, Plumbing: { labor: 10000, material: 0 } } } }); const T = M.offersOf(j, CO);
+  assert.deepEqual(T.rows.map((r) => [r.trade, r.keep, r.offer]), [["Drywall", 50, 5000], ["Plumbing", 37, 6300]]); assert.deepEqual([T.buy, T.all, T.left], [800, 12100, 17100 - 12100]); assert.equal(M.budgetOf(j, CO).budget, 17100);
+  const mine = L.patchCo(CO, { keep: { Drywall: "60", Plumbing: "lots", Nope: 5 }, material: 10 }), U = M.offersOf(j, mine); assert.deepEqual([U.rows[0].offer, U.rows[1].offer, U.buy], [4000, 6300, 900]); assert.equal(mine.keep.Nope, undefined); assert.equal(M.budgetOf(j, mine).budget, 17100, "never a second number");
+  applyPatch(j, { price: 20000 }); assert.ok(M.offersOf(j, CO).left < 0, "says so when the offers don't fit"); applyPatch(j, { budget: { rows: { Drywall: { labor: 10000, material: 0, home: { credit: 10000 } } } } }); assert.deepEqual(M.offersOf(j, CO).rows.map((r) => r.trade), ["Plumbing"], "work credited off isn't offered"); assert.deepEqual(M.offersOf(blankJob("job123457"), CO).rows, []);
 });
 
 test("where the job is headed: careful until it's done", () => {

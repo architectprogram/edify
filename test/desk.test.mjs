@@ -250,7 +250,7 @@ test("today: the biggest quiet job first, notes that can be found, and a company
   assert.equal(L.isBlank(blankJob("x")), true); assert.equal(L.isBlank(a), false); assert.equal(L.money([a, b, c], now).open, 159000);
   assert.equal(applyPatch(b, { log: { text: "Gate code is on the fridge\n120.00 SF @ 2.41" } }), 1); assert.equal(b.log[0].text, "Gate code is on the fridge"); assert.ok(N.brief(b).notes.includes("Gate code"));
   assert.deepEqual(L.find([a, b], "gate fridge").map((h) => [h.id, h.step]), [["big", "walk"]]); assert.equal(L.find([a], "").length, 0);
-  let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000 });
+  let co = L.patchCo({}, { name: "Shop", color: "red;}", logo: "data:image/svg+xml;base64,AAAA", goal: "$150,000", target: 400, keep: { Paint: 45, Nope: 1 } }); assert.deepEqual(co, { name: "Shop", goal: 150000, keep: { Paint: 45 } });
   co = L.shapeCo(L.patchCo(co, { logo: "data:image/png;base64,AAAA", color: "#ffee00" })); assert.equal(co.logo.length, 26); assert.equal(L.inkOf(co.color), "#10161B"); assert.equal(co.target, 43);
 });
 

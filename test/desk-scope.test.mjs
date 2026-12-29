@@ -31,7 +31,7 @@ test("the approved scope stays on the job, gets cleaned, comes off, and never go
 });
 
 test("the whole total is budgeted, tax and all, and typing a new price forgets the tax", () => {
-  const j = kept(S.readScope(page())); assert.equal(j.tax, 10); assert.equal(M.budgetOf(j, null).budget, 1237); assert.equal(M.shareOut(j, null).reduce((a, t) => a + t.budget, 0), 0, "no rows yet"); applyPatch(j, { budget: { rows: S.budgetFrom(S.readScope(page())).rows } }); assert.equal(M.shareOut(j, null).reduce((a, t) => a + t.budget, 0), 1237);
+  const j = kept(S.readScope(page())); assert.equal(j.tax, 10); assert.equal(M.budgetOf(j, null).budget, 1237); assert.equal(M.offersOf(j, null).all, 0, "no rows yet"); applyPatch(j, { budget: { rows: S.budgetFrom(S.readScope(page())).rows } }); { const T = M.offersOf(j, null); assert.ok(T.all > 0); assert.equal(T.all + T.left, 1237); }
   applyPatch(j, { price: "3000" }); assert.equal(j.tax, undefined); assert.equal(M.budgetOf(j, null).budget, 1710);
 });
 

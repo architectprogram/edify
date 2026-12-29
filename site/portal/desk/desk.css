@@ -237,3 +237,4 @@ label small{font-weight:400;font-size:15px;line-height:1.4;color:var(--mut)}.sho
 .number h2.huge{font-weight:600;font-size:clamp(68px,9vw,128px)}.price p{margin-left:12px}
 @media(max-width:620px){.modes{max-width:none}.modes button,.modes button:hover{padding:10px 12px 11px}.modes b{font-size:17px}.modes small{font-size:14px}.starts{width:100%}.starts button{flex:1 1 auto}}
 .keepline.main b{font-size:clamp(32px,3.6vw,46px);line-height:1.1;letter-spacing:-.04em;margin-bottom:4px}.keepline.main:is(.good,.thin) b{color:var(--b)}.price.total{font-size:22px;color:var(--tx)}
+.offers .stats{margin-top:14px}.offers dt small{display:block;font-size:15px;margin-top:2px}.offers .mute,.offers .nosay{margin-top:12px}.offers>.text{margin-top:14px}.pcs+.lead{margin-top:28px}

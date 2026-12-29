@@ -1,6 +1,6 @@
 // Second Chair: the job's budget, which is one number, and what a price really leaves the company once the overhead is paid. Plain arithmetic on numbers a person typed.
 // Nothing in this file is ever sent to the AI, put on a PDF, or shown to another company.
-import { shapeCo, byTrade, localDay } from "./logic.js";
+import { shapeCo, byTrade, localDay, KEEP } from "./logic.js";
 
 // Costs that hide. Each one is either in the cost of every job, in the overhead, or in neither, and the floor is wrong until we know which.
 export const HIDES = [["owner", "Your own pay"], ["boss", "Supervisors and project managers"], ["trucks", "Trucks and gas"], ["gear", "Equipment, like drying gear"], ["taxes", "Payroll tax and workers' comp on the crew"]];
@@ -51,12 +51,18 @@ export function budgetOf(j, co) {
   const goal = goalOf(j, co), X = extrasOf(j), total = +j.price > 0 ? fullPrice(j) : Math.max(0, byTrade(j, co).price + X.price), budget = Math.round((total * (100 - goal)) / 100);
   return { total, goal, pct: Math.round((100 - goal) * 10) / 10, budget, keep: Math.round(total) - budget, extras: X.price, least: shapeCo(co).least };
 }
-// The same number, spread over the work by how much of the estimate each kind is. Every trade gets the same percentage, and it adds up to the dollar.
-export function shareOut(j, co) {
-  const { budget } = budgetOf(j, co), rows = byTrade(j, co).rows.filter((r) => r.price > 0), all = rows.reduce((a, r) => a + r.price, 0); if (!all || !budget) return [];
-  const out = rows.map((r) => { const x = (budget * r.price) / all; return { trade: r.trade, budget: Math.floor(x), part: x - Math.floor(x) }; });
-  let left = budget - out.reduce((a, r) => a + r.budget, 0); for (const r of [...out].sort((a, b) => b.part - a.part)) if (left-- > 0) r.budget++;
-  return out.map(({ trade, budget: b }) => ({ trade, budget: b }));
+// What to offer each crew or sub: the trade's labor in the estimate, less the share they keep on that trade. Material is what's left to buy it with.
+// These come off the one budget, they never make a second one. left is what the budget still has after every offer, and it can be negative.
+export function offersOf(j, co) {
+  const c = shapeCo(co), { budget } = budgetOf(j, co), R = j.budget?.rows || {}, rows = []; let stuff = 0;
+  for (const trade of Object.keys(KEEP)) {
+    const r = R[trade]; if (!r) continue;
+    // A credit takes its work off, labor and material alike, by how the trade splits.
+    const h = r.home || {}, l = (+r.labor || 0) + (+h.labor || 0), m = (+r.material || 0) + (+h.material || 0), on = l + m ? Math.max(0, 1 - (+h.credit || 0) / (l + m)) : 0, labor = Math.round(l * on);
+    stuff += m * on; if (labor) rows.push({ trade, labor, keep: c.keep[trade], offer: Math.round((labor * (100 - c.keep[trade])) / 100) });
+  }
+  const material = Math.round(stuff), buy = Math.round((material * (100 - c.material)) / 100), all = rows.reduce((a, r) => a + r.offer, buy);
+  return { rows, material, keep: c.material, buy, all, left: budget - all };
 }
 
 // ---------- closing a job: what it really cost ----------
