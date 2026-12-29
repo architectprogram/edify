@@ -28,6 +28,14 @@ test("what to offer each trade comes off the one budget", () => {
   applyPatch(j, { price: 20000 }); assert.ok(M.offersOf(j, CO).left < 0, "says so when the offers don't fit"); applyPatch(j, { budget: { rows: { Drywall: { labor: 10000, material: 0, home: { credit: 10000 } } } } }); assert.deepEqual(M.offersOf(j, CO).rows.map((r) => r.trade), ["Plumbing"], "work credited off isn't offered"); assert.deepEqual(M.offersOf(blankJob("job123457"), CO).rows, []);
 });
 
+test("the tracker: each trade's labor and material, budgeted, spent and left, adding up to the one budget", () => {
+  const j = signed({ price: 30000, budget: { rows: { Drywall: { labor: 10000, material: 1000 }, Plumbing: { labor: 10000, material: 500 } } } }), at = (g, t) => { const r = g.rows.find((x) => x.trade === t); return [r.budget, r.spent, r.left]; };
+  let K = M.bucketsOf(j, CO); assert.deepEqual([at(K.labor, "Drywall"), at(K.labor, "Plumbing"), at(K.material, "Drywall")], [[5000, 0, 5000], [6300, 0, 6300], [800, 0, 800]]); assert.equal(K.labor.budget + K.material.budget + K.spare, 17100);
+  spend(j, "labor", 2000, "Drywall"); spend(j, "sub", 6500, "Plumbing"); spend(j, "material", 300, "Drywall"); spend(j, "material", -50, "Drywall"); spend(j, "material", 75, "Tile"); spend(j, "other", 120, ""); spend(j, "labor", 10, "");
+  K = M.bucketsOf(j, CO); assert.deepEqual([at(K.labor, "Drywall"), at(K.labor, "Plumbing"), at(K.labor, ""), at(K.material, "Drywall"), at(K.material, "Tile")], [[5000, 2000, 3000], [6300, 6500, -200], [0, 10, -10], [800, 250, 550], [0, 75, -75]]);
+  assert.equal(K.spent, C.live(j, CO).used, "every cost is in one row, once"); assert.equal(K.labor.budget + K.material.budget + K.spare, C.live(j, CO).budget); assert.equal(M.bucketsOf(blankJob("job123457"), CO).set, false);
+});
+
 test("where the job is headed: careful until it's done", () => {
   const j = signed(); let l = C.live(j, CO); assert.deepEqual([l.budget, l.left, l.headed, l.over, round(l.margin)], [6840, 6840, 6840, 0, 43]);
   spend(j, "labor", 4000, "Drywall"); l = C.live(j, CO); assert.deepEqual([l.left, l.headed], [2840, 6840], "under the budget isn't a saving yet");

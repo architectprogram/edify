@@ -47,5 +47,5 @@ export function moneyview({ esc, usd, plural, nice, fold }) {
       ${kept.length || M.days !== null ? `<dl class="stats">${kept.length ? line(`Finished jobs left you, last ${kept.slice(0, 5).length}`, pct((kept.slice(0, 5).reduce((a, x) => a + x.left, 0) / kept.slice(0, 5).reduce((a, x) => a + x.price, 0)) * 100)) : ""}${M.days !== null ? line("Days from bill to paid", M.days) : ""}</dl>` : ""}`;
   }
 
-  return { company, tryIt, card: C.card, budget: C.budget, budgetTop: C.budgetTop, costs: C.costs, paid: C.paid, later: C.later, tryExtra: C.tryExtra };
+  return { company, tryIt, card: C.card, tradeAsk: C.tradeAsk, costs: C.costs, paid: C.paid, later: C.later, tryExtra: C.tryExtra };
 }

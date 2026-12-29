@@ -54,15 +54,28 @@ export function budgetOf(j, co) {
 // What to offer each crew or sub: the trade's labor in the estimate, less the share they keep on that trade. Material is what's left to buy it with.
 // These come off the one budget, they never make a second one. left is what the budget still has after every offer, and it can be negative.
 export function offersOf(j, co) {
-  const c = shapeCo(co), { budget } = budgetOf(j, co), R = j.budget?.rows || {}, rows = []; let stuff = 0;
+  const c = shapeCo(co), { budget } = budgetOf(j, co), R = j.budget?.rows || {}, rows = [];
   for (const trade of Object.keys(KEEP)) {
     const r = R[trade]; if (!r) continue;
     // A credit takes its work off, labor and material alike, by how the trade splits.
-    const h = r.home || {}, l = (+r.labor || 0) + (+h.labor || 0), m = (+r.material || 0) + (+h.material || 0), on = l + m ? Math.max(0, 1 - (+h.credit || 0) / (l + m)) : 0, labor = Math.round(l * on);
-    stuff += m * on; if (labor) rows.push({ trade, labor, keep: c.keep[trade], offer: Math.round((labor * (100 - c.keep[trade])) / 100) });
+    const h = r.home || {}, l = (+r.labor || 0) + (+h.labor || 0), m = (+r.material || 0) + (+h.material || 0), on = l + m ? Math.max(0, 1 - (+h.credit || 0) / (l + m)) : 0, labor = Math.round(l * on), material = Math.round(m * on);
+    if (labor || material) rows.push({ trade, labor, material, keep: c.keep[trade], offer: Math.round((labor * (100 - c.keep[trade])) / 100), buy: Math.round((material * (100 - c.material)) / 100) });
   }
-  const material = Math.round(stuff), buy = Math.round((material * (100 - c.material)) / 100), all = rows.reduce((a, r) => a + r.offer, buy);
+  const material = rows.reduce((a, r) => a + r.material, 0), buy = rows.reduce((a, r) => a + r.buy, 0), all = rows.reduce((a, r) => a + r.offer, buy);
   return { rows, material, keep: c.material, buy, all, left: budget - all };
+}
+
+// The live tracker: every bucket's budget, what's gone out of it, and what's left. A sub is paid out of the trade's labor.
+// Every cost lands in exactly one row, so the rows always add up to what was spent, and the budgets plus spare add up to the one budget.
+export function bucketsOf(j, co) {
+  const T = offersOf(j, co), B = budgetOf(j, co), group = (kinds, key) => {
+    const rows = new Map(T.rows.filter((r) => r[key]).map((r) => [r.trade, { trade: r.trade, budget: r[key], spent: 0 }]));
+    for (const c of j.costs || []) if (kinds.includes(c.kind)) { const t = c.trade || ""; if (!rows.has(t)) rows.set(t, { trade: t, budget: 0, spent: 0 }); rows.get(t).spent += +c.amount || 0; }
+    const at = Object.keys(KEEP), all = [...rows.values()].sort((a, b) => (a.trade ? at.indexOf(a.trade) : 99) - (b.trade ? at.indexOf(b.trade) : 99)).map((r) => ({ ...r, left: r.budget - r.spent }));
+    return { rows: all, budget: all.reduce((a, r) => a + r.budget, 0), spent: all.reduce((a, r) => a + r.spent, 0) };
+  };
+  const labor = group(["labor", "sub"], "offer"), material = group(["material"], "buy"), other = (j.costs || []).reduce((a, c) => a + (c.kind === "other" ? +c.amount || 0 : 0), 0);
+  return { labor, material, other, spare: T.rows.length ? B.budget - labor.budget - material.budget : 0, set: T.rows.length > 0, spent: labor.spent + material.spent + other };
 }
 
 // ---------- closing a job: what it really cost ----------

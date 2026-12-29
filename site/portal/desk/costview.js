@@ -1,6 +1,6 @@
 // Second Chair: the screens for a signed job's money (Job costs, Getting paid) and the week's money check. The math is jobcost.js and money.js. Clicks are handled in desk.js.
 import { KEEP, localDay } from "./logic.js";
-import { WHO, KINDS, owed, hourOf, doneOf, payerOf, marginOf, budgetOf, offersOf } from "./money.js";
+import { WHO, KINDS, owed, hourOf, doneOf, payerOf, marginOf, budgetOf, offersOf, bucketsOf } from "./money.js";
 import { ALONG, JOBWIDE, live, reason, week, isLive, payKey } from "./jobcost.js";
 import { guessStore, notJob } from "./quick.js";
 
@@ -22,33 +22,36 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
   const look = (j, co) => Object.assign(live(j, co), { later: new Set((j.extras || []).map((x) => x.src).filter(Boolean)) });
   // What's spent, against the budget. The notch is the budget.
   const bar = (L) => { const top = Math.max(L.budget, L.used, 1), w = (n) => Math.max(0, Math.min(100, (n / top) * 100)).toFixed(1) + "%"; return `<div class="whole ${L.over > 0.5 ? "over" : ""}"><i class="bar" aria-hidden="true" style="--s:${w(Math.min(L.used, L.budget))};--x:${w(L.used)};--h:${w(L.headed)};--p:${w(L.budget)}"></i><p><span>${usd(L.used)} spent</span><span>${usd(L.budget)} budget</span></p></div>`; };
-  const card = (j, co) => { const v = said(live(j, co)); return `<button class="keepline main ${v.tone}" data-do="tab" data-v="${j.outcome === "signed" ? "costs" : "budget"}"><b>${esc(v.head)}</b><span>${esc(v.text)}</span></button>`; };
+  const card = (j, co) => { const v = said(live(j, co)); return `<button class="keepline main ${v.tone}" data-do="tab" data-v="costs"><b>${esc(v.head)}</b><span>${esc(v.text)}</span></button>`; };
   const answer = (L) => { const v = said(L); return `<div class="verdict ${v.tone}"><h2>${esc(v.head)}</h2><p class="lead">${esc(v.text)}</p></div>`; };
-  // The budget page: the number, the two things that make it, and nothing else to work out.
-  function budgetTop(j, co) {
-    const L = live(j, co); return L.budget ? `<div class="number"><p class="when">This job can cost</p><h2 class="huge">${usd(L.budget)}</h2><p class="lead">${from(L)}. That keeps your ${deg(L.goal)}, which is ${usd(L.keep)}.${L.extras ? ` The total has ${cash(Math.round(L.extras))} of approved extras in it.` : ""}</p></div>${j.outcome === "signed" ? bar(L) : ""}${L.goal < L.least ? `<p class="nosay">That margin is under your ${L.least}% floor.</p>` : ""}` : `<h2>What's the estimate total?</h2><p class="lead">Put it in and you've got your budget.</p>`;
-  }
-  function budget(j, co) {
-    const B = budgetOf(j, co), T = offersOf(j, co), any = B.budget && (T.rows.length || T.buy);
-    return `<div id="ans" aria-live="polite">${budgetTop(j, co)}</div>
-      <div class="form"><div class="row">${dollars("b-total", "Estimate total", j.price || (B.total ? Math.round(B.total) : ""), "$")}<label>Margin you want on this job<span class="pc"><input id="b-goal" inputmode="decimal" value="${B.goal}" autocomplete="off"></span></label></div>${j.tax ? '<p class="mute">Sales tax is in the total, because it\'s on your material receipts too.</p>' : ""}</div>
-      ${any ? `<section class="sect offers"><h2>What you can offer each trade</h2><dl class="stats sum">${T.rows.map((t) => line(`${esc(t.trade)}<small>${usd(t.labor)} of labor, you keep ${deg(t.keep)}</small>`, usd(t.offer))).join("")}${T.buy ? line(`Material, to buy it all<small>${usd(T.material)} in the estimate, you keep ${deg(T.keep)}</small>`, usd(T.buy)) : ""}${line(T.left < 0 ? "Over the budget" : "Left in the budget", usd(Math.abs(T.left)), "total" + (T.left < 0 ? " bad" : ""))}</dl><p class="${T.left < 0 ? "nosay" : "mute"}">${T.left < 0 ? `Pay out all of this and the job misses your ${deg(B.goal)}. Offer a little less somewhere.` : `Pay out all of this and you still hit your ${deg(B.goal)}. What's left covers sales tax and surprises.`}</p>${j.final && !j.final.parts ? '<p class="mute">Your scope doesn\'t say how much is labor, so I guessed. Drop in the report with labor and material on the Final scope tab and these are exact.</p>' : ""}<a class="text" href="#setup" data-open="shares">Change your percentages</a></section>` : ""}${B.budget ? '<div class="acts"><button class="text" data-do="pdf" data-v="budget">Budget as a PDF</button></div>' : ""}`;
+  // The two things that make the budget. In front until there's a budget, then folded away.
+  const setup = (j, co) => { const B = budgetOf(j, co); return `<div class="form"><div class="row">${dollars("b-total", "Estimate total", j.price || (B.total ? Math.round(B.total) : ""), "$")}<label>Margin you want on this job<span class="pc"><input id="b-goal" inputmode="decimal" value="${B.goal}" autocomplete="off"></span></label></div>${j.tax ? '<p class="mute">Sales tax is in the total, because it\'s on your material receipts too.</p>' : ""}<div class="acts"><a class="text" href="#setup" data-open="shares">Change your trade percentages</a>${B.budget ? '<button type="button" class="text" data-do="pdf" data-v="budget">Budget as a PDF</button>' : ""}</div></div>`; };
+  // Budgeted, spent, left: a row for every trade, labor first, then material.
+  function tracker(j, co, L) {
+    const K = bucketsOf(j, co), n = (x) => cash(Math.round(x)).replace("-$0", "$0"), left = (b, s) => { const x = Math.round(b) - Math.round(s); return !L.budget ? "" : x < 0 ? `<b class="warm">${n(-x)} over</b>` : `<b>${n(x)}</b>`; };
+    const row = (t, b, s, cls = "", on = b) => `<tr class="${cls}"><th scope="row">${t}</th><td>${on || L.budget ? n(b) : ""}</td><td>${n(s)}</td><td>${left(b, s)}</td></tr>`;
+    const part = (title, g) => (g.rows.length ? `<tbody><tr class="cap"><th colspan="4" scope="rowgroup">${title}</th></tr>${g.rows.map((r) => row(esc(r.trade || "No trade picked"), r.budget, r.spent)).join("")}${row(`All ${title.toLowerCase()}`, g.budget, g.spent, "sub")}</tbody>` : "");
+    if (!K.set && !K.spent) return L.budget ? '<p class="mute">Drop in the approved scope and every trade gets its own budget here.</p>' : "";
+    return `<section class="sect buckets"><table><thead><tr><th scope="col"><span class="sr">Trade</span></th><th scope="col">Budgeted</th><th scope="col">Spent</th><th scope="col">Left</th></tr></thead>${part("Labor", K.labor)}${part("Material", K.material)}<tbody>${K.other || K.spare > 0.5 ? row(K.set ? "Sales tax and surprises" : "Everything else", Math.max(0, K.spare), K.other, "sub") : ""}${row("The whole job", L.budget, L.used, "total")}</tbody></table>
+      ${K.spare < -0.5 && L.budget ? `<p class="nosay">The trade budgets add up to ${usd(-K.spare)} more than this job can cost at ${deg(L.goal)}. Offer a little less somewhere.</p>` : ""}${K.set && j.final && !j.final.parts ? '<p class="mute">Your scope doesn\'t say how much is labor, so I guessed. Drop in the report with labor and material on the Final scope tab and these are exact.</p>' : ""}</section>`;
   }
   // The one box. They say it the way they'd say it out loud.
   const tellBox = (at, hint) => `<form class="tell" data-tell><input id="t-say" value="${esc(at.saying || "")}" placeholder="${esc(hint)}" aria-label="What did you spend, and on what?" autocomplete="off" enterkeyhint="done" maxlength="200">${at.mic ? `<button type="button" class="ear" data-do="ear" aria-label="Say it out loud"><svg viewBox="0 0 20 24" width="18" height="22" aria-hidden="true"><path d="M10 1a4 4 0 0 0-4 4v6a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4zM2.5 10v1a7.5 7.5 0 0 0 15 0v-1M10 18.5V23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ""}<button class="go">Add</button></form>${at.whose?.length ? `<div class="opts whose"><p class="lead">Which job?</p>${at.whose.slice(0, 8).map((j, i) => `<button data-key="${i + 1}" data-do="whose" data-id="${j.id}">${esc(j.name || "No name yet")}</button>`).join("")}</div>` : ""}${at.wage ? `<form class="tell wage" data-wage><label for="t-wage">What does an hour of crew cost you, with taxes and comp on top? I only ask once.</label><input id="t-wage" inputmode="decimal" placeholder="$" autocomplete="off"><button class="go">Save it</button></form>` : ""}`;
   // What it just did with that line.
-  const receipt = (c, j, L, named) => (!c ? "" : `<div class="did" role="status"><p><b>${cash(c.amount)}</b> ${esc([c.hours ? plural(c.hours, "hour") : "", c.who].filter(Boolean).join(", ") || KINDS[c.kind])}${named ? `, on ${esc(j.name)}` : ""}</p><button class="text" data-do="undo" data-id="${c.id}" data-job="${j.id}">Undo</button></div>`);
+  const receipt = (c, j, L, named) => (!c ? "" : `<div class="did" role="status"><p><b>${cash(c.amount)}</b> ${esc([c.hours ? plural(c.hours, "hour") : "", c.who].filter(Boolean).join(", ") || KINDS[c.kind])}${c.trade ? ` for ${esc(c.trade.toLowerCase().replace("hvac", "HVAC"))}` : ""}${named ? `, on ${esc(j.name)}` : ""}</p><button class="text" data-do="undo" data-id="${c.id}" data-job="${j.id}">Undo</button></div>`);
 
-  // ---------- job costs ----------
-  function spendForm(L, co, was, c = {}) {
-    const hour = hourOf(co), kind = c.kind || "material", neg = c.amount < 0;
-    return `<form class="form spend" data-spend data-id="${c.id || ""}" data-kind="${kind}">${seg("What kind of cost", kind, Object.entries(KINDS), "kind")}
-      <div class="row three"><label class="hrs" ${kind === "labor" && hour ? "" : "hidden"}>Crew hours<input id="s-hours" inputmode="decimal" value="${esc(val(c.hours))}" autocomplete="off"></label><label class="amt-in" ${kind === "labor" && hour && !(c.id && !c.hours) ? "hidden" : ""}>How much<input id="s-amount" inputmode="text" value="${c.id ? esc((neg ? "-" : "") + val(Math.abs(c.amount))) : ""}" placeholder="$" autocomplete="off"></label>
-      <label>${kind === "labor" ? "Who" : "Paid to"}<input id="s-who" value="${esc(c.who || "")}" maxlength="60" autocomplete="off"></label></div>
-      <div class="row spend-end"><label>On<input type="date" id="s-at" value="${esc(c.at || was.at || localDay())}" max="${localDay()}"></label><label class="tick"><input type="checkbox" id="s-open" ${c.open ? "checked" : ""}><span>Not paid yet</span></label><button class="go">${c.id ? "Save it" : "Add it"}</button></div>
-      ${hour ? `<p class="mute hrs" ${kind === "labor" ? "" : "hidden"}>An hour of crew costs you $${hour.toFixed(2)}, so hours are all I need.</p>` : ""}${c.id ? `<div class="acts"><button type="button" class="text" data-do="stopedit">Never mind</button><button type="button" class="text" data-do="dropspend" data-id="${c.id}">Take it off</button></div>` : ""}</form>`;
+  // ---------- the job's money ----------
+  const tradeAsk = (k) => (k === "material" ? "Material for" : k === "labor" ? "Labor for" : "For");
+  // Labor or material, which trade, how much. Everything else about it can wait.
+  function spendForm(j, co, was, c = {}) {
+    const kind = c.kind || was.kind || "labor", now = c.id ? c.trade || "" : "", mine = offersOf(j, co).rows.map((r) => r.trade), all = [...mine, ...Object.keys(KEEP).filter((t) => !mine.includes(t))], kinds = [["labor", "Labor"], ["material", "Material"], ...(["sub", "other"].includes(c.kind) ? [[c.kind, KINDS[c.kind]]] : [])], opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
+    return `<form class="form spend" data-spend data-id="${c.id || ""}"><div class="row three"><label>What was it<select id="s-kind">${kinds.map(([k, t]) => opt(k, t, k === kind)).join("")}</select></label>
+      <label><span id="s-for">${tradeAsk(kind)}</span><select id="s-trade">${opt("", c.id ? "No trade" : "Pick a trade", !now)}${all.map((t) => opt(t, t, t === now)).join("")}</select></label>
+      <label>How much<input id="s-amount" inputmode="decimal" value="${c.id ? esc((c.amount < 0 ? "-" : "") + val(Math.abs(c.amount))) : ""}" placeholder="$" autocomplete="off"></label></div>
+      ${fold(c.id ? "s-fix" : "s-more", "Who, when and paid or not", `<div class="form"><div class="row"><label>Paid to<input id="s-who" value="${esc(c.who || "")}" maxlength="60" autocomplete="off"></label><label>On<input type="date" id="s-at" value="${esc(c.at || localDay())}" max="${localDay()}"></label></div><label class="tick"><input type="checkbox" id="s-open" ${c.open ? "checked" : ""}><span>Not paid yet</span></label></div>`)}
+      <div class="acts"><button class="go">${c.id ? "Save it" : "Add expense"}</button>${c.id ? `<button type="button" class="text" data-do="stopedit">Never mind</button><button type="button" class="text" data-do="dropspend" data-id="${c.id}">Take it off</button>` : ""}</div></form>`;
   }
-  const costRow = (c, L) => `<li class="split"><button class="plain" data-do="editspend" data-id="${c.id}"><span>${esc(c.who || (c.kind === "labor" ? "Crew" : KINDS[c.kind]))}<small>${esc([short(c.at), c.hours ? plural(c.hours, "hour") : KINDS[c.kind].toLowerCase()].filter(Boolean).join(", "))}</small></span></button><span class="amount"><b>${cash(c.amount)}</b>${c.open ? `<button class="text" data-do="paidup" data-id="${c.id}">Mark it paid</button>` : ""}${L.done || c.amount < 0 || L.later.has(c.id) ? "" : `<button class="text" data-do="billit" data-id="${c.id}">Bill it later</button>`}</span></li>`;
+  const costRow = (c, L) => `<li class="split"><button class="plain" data-do="editspend" data-id="${c.id}"><span>${esc(c.who || (c.kind === "labor" ? "Crew" : KINDS[c.kind]))}<small>${esc([c.trade, c.hours ? plural(c.hours, "hour") : c.kind === "labor" ? "labor" : KINDS[c.kind].toLowerCase(), short(c.at)].filter(Boolean).join(", "))}</small></span></button><span class="amount"><b>${cash(c.amount)}</b>${c.open ? `<button class="text" data-do="paidup" data-id="${c.id}">Mark it paid</button>` : ""}${L.done || c.amount < 0 || L.later.has(c.id) ? "" : `<button class="text" data-do="billit" data-id="${c.id}">Bill it later</button>`}</span></li>`;
 
   // Extra work: price it, get the yes, then it counts. The page the homeowner signs is one tap.
   const YES = { homeowner: ["They signed", "Signed", "Not sent yet", "Sent, waiting on a signature"], insurance: ["They approved it", "Approved", "Not sent yet", "Sent, waiting on approval"] };
@@ -84,11 +87,15 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
   }
   function costs(j, co, at) {
     const L = look(j, co), list = [...(j.costs || [])].sort((a, b) => b.at.localeCompare(a.at) || +b.id.slice(1) - +a.id.slice(1)), c = list.find((x) => x.id === at.editing), logged = list.length > 0;
+    const shut = L.done && !j.done.log, busy = c || at.whose || at.wage;
     return `<div id="sums" aria-live="polite">${answer(L)}</div>
-      ${L.budget ? bar(L) : L.done ? "" : `<div class="form cost-in">${dollars("b-total", "Estimate total", "")}</div>`}
-      ${L.done && !j.done.log ? "" : c ? `<section class="ask"><h3>Fix this cost</h3>${spendForm(L, co, at.was, c)}</section>` : `<div>${tellBox(at, "Lowe's 412 drywall")}${receipt(list.find((x) => x.id === at.last), j, L)}</div>`}
-      ${c || at.whose || at.wage ? "" : askNow(j, co, L, at.hush)}
-      <div class="folds">${logged ? fold("spent", "Every cost", `<ul class="list owed">${list.map((x) => costRow(x, L)).join("")}</ul>`, L.spent.open ? `${usd(L.spent.open)} not paid yet` : String(list.length)) : ""}
+      ${L.budget ? bar(L) : L.done ? "" : setup(j, co)}
+      ${shut ? "" : c ? `<section class="ask"><h3>Fix this expense</h3>${spendForm(j, co, at.was, c)}</section>` : `<section class="ask add"><h3>Add an expense</h3>${spendForm(j, co, at.was)}${receipt(list.find((x) => x.id === at.last), j, L)}</section>`}
+      ${tracker(j, co, L)}
+      ${busy ? "" : askNow(j, co, L, at.hush)}
+      <div class="folds">${logged ? fold("spent", "Every expense", `<ul class="list owed">${list.map((x) => costRow(x, L)).join("")}</ul>`, L.spent.open ? `${usd(L.spent.open)} not paid yet` : String(list.length)) : ""}
+      ${L.budget ? fold("setup", "Estimate total and margin", setup(j, co), `${usd(L.total)} at ${deg(L.goal)}`) : ""}
+      ${shut || c ? "" : fold("say", "Say it or type it in one line", tellBox(at, "Lowe's 412 drywall"))}
       ${L.done || !L.along ? "" : fold("along", "How far along it is", `<div class="form"><label>The whole job<select data-along="${JOBWIDE}">${ALONG.map(([k, t]) => `<option value="${k}" ${k === L.along ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>`, ALONG.find(([k]) => k === L.along)?.[1] || "")}
       ${logged || j.done?.log ? "" : fold("close", L.done ? "What it really cost" : "Already done? Close it out", closeForm(j, co))}</div>
       ${logged || j.done?.log ? `<div class="acts end">${L.done ? '<button class="text" data-do="reopen">Open it back up</button>' : `<button class="text" data-do="closeout">Close this job out</button>`}</div>` : ""}`;
@@ -145,5 +152,5 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
       ${junk.length > 1 ? `<button class="text" data-do="skipjunk">Skip all ${junk.length} that look like gas, food and office</button>` : ""}
       ${fold("split", "Split it, or change the trade", `<div class="form"><div class="row three"><label>Trade<select id="k-trade">${["", ...Object.keys(KEEP)].map((t) => `<option value="${t}" ${t === (m.trade || "") ? "selected" : ""}>${t || "General"}</option>`).join("")}</select></label><label>Kind<select id="k-kind">${["material", "sub", "other"].map((k) => `<option value="${k}" ${k === (m.kind || "material") ? "selected" : ""}>${KINDS[k]}</option>`).join("")}</select></label><label>How much of it<input id="k-amount" inputmode="decimal" value="${esc(val(x.amount))}" autocomplete="off"></label></div><div class="acts"><button class="text" data-do="neverstore">Never ask about ${esc(x.who)}</button>${drop}</div></div>`)}</div></section>`;
   }
-  return { costs, budget, budgetTop, paid, later, card, week: weekPage, tryExtra };
+  return { costs, tradeAsk, paid, later, card, week: weekPage, tryExtra };
 }
