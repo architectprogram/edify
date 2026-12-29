@@ -241,7 +241,8 @@ export function start(io) {
     const lib = await reader; let doc; try { doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), verbosity: 0, isEvalSupported: false }).promise; } catch (e) { throw new Error(/password/i.test(e?.name + e?.message) ? "That PDF has a password on it. Save it without one and try again." : "I couldn't open that PDF. Save it again and try once more."); }
     const out = []; for (let i = 1; i <= Math.min(doc.numPages, 400); i++) { const t = await (await doc.getPage(i)).getTextContent(); out.push(t.items.filter((x) => x.str?.trim()).map((x) => ({ s: x.str, x: x.transform[4], y: x.transform[5], w: x.width }))); } doc.destroy?.(); return out;
   }
-  async function takeScope(files) {
+  async function takeScope(files) { try { await readIn(files); } catch (e) { $("#toast").classList.remove("on"); $("#toast").textContent = ""; throw e; } }
+  async function readIn(files) {
     const id = J.id, got = { scopes: [], parts: null }; toast("Reading it", 60000);
     for (const f of files) { if (f.size > 4e7) throw new Error("That PDF is too big. Save just the estimate, without photos."); const pages = await pagesOf(f), r = readScope(pages); if (r?.type === "scope") got.scopes.push(r); else if (r?.type === "parts") got.parts = r.parts; else throw new Error(pages.some((p) => p.length) ? "I couldn't find estimate lines in that. Use the final draft, the one with a quantity and a total on every line." : "That PDF is a picture, so there are no words to read. Save it as a PDF from your estimating program."); }
     if (J?.id !== id) return; if (got.scopes.length > 1) throw new Error("One scope at a time. Drop the main one in first, then the change order.");
