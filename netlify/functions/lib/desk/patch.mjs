@@ -12,10 +12,10 @@ export const blankJob = (id, company = "", by = "") => ({ id, createdAt: now(), 
 const WHOLE = { transcript: "job walk", mine: "scope you wrote", notes: "notes", handoff: "PM handoff", price: "price", cost: "job cost" };
 const plain = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 export function slotsOf(j, p) {
-  const out = [], own = (o) => plain([o?.last, o?.first, o?.address].join("|"));
+  const out = [], own = (o) => plain([o?.last, o?.first, o?.address, o?.phone, o?.email].join("|"));
   for (const [k, name] of Object.entries(WHOLE)) if (k in p && plain(p[k]).replace(/^\$|,(?=\d{3})/g, "") !== plain(k === "handoff" ? j.handoff?.body : j[k])) out.push([k, name]);
   if ("final" in p) out.push(["final", "final scope"]);
-  if (p.owner && own(p.owner) !== own(j.owner)) out.push(["owner", "name or address"]);
+  if (p.owner && own({ ...j.owner, ...p.owner }) !== own(j.owner)) out.push(["owner", "homeowner's details"]);
   if (p.numbers) out.push(["numbers", "scorecard numbers"]); if (p.item) out.push(["item:" + p.item.id, "that item"]); if (p.line) out.push(["line:" + p.line.id, "that line"]);
   if (p.spend?.id) out.push(["spend:" + p.spend.id, "that cost"]); if (p.extra?.id) out.push(["extra:" + p.extra.id, "that extra work"]);
   for (const t of Object.keys(p.budget?.rows || {})) if (Object.hasOwn(KEEP, t)) out.push(["budget:" + t, `${t.toLowerCase()} budget`]);
@@ -31,7 +31,7 @@ export function applyPatch(j, p) {
   const text = (v, max) => { const s = strip(String(v ?? "").slice(0, max)); removed += s.removed; return s.text; };
   for (const [k, max] of [["name", 120], ["estimator", 80]]) if (k in p) j[k] = str(p[k], max);
   // Who the job is for. Typed by a person, and never sent to the AI (see cover() in logic.js).
-  if (p.owner && typeof p.owner === "object") { j.owner = { last: str(p.owner.last, 60), first: str(p.owner.first, 60), address: str(p.owner.address, 160) }; j.name = called(j.owner) || j.name; }
+  if (p.owner && typeof p.owner === "object") { j.owner = { last: str(p.owner.last, 60), first: str(p.owner.first, 60), address: str(p.owner.address, 160), ...Object.fromEntries([["phone", 40], ["email", 120]].map(([k, n]) => [k, k in p.owner ? str(p.owner[k], n) : j.owner?.[k] || ""]).filter(([, v]) => v)) }; j.name = called(j.owner) || j.name; }
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
   if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; if (!("tax" in p)) delete j.tax; }

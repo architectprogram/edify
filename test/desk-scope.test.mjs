@@ -46,3 +46,9 @@ test("sent isn't approved, and only approved money gets billed", () => {
   assert.equal(j.extras[0].src, "c12"); assert.equal(M.extrasOf(j).waiting, 500); applyPatch(j, { extraIs: { id, state: "sent" } }); assert.equal(j.extras[0].state, "sent"); assert.equal(M.extrasOf(j).waiting, 500); assert.equal(M.fullPrice(j), 2170);
   applyPatch(j, { extraIs: { id, state: "yes" } }); assert.equal(M.extrasOf(j).waiting, 0); assert.equal(M.fullPrice(j), 2670);
 });
+
+test("their phone and email can change, survive a save that leaves them out, and never go to the AI", () => {
+  const j = blankJob("job123456"); applyPatch(j, { owner: { last: "Test", first: "Pat", address: "1 Practice Rd", phone: "555-010-4477", email: "secretpat@example.com" } });
+  applyPatch(j, { owner: { last: "Test", first: "Pat", address: "2 Practice Rd" } }); assert.equal(j.owner.address, "2 Practice Rd"); assert.equal(j.owner.phone, "555-010-4477");
+  assert.ok(!/4477|secretpat/.test(JSON.stringify([N.brief(j), N.shopMemory([j], "", "", {}, null)]))); applyPatch(j, { owner: { ...j.owner, phone: "" } }); assert.equal(j.owner.phone, undefined); assert.equal(j.owner.email, "secretpat@example.com");
+});

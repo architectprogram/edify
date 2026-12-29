@@ -176,8 +176,9 @@ export function start(io) {
   const live = (list, text) => (list || []).filter((c) => c.level !== "stop" || flat(text).includes(flat(c.text)));
 
   // Last name, first name, address. Typed here, kept on the job, taken out of anything that gets read.
-  const who = (p, o) => `<div class="owner"><label>Last name<input id="${p}-last" value="${esc(o.last || "")}" autocomplete="off"></label><label>First name<input id="${p}-first" value="${esc(o.first || "")}" autocomplete="off"></label><label class="ad">Address<input id="${p}-address" value="${esc(o.address || "")}" placeholder="Street, city, state, zip" autocomplete="off"></label></div>`;
-  const whoIs = (p) => ({ last: $(`#${p}-last`).value, first: $(`#${p}-first`).value, address: $(`#${p}-address`).value });
+  const reach = (p, o) => `<label>Phone<input id="${p}-phone" type="tel" value="${esc(o.phone || "")}" maxlength="40" autocomplete="off"></label><label>Email<input id="${p}-email" type="email" value="${esc(o.email || "")}" maxlength="120" autocomplete="off"></label>`;
+  const who = (p, o) => `<div class="owner"><label>Last name<input id="${p}-last" value="${esc(o.last || "")}" autocomplete="off"></label><label>First name<input id="${p}-first" value="${esc(o.first || "")}" autocomplete="off"></label><label class="ad">Address<input id="${p}-address" value="${esc(o.address || "")}" placeholder="Street, city, state, zip" autocomplete="off"></label>${reach(p, o)}</div>`;
+  const whoIs = (p) => ({ last: $(`#${p}-last`).value, first: $(`#${p}-first`).value, address: $(`#${p}-address`).value, phone: $(`#${p}-phone`).value.trim(), email: $(`#${p}-email`).value.trim() });
   function intake() {
     const d = J.transcript ? J : { ...J, ...draftOf(J.id) };
     if (d.mine) open.add("mine");
@@ -189,10 +190,10 @@ export function start(io) {
         <label class="tick"><input type="checkbox" id="f-consent" ${d.consent ? "checked" : ""}><span>Everyone there said yes to the note taker, or I didn't run one.</span></label>
         <div class="acts"><button class="go big" data-do="listen">Build the scope</button></div>
         <div class="folds">${fold("gotit", "Already have the final scope?", `<p class="lead">Skip the job walk. Pick the Final Draft and the Internal TAM together. The Final Draft is the scope. The TAM has the real labor and material.</p>${dropScope()}`)}${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
-        ${fold("walkmore", "Add details", `<div class="form"><label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || (H.me && !H.seats ? "" : H.co?.first) || "")}" placeholder="First name" autocomplete="off"></label></div><p class="mute">Their name and address stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div></div>`)}</div></div>`;
+        ${fold("walkmore", "Add details", `<div class="form"><div class="row">${reach("f", d.owner || {})}</div><label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || (H.me && !H.seats ? "" : H.co?.first) || "")}" placeholder="First name" autocomplete="off"></label></div><p class="mute">Their name, address, phone and email stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div></div>`)}</div></div>`;
   }
   // A whole "name, address" pasted into the first box still works. The address moves over to its own.
-  const ownerIn = () => { const o = whoFrom($("#f-who").value); return { ...o, address: $("#f-address").value.trim() || o.address }; };
+  const ownerIn = () => { const o = whoFrom($("#f-who").value); return { ...o, address: $("#f-address").value.trim() || o.address, phone: $("#f-phone").value.trim(), email: $("#f-email").value.trim() }; };
 
   // The few things nobody said out loud, one at a time. The last answer starts the list and the handoff.
   function questions() {
@@ -357,14 +358,20 @@ export function start(io) {
         ${feed().length ? `<ul class="list feed">${feed().map((x) => `<li class="split"><span>${esc(x.text)}<small class="mono">${nice(x.at)}</small></span>${x.id ? `<button class="text" data-do="droplog" data-id="${x.id}">Remove</button>` : ""}</li>`).join("")}</ul>` : ""}</section>
       <div class="folds">${p ? fold("next", "One thing for next time", `<p class="lead">${esc(p.focus.moment)} ${esc(p.focus.why)}</p><p class="say">“${esc(p.focus.say)}”</p>`) : ""}
       ${fold("words", "The whole job walk", J.transcript ? `<div class="pre">${esc(J.transcript)}</div><div class="acts"><button class="text" data-do="redo">Change it and run it again</button><button class="text" data-do="forget">Erase these words</button></div>` : '<p class="mute">Erased. The scope and the rest are still here.</p>')}
-      ${fold("change", "Change or delete this job", `<div class="acts">${editing === "owner" ? "" : `<button class="text" data-do="edit" data-id="owner">${J.owner?.last ? "Change name or address" : "Add name and address"}</button>`}${J.items && !J.mine ? '<button class="text" data-do="tab" data-v="compare">Compare it with the scope you wrote</button>' : ""}<button class="text" data-do="del">Delete this job</button></div>`)}</div>
-      ${editing === "owner" ? `<div class="form owned">${who("o", J.owner || {})}<div class="acts"><button class="go" data-do="saveowner">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>` : ""}`;
+      ${fold("change", "Change or delete this job", `<div class="acts">${J.items && !J.mine ? '<button class="text" data-do="tab" data-v="compare">Compare it with the scope you wrote</button>' : ""}<button class="text" data-do="del">Delete this job</button></div>`)}</div>`;
+  }
+
+  // The homeowner, right under the name: where, how to reach them, and one tap to change any of it.
+  function person() {
+    const o = J.owner || {}; if (editing === "owner") return `<div class="form owned">${who("o", o)}<div class="acts"><button class="go" data-do="saveowner">Save</button><button class="text" data-do="stopedit">Never mind</button></div></div>`;
+    const reachAt = [o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ""))}">${esc(o.phone)}</a>`, o.email && `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>`].filter(Boolean), short = [!o.last && !o.first && "name", !o.address && "address", !o.phone && "phone", !o.email && "email"].filter(Boolean);
+    return `${o.address ? `<p class="addr">${esc(o.address)}</p>` : ""}<p class="reach">${reachAt.join("")}<button class="text" data-do="edit" data-id="owner">${short.length ? `Add ${short.length > 1 ? `${short.slice(0, -1).join(", ")} and ${short.at(-1)}` : short[0]}` : "Edit"}</button></p>`;
   }
 
   // The top of a job. On its file the name is as big as it gets. Inside a deliverable it steps back so the work has the room.
   function head() {
     const deep = TITLE[tab] && (J.items || J.final || tab === "walk" || tab === "final") && !busy, blank = !busy && !J.scope && !J.people && !J.final && tab !== "final", asking = !busy && !blank && J.scope && !J.items && !J.final; // while it asks, the question is the biggest thing on the screen
-    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a></p>${asking ? `<p class="when small">${esc(J.name)}</p>` : `<h1 class="name">${blank ? "New job walk" : esc(J.name || "New job")}</h1>`}${J.owner?.address && !asking && !blank ? `<p class="addr">${esc(J.owner.address)}</p>` : ""}`}</div>`;
+    return `<div class="who">${deep ? `<p class="when"><button class="text" data-do="tab" data-v="file">${esc(J.name || "Back to the job")}</button></p><h1 class="part">${TITLE[tab]}</h1>` : `<p class="when"><a href="#home">Job Board</a></p>${asking ? `<p class="when small">${esc(J.name)}</p>` : `<h1 class="name">${blank ? "New job walk" : esc(J.name || "New job")}</h1>`}${asking || blank ? "" : person()}`}</div>`;
   }
   function job() {
     const main = busy ? thinking(busy) : tab === "final" ? finalTab() : J.final && !J.items && tab !== "walk" ? doc() : !J.scope && !J.people ? intake() : tab === "walk" ? walkTab() : !J.scope ? `<section class="deck"><h2>The scope didn't come through</h2><p class="lead">Your job walk is saved.</p><div class="opts"><button class="go" data-do="again" data-step="scope">Run it again</button></div></section>` : !J.items ? questions() : doc();
@@ -555,7 +562,7 @@ export function start(io) {
     async copytext() { const t = $("#t-body").value.trim(); if (!t) return; if (live(note.checks, t).some((c) => c.level === "stop")) { note.body = t; keepY(draw); return toast("Fix the part I flagged first."); } if (!(await copy(t, "Copied. Send it from your phone."))) return $("#t-body").select(); note = null; await save({ touch: { to: "homeowner", text: t } }); keepY(draw); },
     notext() { note = null; keepY(draw); },
     sort(b) { sort = sort === b.dataset.v ? "" : b.dataset.v; keepY(draw); },
-    async saveowner() { await save({ owner: whoIs("o") }); editing = ""; keepY(draw); toast("Saved"); },
+    async saveowner() { const o = whoIs("o"); if (o.email && !/^\S+@\S+\.\S+$/.test(o.email)) return toast("That email doesn't look right."); await save({ owner: o }); editing = ""; keepY(draw); toast("Saved"); },
     peek() { const p = $("#peek"), t = $("#f-transcript").value; if (!p.hidden) return void (p.hidden = true); if (!t.trim()) return toast("Paste the job walk first."); p.innerHTML = esc(cover(ownerIn()).text(t)).replace(/(OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (m) => `<mark>${m.startsWith("OWNER") ? "name" : "address"}</mark>`); p.hidden = false; },
     async called(b) { b.disabled = true; await io.save(b.dataset.id, { touch: { to: "homeowner", text: "Called" } }); J = await io.get(b.dataset.id); keepY(draw); toast("Logged. I'll bug you again in a couple of days."); },
     async approved() { await save({ sentAt: nowLocal(), ...signing() }); tab = "file"; draw(true); view3?.signed(J.id); toast("The job's on. Lights are on."); },
@@ -629,7 +636,7 @@ export function start(io) {
     async forget(b) { if (!sure(b, "Tap again to erase it for good")) return; await save({ forget: true }); await keepRhythm({ forget: J.id }); draw(); toast("Erased"); },
     async mark(b) { const { id, v } = b.dataset; J.marks[id] = v; fresh = "next"; const done = !calls(J).length; if (!done) keepY(draw); await save({ mark: { [id]: v } }); if (done) return DO.agree(); },
     async markall() { const m = Object.fromEntries(calls(J).map((l) => [l.id, "caught"])); await save({ mark: m }); return DO.agree(); },
-    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#i-item") || $("#h-body") || $("#c-zip"))?.focus({ preventScroll: true }); },
+    edit(b) { editing = b.dataset.id; adding = ""; keepY(draw); ($("#i-item") || $("#h-body") || $("#c-zip") || ["last", "address", "phone", "email"].map((k) => $("#o-" + k)).find((x) => x && !x.value) || $("#o-last"))?.focus({ preventScroll: true }); },
     stopedit() { editing = adding = ""; keepY(draw); },
     add(b) { adding = b.dataset.v; editing = ""; keepY(draw); ($("#i-item") || $("#f-rule"))?.focus({ preventScroll: true }); },
     async agree() { const id = J.id, changed = corrections(J); await save({ agree: true }); if (changed) learnFrom(id); tab = "file"; focus = copied = ""; return build(["items", "handoff", ...(J.mine && !J.compare ? ["teach"] : [])]); },
@@ -685,7 +692,7 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || D.open || S.open) return; if (e.key === "Enter" && e.target.id === "f-price") return e.target.blur(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });
   app.addEventListener("input", (e) => {
     dirty = true;
-    if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|who|address)$/.test(e.target.id)) keepDraft();
+    if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|who|address|phone|email)$/.test(e.target.id)) keepDraft();
     // Their name and color go on the sign while they type.
     if (e.target.id === "x-price") e.target.dataset.own = 1;
     if (e.target.id === "x-cost" && !$("#x-price").dataset.own && !app.querySelector("[data-extra]").dataset.id && $("#x-from").value === "homeowner") { const n = yourNumber(H.co), c = cash(e.target.value), t = c > 0 && n && targetOf(c, n); $("#x-price").value = t ? (Math.ceil(t / 5) * 5).toLocaleString("en-US") : ""; }

@@ -138,7 +138,7 @@ export function find(jobs, q) {
   for (const j of jobs) {
     const now = scopeNow(j), rows = [["walk", "Said on the walk", String(j.transcript || "").split("\n")], ["walk", "Your notes", [...String(j.notes || "").split("\n"), ...(j.log || []).map((x) => x.text)]], ["walk", "Promised", (j.people?.promises || []).map((p) => p.what + (p.due ? `, ${p.due}` : ""))],
       ["estimate", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["estimate", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
-    const got = [], seen = new Set(); if (hit(`${j.name || ""} ${j.owner?.first || ""} ${j.owner?.address || ""}`)) got.push({ step: "", where: "", text: "" });
+    const got = [], seen = new Set(); if (hit(`${j.name || ""} ${j.owner?.first || ""} ${j.owner?.address || ""} ${j.owner?.phone || ""} ${j.owner?.email || ""}`)) got.push({ step: "", where: "", text: "" });
     for (const [step, where, list] of rows) { let n = 0; for (const t of list) if (n < 2 && t.trim() && hit(t) && !seen.has(t)) { seen.add(t); n++; got.push({ step, where, text: cut(t.trim()) }); } }
     out.push(...got.slice(0, 5).map((g) => ({ id: j.id, name: j.name || "Untitled job", ...g }))); if (out.length > 30) break;
   }
