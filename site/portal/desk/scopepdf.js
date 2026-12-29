@@ -78,7 +78,7 @@ export function tradeFor(what, note = "") {
 }
 
 // ---------- which lines are the change order ----------
-// "167 on", "167-203, 210" or a plain list of line numbers.
+// "120 on", "120-140, 152" or a plain list of line numbers.
 export function picks(v, lines) {
   const out = new Set(), t = String(v || "").toLowerCase().trim(); if (!t) return out;
   for (const p of t.split(/\s*(?:,|;|\band\b(?! up))\s*/).filter(Boolean)) { const m = p.match(/^#?(\d{1,4})\s*(?:(-|to|through|thru)\s*#?(\d{1,4})|(on|\+|and up|and on|up|and after|onward))?$/); if (!m) return null; const a = +m[1], b = m[3] ? +m[3] : m[4] ? 1e4 : a; for (const l of lines) if (l.n >= a && l.n <= b) out.add(l.n); }

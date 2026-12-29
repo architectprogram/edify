@@ -35,8 +35,8 @@ test("sales tax isn't money made, and typing a new price forgets it", () => {
 });
 
 test("one line puts something on the bill-later list", () => {
-  assert.deepEqual(Q.laterFrom("Range is a downdraft, 850 supplement"), { what: "Range is a downdraft", price: 850, from: "insurance" });
-  assert.deepEqual(Q.laterFrom("Credit the tub 1,338 homeowner"), { what: "Credit the tub", price: -1338, from: "homeowner" });
+  assert.deepEqual(Q.laterFrom("Rotted subfloor, 850 supplement"), { what: "Rotted subfloor", price: 850, from: "insurance" });
+  assert.deepEqual(Q.laterFrom("Credit the old vanity 400 homeowner"), { what: "Credit the old vanity", price: -400, from: "homeowner" });
   assert.deepEqual(Q.laterFrom("Extra outlet in the hall, 240", "homeowner"), { what: "Extra outlet in the hall", price: 240, from: "homeowner" });
   assert.deepEqual(Q.laterFrom("Two 36 inch doors $1.2k"), { what: "Two 36 inch doors", price: 1200, from: "homeowner" }); assert.equal(Q.laterFrom("Extra outlet"), null);
 });

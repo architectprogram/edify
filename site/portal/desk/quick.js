@@ -98,7 +98,7 @@ export function logged(rows, jobs) {
   return rows.filter((x) => { const i = open.findIndex((c) => Math.abs(c.amount - x.amount) < 0.005 && first(c.who) === first(x.who) && Math.abs(Date.parse(c.at) - Date.parse(x.at)) <= 5 * 864e5); if (i < 0) return false; open.splice(i, 1); return true; }).map((x) => x.id);
 }
 
-// "Range is a downdraft, 850 supplement" or "credit the tub 1,338". Something to bill later, off one line. A credit goes in as money back.
+// "Rotted subfloor, 850 supplement" or "Credit the old vanity 400". Something to bill later, off one line. A credit goes in as money back.
 export function laterFrom(v, from = "homeowner") {
   const t = String(v || "").replace(/\s+/g, " ").trim(), all = [...t.matchAll(/(?:^|\s)(-?)\$?(\d[\d,]*(?:\.\d{1,2})?)(k)?(?=[\s,.;]|$)(?!\s*(?:sf|lf|sq|ft|feet|foot|inch|in|x|hours?|hrs?|days?|ea|doors?|windows?|outlets?|rooms?)\b)/gi)]; if (!all.length) return null;
   const m = all.find((x) => /\$/.test(x[0])) || all.at(-1), n = +m[2].replace(/,/g, "") * (m[3] ? 1000 : 1); if (!(n > 0)) return null;
