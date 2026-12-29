@@ -181,8 +181,9 @@ export function start(io) {
   function intake() {
     const d = J.transcript ? J : { ...J, ...draftOf(J.id) };
     if (d.mine) open.add("mine");
-    const line = d.who ?? whoLine(d.owner || {});
-    return `<div class="form intake"><label>Who and where<input id="f-who" value="${esc(line)}" placeholder="Pat Nguyen, 208 Practice Rd, Saint Paul" autocomplete="off" maxlength="240"></label><p id="f-read" class="mute" aria-live="polite">${readBack(line)}</p>
+    const at = d.owner || whoFrom(d.who);
+    return `<div class="form intake"><label>Homeowner<input id="f-who" value="${esc(whoLine({ ...at, address: "" }))}" placeholder="Pat Nguyen" autocomplete="off" maxlength="240"></label>
+        <label>Address<input id="f-address" value="${esc(at.address || "")}" placeholder="208 Practice Rd, Saint Paul, MN 55104" autocomplete="off" maxlength="160"></label>
         <label>The job walk<textarea id="f-transcript" rows="9" placeholder="Paste it, drop the file here, or tell it like you'd tell me.">${esc(d.transcript)}</textarea></label>
         <div class="acts">${(mic = mic || io.mic?.()) ? '<button data-do="mic" id="mic">Talk it in</button>' : ""}<button class="text" data-do="file">Pick a file</button><input type="file" id="file" accept=".txt,.md,.vtt,.srt,text/plain" hidden></div>
         <label class="tick"><input type="checkbox" id="f-consent" ${d.consent ? "checked" : ""}><span>Everyone there said yes to the note taker, or I didn't run one.</span></label>
@@ -190,7 +191,8 @@ export function start(io) {
         <div class="folds">${fold("gotit", "Already have the final scope?", `<p class="lead">Skip the job walk. Pick the Final Draft and the Internal TAM together. The Final Draft is the scope. The TAM has the real labor and material.</p>${dropScope()}`)}${fold("mine", "Already wrote this one?", `<div class="form"><label>The scope you wrote<textarea id="f-mine" rows="8" placeholder="In your own words, one line each. Never paste Xactimate pages.">${esc(d.mine)}</textarea></label><p class="mute">I'll write mine without looking at yours, then show you what I missed.</p></div>`)}
         ${fold("walkmore", "Add details", `<div class="form"><label>What you saw but didn't say<textarea id="f-notes" rows="2">${esc(d.notes)}</textarea></label><div class="row"><label>When you walked it<input type="datetime-local" id="f-walkedAt" value="${esc((d.walkedAt || nowLocal()).slice(0, 16))}"></label><label>Estimator<input id="f-estimator" value="${esc(d.estimator || H.last || (H.me && !H.seats ? "" : H.co?.first) || "")}" placeholder="First name" autocomplete="off"></label></div><p class="mute">Their name and address stay out of what the AI reads. <button class="text in-line" data-do="peek">See what it reads</button></p><div id="peek" class="pre" hidden></div></div>`)}</div></div>`;
   }
-  const readBack = (v) => { const o = whoFrom(v); return o.last ? `<b>${esc(called(o))}</b>${o.address ? `. ${esc(o.address)}` : ""}` : ""; };
+  // A whole "name, address" pasted into the first box still works. The address moves over to its own.
+  const ownerIn = () => { const o = whoFrom($("#f-who").value); return { ...o, address: $("#f-address").value.trim() || o.address }; };
 
   // The few things nobody said out loud, one at a time. The last answer starts the list and the handoff.
   function questions() {
@@ -257,7 +259,7 @@ export function start(io) {
     for (const t of Object.keys(had)) if (!b.rows[t]) rows[t] = had[t].sub && had[t].bid ? { ...had[t], labor: "", material: "", home: null } : null;
     for (const [t, r] of Object.entries(b.rows)) rows[t] = { ...r, sub: !!had[t]?.sub, bid: had[t]?.bid || "" };
     const fresh = f.price !== undefined, settled = extrasOf(J).count > 0 && J.price; // once extras are approved, the price already has a history
-    if (J.id && !J.owner?.last && $("#f-who")?.value.trim()) await save({ owner: whoFrom($("#f-who").value) });
+    if (J.id && !J.owner?.last && ($("#f-who")?.value.trim() || $("#f-address")?.value.trim())) await save({ owner: ownerIn() });
     await save({ final, budget: { rows, ...(fresh && f.rate > 0 ? { op: f.rate } : {}) }, ...(fresh && !settled ? { price: f.price, tax: f.tax } : {}), ...(fresh && f.deductible && !J.deductible ? { deductible: f.deductible } : {}), ...(fresh && f.held && !J.held ? { held: f.held } : {}) });
     dropped = null; editing = ""; tab = "final"; draw(true); toast(say || (final.ok ? (final.parts ? "It's on the job, and the budget has the real labor and material." : "It's on the job. Add the Internal TAM to get the real labor and material.") : "It's on the job, but the total is off. Look it over."), 5000);
   }
@@ -441,7 +443,7 @@ export function start(io) {
   const glide = (id) => { if (!document.startViewTransition || !app.firstElementChild?.matches(".body") || matchMedia("(prefers-reduced-motion:reduce)").matches) return draw(true); carry(id); return document.startViewTransition(() => { draw(true); if (!J) carry(id); }).updateCallbackDone; };
   const draftOf = (id) => { try { return JSON.parse(localStorage.getItem(io.draftKey + id) || "{}"); } catch { return {}; } };
   const keepDraft = () => { if (!J || !$("#f-transcript")) return; try { localStorage.setItem(io.draftKey + J.id, JSON.stringify(form())); } catch {} };
-  const form = () => ({ who: $("#f-who").value, owner: whoFrom($("#f-who").value), transcript: $("#f-transcript").value, mine: $("#f-mine").value, notes: $("#f-notes").value, walkedAt: $("#f-walkedAt").value, estimator: $("#f-estimator").value, consent: $("#f-consent").checked });
+  const form = () => ({ owner: ownerIn(), transcript: $("#f-transcript").value, mine: $("#f-mine").value, notes: $("#f-notes").value, walkedAt: $("#f-walkedAt").value, estimator: $("#f-estimator").value, consent: $("#f-consent").checked });
   async function think(kind, fn) {
     if (busy) return; const id = J.id; busy = kind; error = ""; tick = 0; draw(true);
     const t = setInterval(() => { tick++; const el = $("#think"); if (el && THINK[kind]) el.textContent = THINK[kind][Math.min(THINK[kind].length - 1, Math.floor(tick / 7))] + "…"; }, 1000);
@@ -552,7 +554,7 @@ export function start(io) {
     notext() { note = null; keepY(draw); },
     sort(b) { sort = sort === b.dataset.v ? "" : b.dataset.v; keepY(draw); },
     async saveowner() { await save({ owner: whoIs("o") }); editing = ""; keepY(draw); toast("Saved"); },
-    peek() { const p = $("#peek"), t = $("#f-transcript").value; if (!p.hidden) return void (p.hidden = true); if (!t.trim()) return toast("Paste the job walk first."); p.innerHTML = esc(cover(whoFrom($("#f-who").value)).text(t)).replace(/(OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (m) => `<mark>${m.startsWith("OWNER") ? "name" : "address"}</mark>`); p.hidden = false; },
+    peek() { const p = $("#peek"), t = $("#f-transcript").value; if (!p.hidden) return void (p.hidden = true); if (!t.trim()) return toast("Paste the job walk first."); p.innerHTML = esc(cover(ownerIn()).text(t)).replace(/(OWNERFIRST|OWNERLAST)\d?|JOBADDRESS|JOBCITY/g, (m) => `<mark>${m.startsWith("OWNER") ? "name" : "address"}</mark>`); p.hidden = false; },
     async called(b) { b.disabled = true; await io.save(b.dataset.id, { touch: { to: "homeowner", text: "Called" } }); J = await io.get(b.dataset.id); keepY(draw); toast("Logged. I'll bug you again in a couple of days."); },
     async approved() { await save({ sentAt: nowLocal(), ...signing() }); tab = "file"; draw(true); view3?.signed(J.id); toast("The job's on. Lights are on."); },
     async outcome(b) { const v = b.dataset.v; if (!sure(b, v === "signed" ? "Tap again if they signed" : "Tap again if you lost it")) return; await save(v === "signed" ? signing() : { outcome: v }); tab = "file"; draw(true); if (v === "signed") view3?.signed(J.id); toast(v === "signed" ? "Boom. They signed. Lights are on." : "Saved to your scorecard"); },
@@ -681,8 +683,7 @@ export function start(io) {
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || D.open || S.open) return; if (e.key === "Enter" && e.target.id === "f-price") return e.target.blur(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !/^[1-9]$/.test(e.key)) return; app.querySelector(`.opts [data-key="${e.key}"]`)?.click(); });
   app.addEventListener("input", (e) => {
     dirty = true;
-    if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|who)$/.test(e.target.id)) keepDraft();
-    if (e.target.id === "f-who") $("#f-read").innerHTML = readBack(e.target.value);
+    if (/^f-(transcript|mine|notes|walkedAt|estimator|consent|who|address)$/.test(e.target.id)) keepDraft();
     // Their name and color go on the sign while they type.
     if (e.target.id === "x-price") e.target.dataset.own = 1;
     if (e.target.id === "x-cost" && !$("#x-price").dataset.own && !app.querySelector("[data-extra]").dataset.id && $("#x-from").value === "homeowner") { const n = yourNumber(H.co), c = cash(e.target.value), t = c > 0 && n && targetOf(c, n); $("#x-price").value = t ? (Math.ceil(t / 5) * 5).toLocaleString("en-US") : ""; }
@@ -758,6 +759,7 @@ export function start(io) {
       else if (t.id === "logo" && t.files[0]) { H.co = await io.company({ logo: await shrink(t.files[0]) }); keepY(draw); toast("Looks good"); }
       else if (t.dataset.co) { const [k, sub] = t.dataset.co.split("."); H.co = await io.company(sub ? { keep: { [sub]: t.value } } : { [k]: t.value }); if (k === "goal") t.value = H.co.goal ? (+H.co.goal).toLocaleString("en-US") : ""; else t.value = sub ? H.co.keep[sub] : H.co[k]; const m = $("#mini .lh"); if (m && k !== "goal") m.outerHTML = letter(H.co); toast("Saved"); }
       else if (t.id === "file" && t.files[0]) await takeWalk(t.files[0]);
+      else if (t.id === "f-who") { const o = whoFrom(t.value); if (o.address && !$("#f-address").value.trim()) { $("#f-address").value = o.address; t.value = whoLine({ ...o, address: "" }); } }
       else if (t.id === "scope" && t.files.length) { const fs = [...t.files]; t.value = ""; await takeScope(fs); }
       else if (t.dataset.ftrade) { const i = +t.dataset.ftrade; await rescope(J.final.lines.map((l, k) => (k === i ? { ...l, trade: t.value } : l))); }
     } catch (x) { fail(x); }
