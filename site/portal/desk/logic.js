@@ -147,7 +147,7 @@ export function find(jobs, q) {
 // ---------- the company: its name on the paper, and what it keeps from each trade ----------
 // Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
 export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
-const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43, books: {}, run: {}, runPass: {} };
+const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43, least: 30, books: {}, run: {}, runPass: {} };
 export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
 export function patchCo(c, p) {
   const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
@@ -159,7 +159,7 @@ export function patchCo(c, p) {
   if (/^#[0-9a-f]{6}$/i.test(p.color || "")) o.color = p.color;
   if ("zip" in p) { const z = String(p.zip ?? "").trim(); if (/^(\d{5})?$/.test(z)) o.zip = z; }
   if ("goal" in p) { const n = Number(String(p.goal).replace(/[$,\s]/g, "")); o.goal = n > 0 && n < 1e9 ? n : ""; }
-  for (const k of ["material", "op", "sub", "target"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
+  for (const k of ["material", "op", "sub", "target", "least"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
   if (p.books && typeof p.books === "object") o.books = patchBooks(o.books, p.books);
   // What running over has taught us, and only after a yes: plan on this much more. k is labor, material, sub or all.
   if (p.run && ["labor", "material", "sub", "all"].includes(p.run.k)) { const n = Number(p.run.pct); if (Number.isFinite(n) && Math.abs(n) <= 100) o.run = { ...o.run, [p.run.k]: Math.round(n) }; }
@@ -199,19 +199,29 @@ export function tradeOf(x) {
   if (/countertop|\bquartz|\bgranite/.test(t)) return "Countertops";
   return BY[x.section] || "General";
 }
+// Two payers: rows hold what insurance pays for, and row.home holds the change order the homeowner pays for: { labor, material, credit }.
+// A credit is work insurance is paying for that isn't getting done. It gives back the line cost only, so the overhead and profit on it stays,
+// and the cost of that work comes off too. A credit bigger than the insurance line never takes off more cost than that line had.
 // Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is the cost, and the estimate's total for that trade is still the price.
 export function budget(j, co) {
   const c = shapeCo(co), R = j.budget?.rows || {}, op = j.budget?.op ?? c.op, items = itemsNow(j).filter((x) => x.mark !== "no"), m = j.marks || {};
   const from = items.length ? items : [...scopeNow(j).lines, ...scopeNow(j).missing.filter((l) => ["in", "caught"].includes(m[l.id]))].filter((l) => m[l.id] !== "no"), has = new Set(from.map(tradeOf));
   const rows = Object.keys(KEEP).filter((t) => has.has(t) || R[t]).map((trade) => {
-    const r = R[trade] || {}, labor = +r.labor || 0, material = +r.material || 0, bid = +r.bid || 0, keep = c.keep[trade];
+    const r = R[trade] || {}, insL = +r.labor || 0, insM = +r.material || 0, H = r.home || {}, homeL = +H.labor || 0, homeM = +H.material || 0, credit = +H.credit || 0, bid = +r.bid || 0, keep = c.keep[trade], up = 1 + op / 100;
+    const ins = insL + insM, off = Math.min(credit, ins), part = ins ? insL / ins : 0, labor = insL + homeL - off * part, material = insM + homeM - off * (1 - part), work = ins + homeL + homeM - off, gone = off > 0 && work < 0.5;
+    const sold = (ins + homeL + homeM) * up - credit, over = credit > ins + 0.5, auto = has.has(trade), base = { trade, keep, auto, labor: insL, material: insM, home: { labor: homeL, material: homeM, credit }, gone, over };
+    const two = (a, b) => ({ ins: { price: a[0], cost: a[1] }, own: { price: b[0], cost: b[1] } });
+    if (gone) return { ...base, sub: !!r.sub, bid, pay: 0, buy: 0, sold, most: 0, price: sold, cost: 0, set: true, ...two([ins * up, ins ? insL * (1 - keep / 100) + insM * (1 - c.material / 100) : 0], [sold - ins * up, -(insL * (1 - keep / 100) + insM * (1 - c.material / 100))]) };
     // The estimate already sells this trade for something. Subbing it out changes the cost, not what they're paid. Only with no total to go by is it the bid plus a markup.
-    if (r.sub) { const sold = (labor + material) * (1 + op / 100); return { trade, sub: true, bid, keep, pay: bid, buy: 0, sold, most: sold * (1 - c.target / 100), price: !bid ? 0 : sold || bid * (1 + c.sub / 100), cost: bid, set: bid > 0, auto: has.has(trade) }; }
-    const pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100);
-    return { trade, sub: false, labor, material, keep, pay, buy, price: (labor + material) * (1 + op / 100), cost: pay + buy, set: labor + material > 0, auto: has.has(trade) };
+    // One bid covers both payers, so each carries its part of it by the size of its work.
+    if (r.sub) { const price = !bid ? 0 : work ? sold : bid * (1 + c.sub / 100), a = !bid ? 0 : work ? ins * up : price, k = !bid ? 0 : work ? Math.min(bid / work, up) * ins : bid; return { ...base, sub: true, bid, pay: bid, buy: 0, sold, most: sold * (1 - c.target / 100), price, cost: bid, set: bid > 0, ...two([a, k], [price - a, bid - k]) }; }
+    const costs = (l, m) => l * (1 - keep / 100) + m * (1 - c.material / 100), pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100), mine = costs(insL, insM);
+    return { ...base, sub: false, pay, buy, price: sold, cost: pay + buy, set: work > 0 || credit > 0, ...two([ins * up, mine], [sold - ins * up, pay + buy - mine]) };
   });
   const price = rows.reduce((a, r) => a + r.price, 0), cost = rows.reduce((a, r) => a + r.cost, 0), profit = price - cost;
-  return { rows, op, price, cost, profit, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
+  const side = (k) => { const p = rows.reduce((a, r) => a + r[k].price, 0), x = rows.reduce((a, r) => a + r[k].cost, 0); return { price: p, cost: x, margin: p > 0 ? ((p - x) / p) * 100 : null }; }, split = rows.some((r) => r.home.labor || r.home.material || r.home.credit) ? { ins: side("ins"), own: side("own") } : null;
+  // The target is for the whole job. One part of it can come in under, as long as the job doesn't. needs: the price that would clear it at this cost.
+  return { rows, op, price, cost, profit, split, needs: cost / (1 - c.target / 100), least: c.least, low: price > 0 && (profit / price) * 100 < c.least - 0.05, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
 }
 
 // ---------- how the estimate is laid out: by room, or in the order the crews show up ----------

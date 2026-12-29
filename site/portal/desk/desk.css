@@ -230,3 +230,5 @@ label small{font-weight:400;font-size:15px;line-height:1.4;color:var(--mut)}.sho
 @media(max-width:620px){.ask{padding:18px}.ask .opts button:not(.text){flex:1 1 auto}.boxes{grid-template-columns:1fr 1fr}.boxes .text{grid-column:1/-1;justify-self:start}.fold>summary{font-size:18px}.fold>summary>em{font-size:16px;max-width:58%}.bud .lim{max-width:62%}.tell>.go{flex:1}.got button{flex:none}}
 .bud .lim b{margin-right:0}@media(max-width:620px){.bud .lim{margin-top:0;grid-column:auto;max-width:66%;font-size:15px}.bud .lim b{font-size:15px}.ask>.tell .go{flex:none}}
 .list.got{margin-top:26px;border-top:1px solid var(--ln)}.who-am{margin-top:0}
+.payers{margin-top:18px}.payers .amount small{white-space:nowrap}
+@media(min-width:621px){.bud li:not(:first-child):not(.sub) .boxes label>span{display:block}}

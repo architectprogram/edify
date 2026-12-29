@@ -64,9 +64,9 @@ export function applyPatch(j, p) {
   // Totals by trade, typed by a person. brief() never carries these, so the AI never sees them.
   if (p.budget) {
     const B = (j.budget ||= { rows: {} });
-    for (const [t, r] of Object.entries(p.budget.rows || {})) if (Object.hasOwn(KEEP, t)) { if (r === null) delete B.rows[t]; else B.rows[t] = { labor: num(r.labor), material: num(r.material), bid: num(r.bid), sub: !!r.sub }; }
+    for (const [t, r] of Object.entries(p.budget.rows || {})) if (Object.hasOwn(KEEP, t)) { if (r === null) delete B.rows[t]; else { const h = "home" in r ? r.home : B.rows[t]?.home, home = h && Object.fromEntries(["labor", "material", "credit"].map((k) => [k, num(h[k])])); B.rows[t] = { labor: num(r.labor), material: num(r.material), bid: num(r.bid), sub: !!r.sub, ...(home && Object.values(home).some((n) => n > 0) ? { home } : {}) }; } }
     if ("op" in p.budget) { const n = num(p.budget.op); if (n !== "" && n <= 90) B.op = n; else delete B.op; }
-    (j.numbers ||= {}).pmBudget = Object.values(B.rows).some((r) => r.labor || r.material || r.bid);
+    (j.numbers ||= {}).pmBudget = Object.values(B.rows).some((r) => r.labor || r.material || r.bid || r.home);
   }
   // The bottom line on this job: what it'll cost, who pays, what it really cost, and what's come in. brief() never carries any of it.
   const amount = (v) => { const n = cash(v); return n === null || n >= 1e7 ? "" : n; }, dated = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") && !Number.isNaN(Date.parse(v)) ? v : "");
@@ -78,8 +78,8 @@ export function applyPatch(j, p) {
     else { const d = p.done, w = d.plan && typeof d.plan === "object" ? d.plan : null; j.done = { at: j.done?.at || now(), ...Object.fromEntries(["hours", "labor", "material", "sub", "other"].map((k) => [k, amount(d[k])])), ...(d.log ? { log: true } : {}), plan: j.done?.plan || (w && { ...Object.fromEntries(["cost", "labor", "material", "sub"].map((k) => [k, amount(w[k]) || 0])), from: w.from === "typed" ? "typed" : "budget" }) || null }; }
   }
   if (p.payment) { const n = amount(p.payment.amount); if (n > 0) j.pay = [...(j.pay || []), { id: "p" + (Math.max(0, ...(j.pay || []).map((x) => +x.id.slice(1))) + 1), at: dated(p.payment.at) || now().slice(0, 10), amount: n }].slice(-60); }
-  if (p.payment && ["deductible", "held"].includes(p.payment.what) && j.pay?.length && amount(p.payment.amount) > 0) j.pay.at(-1).what = p.payment.what;
-  for (const k of ["deductible", "held"]) if (k in p) j[k] = amount(p[k]);
+  if (p.payment && ["deductible", "held", "change"].includes(p.payment.what) && j.pay?.length && amount(p.payment.amount) > 0) j.pay.at(-1).what = p.payment.what;
+  for (const k of ["deductible", "held", "change"]) if (k in p) j[k] = amount(p[k]);
   if ("finishedAt" in p) j.finishedAt = dated(p.finishedAt);
   // ---------- job costing: the plan as it stood when they signed, every cost since, how far along each trade is, and extra work ----------
   const trade = (v) => (Object.hasOwn(KEEP, v || "") ? v : ""), signed = (v) => { const t = String(v ?? "").trim(), n = amount(t.replace(/^-/, "")); return n === "" ? "" : t[0] === "-" ? -n : n; }, next = () => (j.count = (j.count || 0) + 1);
