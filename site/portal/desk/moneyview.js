@@ -66,5 +66,5 @@ export function moneyview({ esc, usd, plural, nice, fold }) {
       <div class="who-pays"><p class="mute">Who's paying?</p><div class="seg">${[["homeowner", "Homeowner"], ["insurance", "Insurance"]].map(([k, t]) => `<button data-do="pays" data-v="${k}" aria-pressed="${pay === k}">${t}</button>`).join("")}</div></div>
       ${pay === "insurance" ? '<p class="mute">On insurance work this is for your eyes. Don\'t send it to the adjuster. Some overhead may already be in the estimate\'s prices.</p>' : ""}`;
   }
-  return { company, job, sums, card, tryIt, costs: C.costs, paid: C.paid, costSums: C.sums, tryExtra: C.tryExtra };
+  return { company, job, sums, card, tryIt, costs: C.costs, paid: C.paid, later: C.later, costSums: C.sums, tryExtra: C.tryExtra };
 }

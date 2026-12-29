@@ -232,3 +232,5 @@ label small{font-weight:400;font-size:15px;line-height:1.4;color:var(--mut)}.sho
 .list.got{margin-top:26px;border-top:1px solid var(--ln)}.who-am{margin-top:0}
 .payers{margin-top:18px}.payers .amount small{white-space:nowrap}
 @media(min-width:621px){.bud li:not(:first-child):not(.sub) .boxes label>span{display:block}}
+.half{font-size:17px;font-weight:500;letter-spacing:0;color:var(--mut);margin:30px 0 10px}.half+.files{margin-top:0}.extras+.kind{margin-top:30px}
+.tell+.list{margin-top:26px}.owed .amount>.text,.owed .amount>select{display:block;margin:4px 0 0 auto}.owed .amount>select{width:auto;min-height:40px}.fold .lead+.acts{margin-top:16px}.fold .acts+.mute{margin-top:12px}

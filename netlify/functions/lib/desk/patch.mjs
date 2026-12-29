@@ -14,6 +14,7 @@ const plain = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 export function slotsOf(j, p) {
   const out = [], own = (o) => plain([o?.last, o?.first, o?.address].join("|"));
   for (const [k, name] of Object.entries(WHOLE)) if (k in p && plain(p[k]).replace(/^\$|,(?=\d{3})/g, "") !== plain(k === "handoff" ? j.handoff?.body : j[k])) out.push([k, name]);
+  if ("final" in p) out.push(["final", "final scope"]);
   if (p.owner && own(p.owner) !== own(j.owner)) out.push(["owner", "name or address"]);
   if (p.numbers) out.push(["numbers", "scorecard numbers"]); if (p.item) out.push(["item:" + p.item.id, "that item"]); if (p.line) out.push(["line:" + p.line.id, "that line"]);
   if (p.spend?.id) out.push(["spend:" + p.spend.id, "that cost"]); if (p.extra?.id) out.push(["extra:" + p.extra.id, "that extra work"]);
@@ -33,7 +34,7 @@ export function applyPatch(j, p) {
   if (p.owner && typeof p.owner === "object") { j.owner = { last: str(p.owner.last, 60), first: str(p.owner.first, 60), address: str(p.owner.address, 160) }; j.name = called(j.owner) || j.name; }
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
-  if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; }
+  if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; if (!("tax" in p)) delete j.tax; }
   if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; delete j.asking; } }
   // The scope they wrote themselves. brief() never carries it, so the AI writes its own without seeing this one.
   if ("mine" in p) { const t = text(p.mine, LIMITS.mine); if (t !== (j.mine || "")) { j.mine = t; delete j.compare; delete j.blind; } }
@@ -68,6 +69,13 @@ export function applyPatch(j, p) {
     if ("op" in p.budget) { const n = num(p.budget.op); if (n !== "" && n <= 90) B.op = n; else delete B.op; }
     (j.numbers ||= {}).pmBudget = Object.values(B.rows).some((r) => r.labor || r.material || r.bid || r.home);
   }
+  // The approved scope, read off their PDF on their own computer (scopepdf.js). It's kept whole, prices and all, and brief() never carries it, so the AI never sees it.
+  if ("final" in p) {
+    const f = p.final, n2 = (v) => (Number.isFinite(+v) && Math.abs(+v) < 1e8 ? Math.round(+v * 100) / 100 : 0);
+    if (!f || !Array.isArray(f.lines)) delete j.final;
+    else j.final = { at: now(), said: f.said === null ? null : n2(f.said), got: n2(f.got), ok: !!f.ok, asked: !!f.asked, parts: !!f.parts, lines: f.lines.slice(0, 1500).map((l) => ({ n: n2(l.n), room: str(l.room, 80), what: str(l.what, 240), qty: n2(l.qty), unit: str(l.unit, 4), total: n2(l.total), base: n2(l.base), trade: Object.hasOwn(KEEP, l.trade || "") ? l.trade : "General", ...(l.op ? { op: n2(l.op) } : {}), ...(l.note ? { note: str(l.note, 400) } : {}), ...(l.material !== undefined ? { material: n2(l.material) } : {}), ...(l.own ? { own: true } : {}), ...(l.doc === 2 ? { doc: 2 } : {}) })) };
+  }
+  if ("tax" in p) { const n = num(p.tax); if (n) j.tax = n; else delete j.tax; }
   // The bottom line on this job: what it'll cost, who pays, what it really cost, and what's come in. brief() never carries any of it.
   const amount = (v) => { const n = cash(v); return n === null || n >= 1e7 ? "" : n; }, dated = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") && !Number.isNaN(Date.parse(v)) ? v : "");
   if ("cost" in p) j.cost = amount(p.cost);
@@ -96,10 +104,10 @@ export function applyPatch(j, p) {
   if (p.dropSpend) j.costs = (j.costs || []).filter((c) => c.id !== p.dropSpend);
   if (p.along && typeof p.along === "object") for (const [t, n] of Object.entries(p.along)) if ((trade(t) || t === "Whole job") && [0, 25, 50, 75, 100].includes(+n)) (j.along ||= {})[t] = +n;
   if (p.extra && typeof p.extra === "object") {
-    const x = p.extra, was = x.id && (j.extras || []).find((e) => e.id === x.id), v = { what: str(x.what, 400), price: signed(x.price), cost: signed(x.cost), trade: trade(x.trade), from: x.from === "insurance" ? "insurance" : "homeowner" };
+    const x = p.extra, was = x.id && (j.extras || []).find((e) => e.id === x.id), v = { what: str(x.what, 400), price: signed(x.price), cost: signed(x.cost), trade: trade(x.trade), from: x.from === "insurance" ? "insurance" : "homeowner", ...(/^c\d+$/.test(x.src || "") ? { src: x.src } : {}) };
     if (v.what && (v.price || v.cost)) { if (was) Object.assign(was, v); else if (!x.id && (j.extras || []).length < 60) (j.extras ||= []).push({ id: "e" + next(), n: Math.max(0, ...(j.extras || []).map((e) => e.n || 0)) + 1, at: now(), state: "", ...v }); }
   }
-  if (p.extraIs) { const x = (j.extras || []).find((e) => e.id === p.extraIs.id); if (x) { x.state = ["yes", "no"].includes(p.extraIs.state) ? p.extraIs.state : ""; x.saidAt = x.state ? now() : ""; } }
+  if (p.extraIs) { const x = (j.extras || []).find((e) => e.id === p.extraIs.id); if (x) { x.state = ["yes", "no", "sent"].includes(p.extraIs.state) ? p.extraIs.state : ""; x.saidAt = x.state ? now() : ""; } }
   if (p.dropExtra) j.extras = (j.extras || []).filter((e) => e.id !== p.dropExtra);
   if (p.dropPay) j.pay = (j.pay || []).filter((x) => x.id !== p.dropPay);
   if (p.dropLine) { j.added = (j.added || []).filter((x) => x.id !== p.dropLine); delete j.marks[p.dropLine]; }

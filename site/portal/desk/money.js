@@ -47,12 +47,14 @@ export function planOf(j, co) {
 export function extrasOf(j) { const o = { price: 0, cost: 0, waiting: 0, count: 0, open: 0 }; for (const x of j.extras || []) if (x.state === "yes") { o.price += +x.price || 0; o.cost += +x.cost || 0; o.count++; } else if (x.state !== "no") { o.waiting += +x.price || 0; o.open++; } return o; }
 // What they'll pay in all: the price they signed, plus the extras they signed.
 export const fullPrice = (j) => (+j.price > 0 ? Math.max(0, +j.price + extrasOf(j).price) : 0);
+// Sales tax comes in with the price and goes right back out, so it never counts as money made. Only known when the final scope said how much.
+export const workPrice = (j) => Math.max(0, fullPrice(j) - (+j.tax || 0));
 export const KINDS = { labor: "Crew", material: "Material", sub: "Sub", other: "Other" };
 export const spentOn = (costs) => (costs || []).reduce((a, c) => { const n = +c.amount || 0; a[c.kind] += n; a.all += n; a.hours += +c.hours || 0; if (c.open) a.open += n; return a; }, { labor: 0, material: 0, sub: 0, other: 0, all: 0, hours: 0, open: 0 });
 export function bottom(j, co) {
-  const n = yourNumber(co), p = planOf(j, co), b = budget(j, co), price = fullPrice(j) || (b.set && !p.open ? b.price : 0), c = shapeCo(co);
+  const n = yourNumber(co), p = planOf(j, co), b = budget(j, co), price = workPrice(j) || (b.set && !p.open ? b.price : 0), c = shapeCo(co);
   const extra = !p.cost ? 0 : p.from === "typed" ? p.cost * over(c, "all") : p.labor * over(c, "labor") + p.material * over(c, "material") + p.sub * over(c, "sub"), done = doneOf(j), cost = done ? done.cost : p.cost + extra;
-  const o = { n, price, cost, margin: price && cost ? marginOf(price, cost) : null, least: c.least, goal: c.target, plan: p, extra: done ? 0 : extra, done, payer: payerOf(j), off: p.from === "budget" && !p.open && +j.price > 0 && Math.abs(b.price - j.price) > j.price * 0.1 ? b.price : 0 };
+  const o = { n, price, cost, margin: price && cost ? marginOf(price, cost) : null, least: c.least, goal: c.target, plan: p, extra: done ? 0 : extra, done, payer: payerOf(j), off: p.from === "budget" && !p.open && +j.price > 0 && Math.abs(b.price - (j.price - (+j.tax || 0))) > j.price * 0.1 ? b.price : 0 };
   if (!n || !cost) return { ...o, left: null, state: !n ? "number" : "cost", floor: cost ? floorOf(cost, n) : null, target: cost ? targetOf(cost, n) : null };
   const left = price ? leftOf(price, cost, n) : null;
   return { ...o, left, floor: floorOf(cost, n), target: targetOf(cost, n), overhead: price * n.share, markup: price ? markupOf(price, cost) : null, state: left === null ? "price" : left < -0.5 ? "loss" : left < price * n.want - 0.5 ? "thin" : "good" };
@@ -81,9 +83,9 @@ export function runovers(jobs, co) {
 // What finished jobs like this one really cost, out of every dollar charged.
 export function likeIt(jobs, j = null) {
   const done = lately(jobs).filter((x) => x.id !== j?.id && +x.price > 0), t = j && lossType(j), same = t ? done.filter((x) => lossType(x) === t) : [], use = (same.length >= 2 ? same : done).slice(-5); if (use.length < 2) return null;
-  const price = use.reduce((a, x) => a + fullPrice(x), 0), cost = use.reduce((a, x) => a + doneOf(x).cost, 0); return { n: use.length, type: same.length >= 2 ? t : "", share: cost / price };
+  const price = use.reduce((a, x) => a + workPrice(x), 0), cost = use.reduce((a, x) => a + doneOf(x).cost, 0); return { n: use.length, type: same.length >= 2 ? t : "", share: cost / price };
 }
-export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = fullPrice(j); return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
+export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = workPrice(j); return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
 
 // ---------- money out: what's owed, by whom, for how long ----------
 export const WHO = { homeowner: "The homeowner", insurance: "The insurance company", mortgage: "The mortgage company" };
@@ -92,7 +94,7 @@ export const daysFrom = (v, to = new Date()) => { const a = dayNo(v), b = dayNo(
 // Insurance money comes in pieces: the change order the homeowner pays, their deductible, the first check, and what they hold back until the work is done.
 function pieces(j, due) {
   if (payerOf(j) !== "insurance") return {}; const got = (k) => (j.pay || []).filter((p) => p.what === k).reduce((a, p) => a + (+p.amount || 0), 0);
-  const change = Math.min(due, Math.max(0, (+j.change || 0) - got("change"))); due -= change;
+  const change = Math.min(due, Math.max(0, (+j.change || 0) + (j.extras || []).filter((x) => x.state === "yes" && x.from === "homeowner").reduce((a, x) => a + (+x.price || 0), 0) - got("change"))); due -= change;
   const deductible = Math.min(due, Math.max(0, (+j.deductible || 0) - got("deductible"))), held = Math.min(due - deductible, Math.max(0, (+j.held || 0) - got("held"))); return { change, deductible, held, first: due - deductible - held };
 }
 export function owed(j, now = new Date()) {

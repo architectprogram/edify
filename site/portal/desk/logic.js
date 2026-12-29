@@ -34,6 +34,7 @@ export const PLAIN = { first: "the homeowner", last: "the homeowner", address: "
 // The next thing a job needs: one thing, never a list. step is the screen it lives on.
 export function nextFor(j) {
   const n = j.numbers || {}, s = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  if (j.final && !j.items) return j.outcome === "signed" || j.sentAt ? null : { step: "file", text: "Approved, ready to start" };
   if (!j.scope) return { step: "walk", text: j.transcript ? "Read the walkthrough" : "Add the walkthrough" };
   if (!j.items) { const q = calls(j).length; return { step: "estimate", text: q ? s(q, "quick question") : "Make the list" }; }
   if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return { step: "estimate", text: left ? `${s(left, "item")} to enter` : "Ready to send", left }; }
@@ -109,7 +110,7 @@ export function area(l) {
 // "[how many openings]" is a fact only the estimator has. The page asks for it before the note can be copied.
 export const BLANK = /\[([^\]]{1,80})\]/;
 // ---------- the day: what needs a person, and what's already done ----------
-export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.price || j.sentAt || j.log?.length);
+export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.final || j.price || j.sentAt || j.log?.length);
 export const stageOf = (j) => (j.outcome === "signed" ? "signed" : j.outcome === "lost" ? "lost" : j.sentAt ? "waiting" : "writing");
 export function weekdaysSince(iso, to = new Date()) { const d = new Date(iso), end = localDay(to); let n = 0; if (isNaN(d)) return 0; while (localDay(d) < end) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; } return n; }
 export function money(jobs, now = new Date()) {

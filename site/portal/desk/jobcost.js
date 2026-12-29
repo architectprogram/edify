@@ -1,7 +1,7 @@
 // Second Chair: job costing. Every cost on a signed job against what it was planned at, where that leaves the job, and the week's money check.
 // Plain arithmetic on numbers a person typed or a bank file they opened. Nothing in this file is ever sent to the AI.
 import { budget, KEEP, localDay } from "./logic.js";
-import { yourNumber, planOf, leftOf, marginOf, over, doneOf, extrasOf, fullPrice, spentOn, owed, moneyOut, daysFrom, WHO } from "./money.js";
+import { yourNumber, planOf, leftOf, marginOf, over, doneOf, extrasOf, workPrice, spentOn, owed, moneyOut, daysFrom, WHO } from "./money.js";
 
 export const ALONG = [[0, "Not started"], [25, "A quarter done"], [50, "Half done"], [75, "Three quarters done"], [100, "Done"]];
 export const JOBWIDE = "Whole job";
@@ -37,7 +37,7 @@ export function live(j, co, now = new Date()) {
   for (const x of j.extras || []) if (x.state === "yes") row(whole ? JOBWIDE : x.trade || "General").plan.any += +x.cost || 0;
   for (const c of costs) row(whole && base ? JOBWIDE : c.trade || "General").costs.push(c);
   const order = [JOBWIDE, ...Object.keys(KEEP)], rows = Object.values(at).sort((a, b) => order.indexOf(a.trade) - order.indexOf(b.trade)).map((r) => { const o = { ...r, spent: spentOn(r.costs) }; o.planned = r.plan.labor + r.plan.stuff + r.plan.any; o.headed = headed(o); o.over = base ? o.headed - o.planned : 0; return o; });
-  const spent = spentOn(costs), planned = base ? sum(rows, (r) => r.planned) : 0, finished = rows.length > 0 && rows.every((r) => r.pct === 100), price = fullPrice(j);
+  const spent = spentOn(costs), planned = base ? sum(rows, (r) => r.planned) : 0, finished = rows.length > 0 && rows.every((r) => r.pct === 100), price = workPrice(j);
   // What their finished jobs have taught it to expect, until this job's own costs say more.
   const b = base?.rows || {}, usual = !base || finished ? 0 : whole ? base.cost * over(co, "all") : sum(Object.values(b), (r) => r.labor * over(co, "labor") + r.material * over(co, "material") + r.sub * over(co, "sub"));
   const run = sum(rows, (r) => r.headed), extra = !costs.length ? usual : Math.max(0, usual - Math.max(0, run - planned)), end = done ? done.cost : run + extra;
@@ -70,7 +70,7 @@ export function week(jobs, co, now = new Date()) {
   for (const { j, L } of rows) {
     if (L.left !== null && L.left < -0.5) add(1, j, "costs", `Headed to lose ${money(-L.left)}`, reason(L) || (L.hoped < 0 ? "It was signed under your floor." : "Your jobs usually run over the plan."), -L.left);
     else if (L.bad.some(big)) add(3, j, "costs", reason(L).split(". ")[0].replace(/\.$/, ""), L.left !== null ? `Still headed to keep ${money(L.left)}.` : "", L.bad[0].over);
-    if (L.X.open) add(4, j, "costs", `${money(L.X.waiting)} of extra work isn't signed`, "Get the yes before you do the work.", L.X.waiting);
+    if (L.X.open) add(4, j, "later", `${money(L.X.waiting)} still to bill`, "Send it, or get the answer.", L.X.waiting);
     if (!j.finishedAt && L.quiet >= 10) add(6, j, "costs", L.last ? `No costs in ${days(L.quiet)}` : `Signed ${days(L.quiet)} ago, and no costs yet`, L.last ? "If it's still going, something isn't written down." : "If you've started, put them in now.", 0);
     if (j.finishedAt) add(7, j, "costs", "Finished, but not closed out", "Check the last bills are in, then close it.", 0);
   }

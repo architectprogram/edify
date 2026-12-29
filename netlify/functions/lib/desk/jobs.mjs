@@ -24,7 +24,7 @@ export async function allJobs(c) {
   return all.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 // The list never carries walkthrough text.
-export const slim = ({ transcript, notes, mine, slots, asking, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
+export const slim = ({ transcript, notes, mine, slots, asking, final, ...j }) => ({ ...j, ...(final ? { final: { at: final.at } } : {}), hasTranscript: !!transcript, hasNotes: !!notes });
 
 export async function createJob(c, client, by) {
   const j = blankJob(newId(12), client.company || "", by); return edit(key(c, j.id), () => ({ ...j, updatedAt: now() }));
