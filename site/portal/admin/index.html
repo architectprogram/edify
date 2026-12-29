@@ -38,12 +38,12 @@
   <section id="listView">
     <section class="hello"><div><h1>Clients</h1><p id="listSub"></p></div><button class="btn" type="button" id="addBtn">Add client</button></section>
     <div class="card" id="addCard" hidden>
-      <h2>Add a client</h2><p class="muted">Clients who pay through Stripe are added automatically. Use this for anyone who paid another way.</p>
+      <h2>Add a client</h2><p class="muted">Do this the moment somebody says yes. One email sends them the agreement, the 50% deposit and their portal.</p>
       <form id="addForm" novalidate>
         <div class="row"><label>Email<input name="email" type="email" required></label><label>Name<input name="name"></label></div>
         <div class="row"><label>Company<input name="company"></label><label>Phone<input name="phone" type="tel"></label></div>
-        <label class="check"><input type="checkbox" name="depositPaid" checked> Deposit already paid</label>
-        <label class="check"><input type="checkbox" name="invite" checked> Email them a portal invite now</label>
+        <label class="check"><input type="checkbox" name="invite" checked> Email them all three now: the agreement, the $1,250 deposit and their portal</label>
+        <label class="check"><input type="checkbox" name="depositPaid"> They already paid the deposit another way</label>
         <div class="inline"><button class="btn sm" type="submit">Add client</button></div><div class="err" id="addErr"></div>
       </form>
     </div>
@@ -53,7 +53,16 @@
   <!-- DETAIL -->
   <section id="detailView" hidden>
     <p><a href="#" class="x">← All clients</a></p>
-    <section class="hello"><div><h1 id="dName"></h1><p id="dSub"></p></div><div class="inline" style="margin:0"><a class="btn sm" id="asClient" href="#" target="_blank" rel="noopener">View their portal</a><button class="btn sm ghost" id="invite" type="button">Resend portal invite</button><button class="btn sm ghost" id="setupLink" type="button">Copy password link</button><a class="btn sm ghost" id="export" href="#">Export metric log</a></div></section>
+    <section class="hello"><div><h1 id="dName"></h1><p id="dSub"></p></div><div class="inline" style="margin:0"><a class="btn sm" id="asClient" href="#" target="_blank" rel="noopener">View their portal</a><button class="btn sm ghost" id="packet" type="button">Send the start email</button><button class="btn sm ghost" id="setupLink" type="button">Copy password link</button><a class="btn sm ghost" id="export" href="#">Export metric log</a></div></section>
+    <div class="card" id="buildCard"><h2>7-day build</h2>
+      <div id="bClock"></div>
+      <div class="cols" style="margin-top:18px">
+        <div><h3>This week</h3><div id="bSteps"></div></div>
+        <div><h3>Macros in Second Chair</h3><div id="bMacros"></div>
+          <h3>Training focus</h3><p class="muted" style="margin-top:0">From their scorecard, against your targets. The day with the biggest gap gets the most time.</p><div id="bFocus"></div></div>
+      </div>
+      <details id="bWalk" hidden><summary>Read their walkthrough</summary><div class="inline"><button class="btn sm ghost" type="button" id="walkCopy">Copy it</button><span class="muted">Paste it into their Second Chair as a new job.</span></div><div class="plan" id="walkText"></div></details>
+    </div>
     <div class="cols">
       <div class="card"><h2>Onboarding</h2><div id="dTasks"></div>
         <h3>Controls</h3>
@@ -67,9 +76,9 @@
           <div class="inline"><button class="btn sm" type="submit">Save controls</button></div>
         </form>
       </div>
-      <div class="card"><h2>Files</h2><p class="muted" id="fCount"></p><ul class="files" id="dFiles"></ul></div>
+      <div class="card"><h2>Files</h2><div class="inline" style="margin:0"><span class="muted" id="fCount"></span><button class="btn sm ghost" type="button" id="dlAll">Download every estimate</button></div><div id="dlAt" class="muted"></div><ul class="files" id="dFiles"></ul></div>
     </div>
-    <div class="card" id="payCard"><h2>30-Day Payback Guarantee <span class="pill">Agreement v1.4, Section 6</span></h2>
+    <div class="card" id="payCard"><h2>30-Day Payback Guarantee <span class="pill">Agreement v1.5, Section 6</span></h2>
       <p class="muted">Everything here follows the signed terms: baseline from the 20 uploaded jobs plus 2 client figures, estimator time at a fixed $50/hr, Day 1 to Day 30 qualifying jobs ($5K to $100K water, fire, mold) only. <a href="/legal/agreement/#s6" target="_blank" rel="noopener">Read Section 6</a></p>
       <div>
         <div><h3>1. Baseline (lock before Day 1)</h3><div class="tw"><table class="t" id="bl"></table></div>
@@ -116,18 +125,19 @@ async function loadList(){
   try{L=await api('admin/clients')}catch(e){if(e.status===401||e.status===403){$('#login').hidden=false;$('#app').hidden=true;if(e.status===403)$('#loginErr').textContent='This account is not an admin.';return}toast(e.message);return}
   $('#login').hidden=true;$('#app').hidden=false;$('#who').hidden=false;$('#whoName').textContent=L.admin;renderList();
 }
+const clockPill=k=>!k?'–':k.ready?'<span class="pill green">Ready</span>':k.startedAt?k.late?`<span class="pill red">${k.late} day${k.late>1?'s':''} over</span>`:`<span class="pill gold">Day ${k.day} of ${k.days}</span>`:k.hold?'<span class="pill">On hold</span>':'<span class="muted">Not started</span>';
 function renderList(){
   const rows=L.clients.filter(c=>$('#showArch').checked||!c.archived);
   const live=rows.filter(c=>c.programDay&&c.programDay>=1&&c.programDay<=30).length;
-  $('#listSub').textContent=`${rows.length} client${rows.length===1?'':'s'} · ${live} in their 30 days · ${rows.filter(c=>c.onboardingLeft).length} still onboarding`;
-  $('#clients').innerHTML=rows.length?`<thead><tr><th>Client</th><th>Next step</th><th class="num">Jobs</th><th>Scorecard</th><th>Day 1</th><th class="num">Day</th><th class="num">Logged</th><th class="num">Hrs to send</th><th class="num">Close %</th><th class="num">Margin</th><th>Before</th><th>Now</th><th class="num">Payback</th></tr></thead><tbody>`+rows.map(c=>`<tr class="click" data-id="${c.id}"><td><b>${esc(c.company||c.name||c.email)}</b><br><span class="muted">${esc(c.name)} · ${esc(c.email)}</span></td><td>${c.nextTask?esc(c.nextTask):'<span class="pill green">Onboarded</span>'}</td><td class="num">${c.jobFiles}</td><td>${esc(c.scorecard)}</td><td>${when(c.day1)}</td><td class="num">${c.programDay&&c.programDay>0?c.programDay:'–'}</td><td class="num">${c.logged}</td><td class="num">${fmt(c.current.turnaroundHours)}</td><td class="num">${fmt(c.current.closeRate,0)}</td><td class="num">${fmt(c.current.margin)}</td><td>${G(c.baselineGrade)}</td><td>${G(c.currentGrade)}</td><td class="num">${money(c.payback)}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="muted">No clients yet. They appear here the moment a Stripe deposit comes in.</td></tr></tbody>';
+  $('#listSub').textContent=`${rows.length} client${rows.length===1?'':'s'} · ${live} in their 30 days · ${rows.filter(c=>c.clock&&c.clock.startedAt&&!c.clock.ready).length} being built · ${rows.filter(c=>c.onboardingLeft).length} still onboarding`;
+  $('#clients').innerHTML=rows.length?`<thead><tr><th>Client</th><th>7-day build</th><th>Next step</th><th class="num">Jobs</th><th>Scorecard</th><th>Day 1</th><th class="num">Day</th><th class="num">Logged</th><th class="num">Hrs to send</th><th class="num">Close %</th><th class="num">Margin</th><th>Before</th><th>Now</th><th class="num">Payback</th></tr></thead><tbody>`+rows.map(c=>`<tr class="click" data-id="${c.id}"><td><b>${esc(c.company||c.name||c.email)}</b><br><span class="muted">${esc(c.name)} · ${esc(c.email)}</span></td><td>${clockPill(c.clock)}</td><td>${c.nextTask?esc(c.nextTask):'<span class="pill green">Onboarded</span>'}</td><td class="num">${c.jobFiles}</td><td>${esc(c.scorecard)}</td><td>${when(c.day1)}</td><td class="num">${c.programDay&&c.programDay>0?c.programDay:'–'}</td><td class="num">${c.logged}</td><td class="num">${fmt(c.current.turnaroundHours)}</td><td class="num">${fmt(c.current.closeRate,0)}</td><td class="num">${fmt(c.current.margin)}</td><td>${G(c.baselineGrade)}</td><td>${G(c.currentGrade)}</td><td class="num">${money(c.payback)}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="muted">No clients yet. They appear here the moment a Stripe deposit comes in.</td></tr></tbody>';
   $$('#clients tr.click').forEach(tr=>tr.onclick=()=>location.hash='c='+tr.dataset.id);
 }
 $('#showArch').onchange=renderList;
 $('#addBtn').onclick=()=>{$('#addCard').hidden=!$('#addCard').hidden;if(!$('#addCard').hidden)$('#addForm').email.focus()};
 $('#addForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#addErr').textContent='';
   try{const r=await post('admin/create',{email:f.email.value,name:f.name.value,company:f.company.value,phone:f.phone.value,depositPaid:f.depositPaid.checked,invite:f.invite.checked});
-    toast(r.created?(r.invited?'Client added and invited':r.mailError?'Client added, but the invite email failed: '+r.mailError:'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
+    toast(r.created?(r.invited?'Client added. The start email is on its way':r.mailError?'Client added, but the email failed: '+r.mailError:'Client added'):'That email already has an account');f.reset();$('#addCard').hidden=true;location.hash='c='+r.id}catch(x){$('#addErr').textContent=x.message}});
 
 async function loadDetail(id){try{D=await api('admin/client?id='+encodeURIComponent(id))}catch(e){toast(e.message);location.hash='';return}renderDetail()}
 function renderDetail(){
@@ -139,8 +149,8 @@ function renderDetail(){
   $('#agrInfo').innerHTML=c.agreement.signatureId?`Signed online by ${esc(c.agreement.by||'')} on ${when(c.agreement.at)} · <a href="/api/portal/agreement.pdf?client=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Signed PDF</a>`:c.agreement.status==='signed'?'Marked signed by EDIFY (no online signature on file).':'Not signed yet. Send them <a href="/start/" target="_blank" rel="noopener">edifyconstructionservices.com/start/</a> to sign online.';
   const f=$('#ctl');f.agreement.value=c.agreement.status;f.depositPaid.value=c.deposit.paid?'1':'';f.day1.value=c.day1.at?c.day1.at.slice(0,16):'';f.revealed.checked=c.revealed;f.archived.checked=c.archived;
   $('#revInputs').innerHTML=c.reviews.map(r=>`<div class="row"><label>Week ${r.n} review${r.n===c.reviews.length?' (final)':''}<input type="datetime-local" data-rev="${r.n}" value="${r.at?r.at.slice(0,16):''}"></label><label class="check" style="align-self:end"><input type="checkbox" data-revdone="${r.n}" ${r.done?'checked':''}> Done</label></div>`).join('');
-  const files=c.files;$('#fCount').textContent=`${files.filter(x=>x.kind==='job').length} job files · ${files.filter(x=>x.kind==='scorecard').length} scorecard files`;
-  $('#dFiles').innerHTML=files.map(x=>`<li><span class="nm">${x.kind==='scorecard'?'<span class="pill">scorecard</span> ':''}${esc(x.name)}</span><span><span class="muted">${kb(x.size)} · ${when(x.uploadedAt)}</span> <button class="x" data-dl="${x.id}">Download</button></span><div class="pg"><i></i></div></li>`).join('')||'<li class="muted">Nothing uploaded yet.</li>';
+  const files=c.files;$('#fCount').textContent=`${files.filter(x=>x.kind==='job').length} estimates · ${kb(files.reduce((s,x)=>s+(x.size||0),0))} in all`;$('#dlAll').hidden=!files.some(x=>x.kind==='job');
+  $('#dFiles').innerHTML=files.map(x=>`<li><span class="nm">${x.kind==='job'?'':`<span class="pill">${x.kind==='walk'?'walkthrough':'scorecard'}</span> `}${esc(x.name)}</span><span><span class="muted">${kb(x.size)} · ${when(x.uploadedAt)}</span> <button class="x" data-dl="${x.id}">Download</button></span><div class="pg"><i></i></div></li>`).join('')||'<li class="muted">Nothing uploaded yet.</li>';
   $$('[data-dl]').forEach(b=>b.onclick=()=>download(files.find(x=>x.id===b.dataset.dl),b.closest('li')));
   const T=D.config.targets,b=D.baseline,n=D.current,bg=D.baselineGrades,ng=D.currentGrades;
   const rows=[['Inspection to estimate sent (hrs)','turnaroundHours','≤ '+T.turnaroundHours],['Sent within 2 hours (%)','within2h',''],['Close rate (%)','closeRate',T.closeRate],['Margin (%)','margin',T.margin],['Days sent to approval','daysToApproval',''],['Supplements per job','supplements',''],['Average job price','avgPrice',''],['Rooms per job','rooms',''],['Jobs counted','jobs','']];
@@ -155,7 +165,27 @@ function renderDetail(){
     return `<tr data-j="${j.id}"><td>${esc(j.name)}</td><td>${esc(j.lossType||'–')}</td><td>${when(j.inspectedAt)}</td><td>${when(j.sentAt)}</td><td class="num">${fmt(h)}</td><td>${j.status}</td><td class="num">${money(j.price)}</td><td class="num">${fmt(j.margin)}</td><td class="num">${fmt(j.supplements)}</td><td>${late?'<span class="pill red">late</span>':''}</td><td>${qual(j)?'<span class="pill green">yes</span>':'<span class="pill">no</span>'}</td><td><input data-va type="number" min="0" step="1" value="${j.verifiedAdded??''}" style="min-height:34px;width:110px;padding:4px 8px;font-size:14px"></td><td><input data-so type="checkbox" ${j.signedOnFile?'checked':''} style="width:18px;height:18px;accent-color:#ffc56e"></td><td><input data-ex type="checkbox" ${j.excluded?'checked':''} style="width:18px;height:18px;accent-color:#ffc56e"></td><td>${esc(j.notes)}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td class="muted">Nothing logged yet.</td></tr></tbody>';
   $$('#log tr[data-j]').forEach(tr=>{const id=tr.dataset.j;const save=b=>jobUpdate({id,...b});
     tr.querySelector('[data-va]').onchange=e=>save({verifiedAdded:e.target.value});tr.querySelector('[data-so]').onchange=e=>save({signedOnFile:e.target.checked});tr.querySelector('[data-ex]').onchange=e=>save({excluded:e.target.checked})});
-  renderPay();
+  renderBuild();renderPay();
+}
+const NAME={agreement:'their signature',deposit:'their deposit',jobs:'their estimates',scorecard:'their scorecard',walk:'their walkthrough'};
+const say=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const setBuild=async(p,msg)=>{try{D=await post('admin/build',{id:D.client.id,...p});renderDetail();toast(msg||'Saved')}catch(x){toast(x.message)}};
+function renderBuild(){
+  const k=D.tasks.clock,B=D.build,left=B.steps.filter(s=>!s.done).length,chair='/portal/desk/?client='+encodeURIComponent(D.client.id)+'#setup';
+  const line=k.ready?`<div class="big">Ready.</div><p>Marked ready ${when(B.readyAt)}. They can start training any day they like.</p>`
+    :k.startedAt?`<div class="big">${k.late?`${k.late} day${k.late>1?'s':''} over`:`Day ${k.day} <small>of ${k.days}</small>`}</div><div class="days" aria-hidden="true">${Array.from({length:k.days},(_,i)=>`<i class="${i+1<k.day?'past':i+1===k.day?'now':''}"></i>`).join('')}</div><p>Started ${when(k.startedAt)}. ${k.late?'They were told':'They\'re told'} to expect it <b>${when(k.readyOn)}</b>. ${left?`${left} thing${left>1?'s':''} left.`:'Everything\'s ticked.'}</p>`
+    :`<div class="big">${k.hold?'On hold':'Not started'}</div><p>${k.waiting.length?`Waiting on ${say(k.waiting.map(x=>NAME[x]))}.`:D.client.day1.at?'Day 1 was already set before this clock existed.':'Everything is in.'}</p>`;
+  $('#bClock').innerHTML=line+`<div class="inline">${k.startedAt?`<button class="btn sm" type="button" data-b="${k.ready?'unready':'ready'}">${k.ready?'Not ready after all':'Mark it ready'}</button><button class="btn sm ghost" type="button" data-b="hold">Put it on hold</button>`:'<button class="btn sm" type="button" data-b="start">Start the clock now</button>'}</div>`;
+  $$('[data-b]',$('#bClock')).forEach(b=>b.onclick=()=>{const v=b.dataset.b;
+    if(v==='start'&&!confirm('Start their seven days today? They get an email that says you\'ve started.'))return;
+    if(v==='hold'&&!confirm('Put the clock on hold? Starting it again starts a fresh seven days.'))return;
+    setBuild(v==='start'||v==='hold'?{clock:v}:{ready:v==='ready'})});
+  $('#bSteps').innerHTML=B.steps.map(s=>`<label class="task step ${s.done?'done':''}"><input type="checkbox" data-step="${s.id}" ${s.done?'checked':''} ${s.auto?'disabled':''}><span><b>${esc(s.title)}</b><span>${s.done?'Done '+when(s.done):esc(s.detail)}</span></span><small>Day ${s.by}</small></label>`).join('');
+  $$('[data-step]').forEach(i=>i.onchange=()=>setBuild({step:i.dataset.step,done:i.checked}));
+  const m=B.macros;$('#bMacros').innerHTML=`<div class="big sm">${m.n} <small>of about ${m.goal}</small></div>${m.names.length?`<p>${m.names.map(n=>`<span class="pill">${esc(n)}</span>`).join(' ')}</p>`:'<p class="muted">Add each macro\'s name and the plain words that call for it. No item codes or prices.</p>'}<a class="btn sm ghost" href="${chair}" target="_blank" rel="noopener">Open their Second Chair</a>`;
+  $('#bFocus').innerHTML=D.focus.map(f=>`<div class="focus ${f.lead?'lead':''}"><b>Day ${f.day}: ${f.name}${f.lead?' <span class="pill gold">Most time here</span>':''}</b><span>${f.metric}: <b>${f.value===null?'not given':fmt(f.value)+f.unit}</b>, target ${fmt(f.target)}${f.unit}</span><i><u style="width:${(f.gap||0)*100}%"></u></i></div>`).join('');
+  const w=D.walk;$('#bWalk').hidden=!w;$('#walkText').textContent=w?w.text:'';
+  $('#walkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(w.text);toast('Copied')}catch{toast('Select the text and copy it')}};
 }
 async function jobUpdate(b){try{D=await post('admin/job',{clientId:D.client.id,...b});renderDetail();toast('Saved')}catch(x){toast(x.message)}}
 function renderPay(){
@@ -194,8 +224,11 @@ $('#savePlan').onclick=()=>update({plan:$('#plan').value},'Plan saved. The clien
 $('#saveStrat').onclick=()=>update({strategy:$('#strategy').value},'Notes saved');
 $('#scReopen').onclick=()=>update({scorecardStatus:'draft'},'Scorecard reopened');
 $('#setupLink').onclick=async()=>{try{const r=await post('admin/setup-link',{id:D.client.id});try{await navigator.clipboard.writeText(r.link);toast('Link copied. Text it to them; it works once, for 7 days.')}catch{prompt('Copy this link and send it to the client:',r.link)}}catch(x){toast(x.message)}};
-$('#invite').onclick=async()=>{try{const r=await post('admin/invite',{id:D.client.id});toast(r.invited?'Invite sent':'Email failed'+(r.mailError?': '+r.mailError:'')+'. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
+$('#packet').onclick=async()=>{const c=D.client,parts=[...(c.agreement.status==='signed'?[]:['the agreement']),...(c.deposit.paid?[]:['the $1,250 deposit']),'their portal link'];if(!confirm(`Email ${c.email} ${say(parts)}?`))return;try{const r=await post('admin/packet',{id:c.id});toast(r.sent?'Sent':'Email failed'+(r.mailError?': '+r.mailError:'')+'. Use "Copy password link" and text it instead.')}catch(x){toast(x.message)}};
 
+$('#dlAll').onclick=async()=>{const b=$('#dlAll'),list=D.client.files.filter(x=>x.kind==='job');b.disabled=true;
+  for(let i=0;i<list.length;i++){$('#dlAt').textContent=`Downloading ${i+1} of ${list.length}. Allow more than one download if your browser asks.`;const go=$(`[data-dl="${list[i].id}"]`);if(!go)break;await download(list[i],go.closest('li'));await new Promise(r=>setTimeout(r,400))}
+  $('#dlAt').textContent='';b.disabled=false};
 async function download(f,li){
   const bar=li.querySelector('.pg i');const parts=[];
   try{for(let i=0;i<f.chunks;i++){const r=await fetch(`/api/portal/files/${f.id}/${i}?client=${D.client.id}`,{credentials:'same-origin'});if(!r.ok)throw new Error('Download failed');parts.push(await r.arrayBuffer());bar.style.width=((i+1)/f.chunks*100)+'%'}

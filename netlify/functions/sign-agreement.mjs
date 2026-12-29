@@ -10,7 +10,11 @@ import { store } from "./lib/store.mjs";
 import { createClient, saveClient, newId, normEmail } from "./lib/clients.mjs";
 import { AGREEMENT, consentText, initialsOf, sameName, signedPdf, pdfName, EDIFY_SIGNER, fmtDate } from "./lib/agreement.mjs";
 import { brevo, brevoReason, sender, esc, rowsTable, upsertContact } from "./lib/brevo.mjs";
-import { shell, SITE } from "./lib/onboarding.mjs";
+import { shell, btn, SITE } from "./lib/onboarding.mjs";
+import { clientForEmail, startClock, tasksFor } from "./lib/clients.mjs";
+import { tellClock } from "./lib/build.mjs";
+import { verifyToken } from "./lib/portal-auth.mjs";
+import { portalLinkFor } from "./portal-api.mjs";
 
 export const config = { path: "/api/sign" };
 
@@ -45,7 +49,10 @@ export function checkSignature(b) {
   return { fields: f };
 }
 
-async function mailSigned(sig, pdf) {
+// A link EDIFY sent (?for=...) belongs to one client. It signs for that account whatever email the signer types.
+const invited = async (t) => { const who = process.env.PORTAL_SECRET ? verifyToken(t, "start") : null; return who ? clientForEmail(who.email) : null; };
+
+async function mailSigned(sig, pdf, { paid = false, portal = null } = {}) {
   if (process.env.PORTAL_DEV_LINKS === "1") { console.log(`[dev mail] signed agreement ${sig.id} to ${sig.email} + EDIFY (${pdf.length} bytes)`); return { client: true, edify: true }; }
   if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) { console.error("Signing mail:", brevoReason({ missing: !process.env.BREVO_API_KEY ? "BREVO_API_KEY" : "SENDER_EMAIL" })); return { client: false, edify: false }; }
   const attachment = [{ name: pdfName(sig), content: Buffer.from(pdf).toString("base64") }];
@@ -55,17 +62,18 @@ async function mailSigned(sig, pdf) {
     subject: "Your signed EDIFY Client Services Agreement",
     htmlContent: shell(`<p>${esc(first)},</p>
 <p>Thank you for signing. Your signed copy of the <b>EDIFY Client Services Agreement (version ${esc(sig.version)})</b> is attached, signed by you and by EDIFY. Keep it for your records; it's also in your client portal.</p>
-<p><b>Next step:</b> pay your $1,250 deposit at secure Stripe checkout. If you closed that page, use this link:</p>
-<p><a href="${esc(payLink(sig))}">Pay my $1,250 deposit</a></p>
-<p>Once it's paid, you'll get a welcome email to set up your client portal.</p>
+${paid ? "" : `<p><b>Next:</b> pay your $1,250 deposit at secure Stripe checkout. If you closed that page, here it is again:</p>
+${btn(payLink(sig), "Pay my $1,250 deposit")}`}
+<p><b>${paid ? "Next:" : "Then:"}</b> ${portal?.isNew ? "choose your portal password" : "open your portal"} and start on your 20 best estimates and your scorecard. Those two start our seven-day build.</p>
+<p><a href="${esc(portal?.link || `${SITE}/portal/`)}">${portal?.isNew ? "Set up my portal" : "Open my portal"}</a></p>
 <p style="color:#5d6169;font-size:14px">Signed ${esc(fmtDate(sig.signedAt, true))} by ${esc(sig.name)} (${esc(sig.title)}) for ${esc(sig.company)}. Didn't sign this? Reply to this email right away.</p>`),
     attachment, tags: ["agreement-signed"],
   });
   if (!toClient.ok) console.error("Signed agreement mail (client) failed:", brevoReason(toClient), toClient.text);
   const toEdify = await brevo("/smtp/email", {
     sender: sender(), replyTo: { email: sig.email, name: sig.name }, to: [{ email: process.env.NOTIFY_EMAIL || EDIFY_INBOX }],
-    subject: `SIGNED: ${sig.company} signed the agreement (deposit next)`,
-    htmlContent: `<p>${esc(sig.name)} signed agreement v${esc(sig.version)} for ${esc(sig.company)}. Signed PDF attached. They were sent to Stripe for the deposit; you'll get a NEW CLIENT email when it's paid. If no deposit within 24 hours, call them.</p>
+    subject: `SIGNED: ${sig.company} signed the agreement${paid ? "" : " (deposit next)"}`,
+    htmlContent: `<p>${esc(sig.name)} signed agreement v${esc(sig.version)} for ${esc(sig.company)}. Signed PDF attached. ${paid ? "Their deposit was already paid." : "They were sent to Stripe for the deposit; you'll get a NEW CLIENT email when it's paid. If no deposit within 24 hours, call them."}</p>
 ${rowsTable({ Company: sig.company, Address: sig.address, Signer: `${sig.name}, ${sig.title}`, Email: sig.email, Phone: sig.phone, "Signed at": fmtDate(sig.signedAt, true), IP: sig.ip, "Signature ID": sig.id })}
 <p>Portal: ${SITE}/portal/admin/</p>`,
     attachment, tags: ["agreement-signed-edify"],
@@ -75,6 +83,18 @@ ${rowsTable({ Company: sig.company, Address: sig.address, Signer: `${sig.name}, 
 }
 
 export default async (req, context) => {
+  if (req.method === "GET") {
+    const q = new URL(req.url).searchParams, c = q.get("for") ? await invited(q.get("for")) : null;
+    // The deposit button in the start email. Nobody pays before they sign, and nobody pays twice.
+    if (q.get("pay")) {
+      const go = (to) => new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } });
+      if (!c) return go("/start/");
+      if (c.deposit.paid) return go("/portal/");
+      const sig = c.agreement.signatureId ? await store().get(`signatures/${c.agreement.signatureId}`, { type: "json" }) : null;
+      return go(sig ? payLink(sig) : `/start/?for=${encodeURIComponent(q.get("for"))}&first=1`);
+    }
+    if (q.get("for")) return c ? json({ email: c.email, name: c.name, company: c.company, phone: c.phone, title: c.title || "", address: c.address || "", signed: c.agreement.status === "signed", paid: !!c.deposit.paid }) : json({ error: "This link has expired. Sign below, or ask us for a new one." }, 410);
+  }
   if (req.method === "GET") return json({ version: AGREEMENT.version, sha256: AGREEMENT.sha256, deposit: DEPOSIT_LINK() });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (req.headers.get("x-edify") !== "1") return json({ error: "Bad request" }, 400);
@@ -92,19 +112,23 @@ export default async (req, context) => {
   };
 
   // Portal account (or the existing one for this email) with the agreement marked signed.
-  const { client } = await createClient({ email: f.email, name: f.name, company: f.company, phone: f.phone });
+  const theirs = b.for ? await invited(b.for) : null;
+  const client = theirs || (await createClient({ email: f.email, name: f.name, company: f.company, phone: f.phone })).client;
   client.name ||= f.name; client.company ||= f.company; client.phone ||= f.phone; client.address ||= f.address; client.title ||= f.title;
   client.agreement = { status: "signed", at: now, signatureId: sig.id, version: sig.version, by: `${f.name}, ${f.title}` };
+  const started = startClock(client), paid = !!client.deposit.paid;
   await saveClient(client);
+  if (started) await tellClock(client, tasksFor(client).clock);
   sig.clientId = client.id;
   await store().setJSON(`signatures/${sig.id}`, sig);
 
   let mailed = { client: false, edify: false };
-  try { mailed = await mailSigned(sig, await signedPdf(sig)); } catch (e) { console.error("Signed PDF failed", e); }
+  // The password link only ever goes to the account's own email.
+  try { mailed = await mailSigned(sig, await signedPdf(sig), { paid, portal: process.env.PORTAL_SECRET && client.email === f.email ? await portalLinkFor(client.email) : null }); } catch (e) { console.error("Signed PDF failed", e); }
   if (process.env.BREVO_API_KEY) {
     try {
-      await upsertContact(f.email, { FIRSTNAME: f.name.split(/\s+/)[0], COMPANY: f.company, CLIENT_STAGE: "Signed, deposit pending", SOURCE: "Agreement" });
+      await upsertContact(f.email, { FIRSTNAME: f.name.split(/\s+/)[0], COMPANY: f.company, CLIENT_STAGE: paid ? "Signed" : "Signed, deposit pending", SOURCE: "Agreement" });
     } catch (e) { console.error("Brevo contact failed", e); }
   }
-  return json({ ok: true, id: sig.id, emailed: mailed.client, pay: payLink(sig) });
+  return json({ ok: true, id: sig.id, emailed: mailed.client, paid, pay: paid ? null : payLink(sig) });
 };

@@ -6,7 +6,7 @@ Object.assign(process.env, { PORTAL_LOCAL_STORE: "1", PORTAL_SECRET: "test-secre
 const L = await import("../netlify/functions/lib/clients.mjs"), C = await import("../netlify/functions/lib/chair.mjs"), P = await import("../netlify/functions/portal-api.mjs"), S = await import("../netlify/functions/lib/store.mjs"), N = await import("../netlify/functions/lib/seats.mjs"), J = await import("../netlify/functions/lib/desk/jobs.mjs");
 const { default: desk } = await import("../netlify/functions/desk-api.mjs"), { default: gate } = await import("../netlify/edge-functions/desk-gate.js");
 const mails = [], calls = []; let sub, decline = false; const real = globalThis.fetch;
-const prices = { second_chair_monthly: 29900, second_chair_seat: 10000 };
+const prices = { second_chair_monthly: 49900, second_chair_program: 29900, second_chair_seat: 10000 };
 before(() => { globalThis.fetch = async (url, o = {}) => {
   const u = String(url), ok = (d, status = 200) => new Response(JSON.stringify(d), { status });
   if (u.includes("brevo.com")) { if (u.includes("/smtp/email")) mails.push(JSON.parse(o.body)); return ok({}); }
@@ -27,7 +27,7 @@ const api = async (ck, path, body) => { const r = await desk(new Request("http:/
 const signIn = async (email, role = "client", ua) => { let set = null; if (!(await S.store().get(`passwords/${email}`))) set = (await portal("password/set", { t: new URL(await P.setupLink(email, role)).searchParams.get("t"), password: "correct horse" })).headers.get("set-cookie").split(";")[0]; const r = await portal("login", { email, password: "correct horse" }, set, ua); assert.equal(r.status, 200, email); return r.headers.get("set-cookie").split(";")[0]; };
 let co, dana, sam, boss;
 
-test("$299 covers three people, and the fourth is refused until there's a seat", async () => {
+test("the monthly price covers three people, and the fourth is refused until there's a seat", async () => {
   sub = { id: "sub_1", customer: "cus_1", status: "active", current_period_end: Date.now() / 1000 + 30 * 86400, items: { data: [{ id: "si_base", price: { lookup_key: "second_chair_monthly" }, quantity: 1 }] } };
   ({ client: co } = await L.createClient({ email: "dana@reyes.test", name: "Dana Reyes", company: "Reyes Restoration" })); await L.saveClient(C.applySub(co, sub)); dana = await signIn("dana@reyes.test");
   assert.equal((await api(dana, "home")).seats.of, 3);

@@ -46,8 +46,9 @@
 
   <div class="tabs" role="navigation" aria-label="Portal sections">
     <a href="#tasks" data-tab="tasks">Tasks<span class="dot" id="taskDot" hidden></span></a>
-    <a href="#jobs" data-tab="jobs">Upload jobs</a>
+    <a href="#jobs" data-tab="jobs">Estimates</a>
     <a href="#scorecard" data-tab="scorecard">Scorecard</a>
+    <a href="#walk" data-tab="walk">Walkthrough</a>
     <a href="#log" data-tab="log">Metric log</a>
     <a id="deskTab" href="/portal/desk/" hidden>Second Chair</a>
     <a href="#account" data-tab="account">Account</a>
@@ -55,10 +56,12 @@
 
   <!-- TASKS -->
   <section data-panel="tasks">
-    <div class="card"><h2>Getting started</h2><p class="muted" style="margin:0">Finish these before your Day 1 so we can build your macros and your plan.</p><div id="onboard"></div></div>
-    <div class="card" id="day1Card">
+    <div class="card clock" id="clockCard" hidden></div>
+    <div class="card"><h2>Getting started</h2><div id="onboard"></div></div>
+    <div class="card" id="day1Card" hidden>
       <h2>Schedule your Day 1</h2>
       <p class="muted">Pick the first of three live virtual training days in a row, one hour each day, by video call: Quality, then Profit, then Speed. Choose a stretch when you and your estimators can protect that hour, each at a computer with Xactimate open.</p>
+      <p id="day1Min"></p>
       <a class="btn sm" id="day1Book" target="_blank" rel="noopener">Open the scheduler</a>
       <form class="inline" id="day1Form"><label>Once booked, enter your Day 1 date and time<input type="datetime-local" id="day1At" required></label><button class="btn sm dark" type="submit">Save Day 1</button></form>
       <p class="muted" id="trainDays"></p>
@@ -78,12 +81,18 @@
   <!-- JOBS -->
   <section data-panel="jobs" hidden>
     <div class="card">
-      <h2>Upload your 20 best jobs</h2>
-      <p class="muted">Export each job from Xactimate as an .esx file and drop them here (a .zip of .esx files works too). Pick the jobs that show how you like to write: they set your baseline, and we build up to 25 custom macros from them. Files stay private to you and EDIFY.</p>
-      <label class="drop" id="drop" for="jobInput"><b>Drop .esx files here</b><span class="muted">or tap to choose files · up to 200 MB each</span><input id="jobInput" type="file" accept=".esx,.zip" multiple hidden></label>
+      <h2>Upload your 20 best estimates</h2>
+      <p class="muted">Pick the ones that show how you like to write. They set your baseline, and we build your macros from them by hand. They're only for you and EDIFY, and we never put them into an AI tool.</p>
+      <ol class="how">
+        <li><b>Make a copy</b> of the estimate in your own Xactimate. Leave the original alone.</li>
+        <li><b>Clean the copy.</b> Take out the homeowner's name, address, phone and email, and the claim and policy numbers. Check the file name too.</li>
+        <li><b>Export the copy</b> as an .esx file and drop it here. A .zip of them works too.</li>
+      </ol>
+      <label class="check"><input type="checkbox" id="cleanOk"> These are copies, and the homeowner and claim info is out of them.</label>
+      <label class="drop" id="drop" for="jobInput"><b>Drop your .esx files here</b><span class="muted">or tap to choose files · up to 200 MB each</span><input id="jobInput" type="file" accept=".esx,.zip" multiple hidden></label>
       <div class="err" id="jobErr" role="alert"></div>
       <ul class="files" id="jobList"></ul>
-      <div class="inline"><button class="btn sm ghost" type="button" id="jobsDone">That's all my jobs</button><span class="muted" id="jobsCount"></span></div>
+      <div class="inline"><button class="btn sm ghost" type="button" id="jobsDone">That's all my estimates</button><span class="muted" id="jobsCount"></span></div>
     </div>
   </section>
 
@@ -107,6 +116,29 @@
       <label class="drop" for="scoreInput" id="scoreDrop"><b>Drop your scorecard file</b><span class="muted">PDF, Excel, CSV or a photo</span><input id="scoreInput" type="file" accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.png,.jpg,.jpeg" hidden></label>
       <div class="err" id="scoreErr" role="alert"></div>
       <ul class="files" id="scoreList"></ul>
+    </div>
+  </section>
+
+  <!-- WALKTHROUGH -->
+  <section data-panel="walk" hidden>
+    <div class="card">
+      <h2>Record one job walkthrough</h2>
+      <p class="muted">This is how Second Chair learns to hear you: your words, your terms, the work you do. One real job is enough.</p>
+      <ol class="how">
+        <li><b>Ask first.</b> Everyone there has to be fine with being recorded.</li>
+        <li><b>Hit record</b> on your phone or a note taker like PLAUD, and keep it going while the homeowner tells you what happened.</li>
+        <li><b>Talk the work out loud</b>, room by room, ceiling to floor. Say it the way you'd say it to your crew: "flood cut two feet, all four walls."</li>
+        <li><b>Send us the words.</b> If your recorder writes a transcript, paste it below. If not, send the recording.</li>
+      </ol>
+      <div id="walkIn" class="okmsg" hidden></div>
+      <label class="check"><input type="checkbox" id="walkOk"> Everyone recorded agreed to it, and I took out names, addresses and claim numbers where I could.</label>
+      <label>Paste the transcript<textarea id="walkText" style="min-height:180px"></textarea></label>
+      <div class="inline"><button class="btn sm" type="button" id="walkSave">Send my walkthrough</button></div>
+      <h3>Or send the file</h3>
+      <label class="drop" for="walkInput" id="walkDrop"><b>Drop your recording or transcript</b><span class="muted">m4a, mp3, wav, txt, docx or pdf</span><input id="walkInput" type="file" accept=".m4a,.mp3,.wav,.aac,.mp4,.txt,.md,.srt,.vtt,.docx,.pdf" hidden></label>
+      <div class="err" id="walkErr" role="alert"></div>
+      <ul class="files" id="walkList"></ul>
+      <p class="muted">EDIFY reads the words, and so does Second Chair, which runs on an AI service. It isn't shared with other clients.</p>
     </div>
   </section>
 
@@ -170,6 +202,7 @@ const money=v=>v===null||v===undefined||v===''?'–':'$'+Number(v).toLocaleStrin
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const when=s=>{if(!s)return '';const d=new Date(s.length<=10?s+'T12:00':s);return d.toLocaleString('en-US',s.length<=10?{weekday:'short',month:'short',day:'numeric'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
 let S=null;
+const PROGRAM='The Two-Hour Estimate';
 
 // ---------- sign in ----------
 const q=new URLSearchParams(location.search);
@@ -188,24 +221,40 @@ async function load(){
 // ---------- render ----------
 function render(){
   const c=S.client,t=S.tasks,first=(c.name||'').split(' ')[0];
-  $('#deskTab').hidden=!(S.admin&&AS)&&!(c.desk&&c.desk.on);$('#deskTab').href='/portal/desk/'+(AS?'?client='+encodeURIComponent(AS):'');
+  $('#deskTab').hidden=!(S.admin&&AS)&&!S.chairOpen;$('#deskTab').href='/portal/desk/'+(AS?'?client='+encodeURIComponent(AS):'');
   $('#hi').textContent=first?`Welcome, ${first}`:'Welcome';
   const done=t.onboarding.filter(x=>x.done).length;
   if(S.programDay&&S.programDay>=1){$('#sub').textContent=S.programDay<=30?`Day ${S.programDay} of 30. Keep logging every job.`:'Your 30 days are complete. Great work.';$('#meterLabel').textContent=`Day ${Math.min(30,S.programDay)} of 30`;$('#meterBar').style.width=Math.min(100,S.programDay/30*100)+'%'}
-  else{$('#sub').textContent=t.onboardingLeft?`${t.onboardingLeft} step${t.onboardingLeft>1?'s':''} left before Day 1.`:'You\'re all set for Day 1.';$('#meterLabel').textContent=`Setup: ${done} of ${t.onboarding.length} done`;$('#meterBar').style.width=done/t.onboarding.length*100+'%'}
+  else{$('#sub').textContent=t.onboardingLeft?`${PROGRAM}. ${t.onboardingLeft} step${t.onboardingLeft>1?'s':''} left before Day 1.`:'You\'re all set for Day 1.';$('#meterLabel').textContent=`Setup: ${done} of ${t.onboarding.length} done`;$('#meterBar').style.width=done/t.onboarding.length*100+'%'}
   $('#taskDot').hidden=!t.onboardingLeft;$('#taskDot').textContent=t.onboardingLeft;
   if(c.agreement&&c.agreement.signatureId){$('#agrLink').href='/api/portal/agreement.pdf'+(AS?'?client='+encodeURIComponent(AS):'');$('#agrLink').textContent='Your signed Client Services Agreement';$('#agrNote').textContent='Signed '+String(c.agreement.at||'').slice(0,10)+' (PDF)'}
-  const go={agreement:['Sign now','/start/'],jobs:['Upload jobs','#jobs'],scorecard:['Open scorecard','#scorecard'],day1:['Schedule','#day1Card']};
-  $('#onboard').innerHTML=t.onboarding.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(x.detail)}</span>${x.progress!==undefined&&!x.done?`<div class="mini"><i style="width:${x.progress*100}%"></i></div>`:''}</div><div class="act">${!x.done&&go[x.id]?`<a class="btn sm" href="${go[x.id][1]}">${go[x.id][0]}</a>`:''}</div></div>`).join('');
+  const go={agreement:['Sign now',S.links.sign],deposit:['Pay now',S.links.pay],jobs:['Upload','#jobs'],scorecard:['Open scorecard','#scorecard'],walk:['How to do it','#walk'],day1:['Schedule','#day1Card']};
+  renderClock(t);
+  $('#onboard').innerHTML=t.onboarding.map(x=>`<div class="task ${x.done?'done':x.locked?'locked':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(x.detail)}</span>${x.progress!==undefined&&!x.done?`<div class="mini"><i style="width:${x.progress*100}%"></i></div>`:''}</div><div class="act">${!x.done&&!x.locked&&go[x.id]&&!(x.id==='deposit'&&!t.onboarding[0].done)?`<a class="btn sm" href="${esc(go[x.id][1])}">${go[x.id][0]}</a>`:''}</div></div>`).join('');
   $('#program').innerHTML=t.program.map(x=>`<div class="task ${x.done?'done':''}"><div class="tick"></div><div><b>${esc(x.title)}</b><span>${esc(/^\d{4}-/.test(x.detail)?when(x.detail):x.detail)}</span></div><div class="act">${x.id==='log'?'<a class="btn sm ghost" href="#log">Log a job</a>':''}${/^review/.test(x.id)&&!x.done?`<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(bookUrl(S.config.reviewUrl))}">${x.scheduled?'Reschedule':'Book'}</a><button class="btn sm ghost" type="button" data-review="${x.id.slice(6)}">${x.scheduled?'Change date':'I booked it'}</button>`:''}</div></div>`).join('');
   $$('[data-review]').forEach(b=>b.onclick=()=>reviewPrompt(+b.dataset.review));
   // day 1
+  {const d=t.onboarding.find(x=>x.id==='day1'),k=t.clock;$('#day1Card').hidden=!!d.locked||S.programDay>3;$('#day1At').min=k.day1From&&!k.ready?k.day1From+'T00:00':'';$('#day1Min').textContent=k.day1From&&!k.ready?`Pick ${long(k.day1From)} or later, so your macros are ready for it.`:''}
   $('#day1Book').href=bookUrl(S.config.day1Url);
   if(c.day1.at){$('#day1At').value=c.day1.at.slice(0,16)}
   $('#trainDays').textContent=S.trainingDays.length?'Your training days: '+S.trainingDays.map((d,i)=>`Day ${i+1} ${when(d)}`).join(' · '):'';
   $('#planCard').hidden=!c.plan;$('#plan').textContent=c.plan||'';
-  renderJobs();renderScore();renderLog();
+  renderJobs();renderWalk();renderScore();renderLog();
   const f=$('#acct');f.name.value=c.name||'';f.company.value=c.company||'';f.email.value=c.email;f.phone.value=c.phone||'';f.team.value=(c.team||[]).join('\n');
+}
+const long=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+// The 7-day build: what it's waiting on, which day it's on, or that it's ready.
+function renderClock(t){
+  const k=t.clock,el=$('#clockCard'),need=id=>t.onboarding.find(x=>x.id===id);
+  el.hidden=S.programDay>=1||(!k.startedAt&&!!S.client.day1.at);if(el.hidden)return;
+  if(!k.startedAt){
+    const n=S.client.files.filter(f=>f.kind==='job').length,goal=S.config.jobsGoal,sc=S.client.scorecard.status;
+    const box=(id,big,line,href)=>{const d=need(id).done;return `<a class="need ${d?'in':''}" href="${href}"><strong>${d?'In':big}</strong><span>${line}</span></a>`};
+    const first=k.waiting.filter(x=>x==='agreement'||x==='deposit').map(x=>x==='agreement'?'your signature':'your deposit');
+    el.innerHTML=`<h2>Get these two in and we start building</h2><div class="needs">${box('jobs',`${n} of ${goal}`,'Your best estimates','#jobs')}${box('scorecard',sc==='draft'?'Draft':'Not yet','Your scorecard','#scorecard')}</div><p class="muted">${k.hold?'Your build is on hold. We\'ll be in touch.':`We aim to have your macros and your three training days ready seven days later.${first.length?` We also need ${first.join(' and ')}.`:''}`}</p>`;return}
+  const over=k.day>k.days;
+  el.innerHTML=k.ready?`<div class="big">Ready.</div><p>Your macros are built and your three training days are set. ${S.client.day1.at?`See you ${long(S.trainingDays[0])}.`:'Pick your Day 1 below.'}</p>`
+    :`<div class="big">${over?'Finishing up':`Day ${k.day} <small>of ${k.days}</small>`}</div><div class="days" aria-hidden="true">${Array.from({length:k.days},(_,i)=>`<i class="${i+1<k.day?'past':i+1===k.day?'now':''}"></i>`).join('')}</div><p>${over?'We\'re putting the last pieces together. We\'ll email you if anything moves.':`We're building your macros and shaping your training around your numbers. We're aiming for <b>${long(k.readyOn)}</b>.`}</p>${need('walk').done?'':'<p class="muted">This is the best week to <a href="#walk">send your job walkthrough</a>.</p>'}`;
 }
 const bookUrl=u=>{try{const x=new URL(u);x.searchParams.set('name',S.client.name||'');x.searchParams.set('email',S.client.email);return x.toString()}catch{return u}};
 
@@ -226,27 +275,29 @@ function renderJobs(){
   const jobs=S.client.files.filter(f=>f.kind==='job');
   $('#jobList').innerHTML=jobs.map(f=>fileRow(f)).join('');
   $('#jobsCount').textContent=`${jobs.length} of ${S.config.jobsGoal} uploaded${S.client.jobsDone?' · marked complete':''}`;
-  $('#jobsDone').textContent=S.client.jobsDone?'I have more to add':'That\'s all my jobs';
+  $('#jobsDone').textContent=S.client.jobsDone?'I have more to add':'That\'s all my estimates';$('#jobsDone').hidden=!jobs.length;
   $('#scoreList').innerHTML=S.client.files.filter(f=>f.kind==='scorecard').map(f=>fileRow(f)).join('');
   $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this file?'))return;try{S={...S,...await post('files/delete',{fileId:b.dataset.del})};render()}catch(x){toast(x.message)}});
 }
-$('#jobsDone').onclick=async()=>{try{S={...S,...await post('jobs-done',{done:!S.client.jobsDone})};render();toast('Saved')}catch(x){toast(x.message)}};
+$('#jobsDone').onclick=async()=>{const n=S.client.files.filter(f=>f.kind==='job').length;if(!S.client.jobsDone&&n<S.config.jobsGoal&&!S.client.files.some(f=>/\.zip$/i.test(f.name))&&!confirm(`You've sent ${n} of ${S.config.jobsGoal}. We build better macros from all ${S.config.jobsGoal}. Is this everything you have?`))return;try{S={...S,...await post('jobs-done',{done:!S.client.jobsDone})};render();toast('Saved')}catch(x){toast(x.message)}};
 async function uploadFiles(list,kind,ul,errEl){
-  errEl.textContent='';
+  errEl.textContent='';if(!list.length)return;
+  const ok=kind==='job'?$('#cleanOk'):kind==='walk'?$('#walkOk'):null;if(ok&&!ok.checked){errEl.textContent='Check the box above first.';ok.focus();return}
+  let sent=0;
   for(const file of list){
     const li=document.createElement('li');li.innerHTML=`<span class="nm">${esc(file.name)}</span><span class="muted">Uploading…</span><div class="pg"><i></i></div>`;ul.appendChild(li);
     try{
-      const st=await post('upload/start',{name:file.name,size:file.size,kind});
+      const st=await post('upload/start',{name:file.name,size:file.size,kind,clean:kind==='job',consent:kind==='walk'});
       const n=Math.ceil(file.size/st.chunkSize);
       for(let i=0;i<n;i++){
         const part=await file.slice(i*st.chunkSize,(i+1)*st.chunkSize).arrayBuffer();
         let tries=0;for(;;){try{await api(`upload/chunk?f=${st.fileId}&i=${i}`,{method:'PUT',body:part,headers:{'content-type':'application/octet-stream'}});break}catch(e){if(++tries>3)throw e;await new Promise(r=>setTimeout(r,800*tries))}}
         li.querySelector('.pg i').style.width=((i+1)/n*100)+'%';
       }
-      S={...S,...await post('upload/finish',{fileId:st.fileId})};
+      S={...S,...await post('upload/finish',{fileId:st.fileId})};sent++;
     }catch(x){errEl.textContent=`${file.name}: ${x.message}`;li.remove()}
   }
-  render();toast('Upload complete');
+  render();if(sent)toast(sent===1?'Upload complete':`${sent} files uploaded`);
 }
 function wireDrop(drop,input,kind,ul,err){
   input.onchange=()=>{uploadFiles([...input.files],kind,ul,err);input.value=''};
@@ -255,6 +306,16 @@ function wireDrop(drop,input,kind,ul,err){
   drop.addEventListener('drop',e=>uploadFiles([...e.dataTransfer.files],kind,ul,err));
 }
 wireDrop($('#drop'),$('#jobInput'),'job',$('#jobList'),$('#jobErr'));
+wireDrop($('#walkDrop'),$('#walkInput'),'walk',$('#walkList'),$('#walkErr'));
+function renderWalk(){
+  const w=S.client.walk,fs=S.client.files.filter(f=>f.kind==='walk');
+  $('#walkList').innerHTML=fs.map(f=>fileRow(f)).join('');
+  $('#walkIn').hidden=!w&&!fs.length;$('#walkIn').innerHTML=w?`We have your walkthrough, sent ${when(w.at)}. <button class="x" type="button" id="walkDel">Take it back</button>`:'We have your walkthrough. Thank you.';
+  $('#walkSave').textContent=w?'Replace my walkthrough':'Send my walkthrough';
+  if($('#walkDel'))$('#walkDel').onclick=async()=>{if(!confirm('Delete the walkthrough you sent?'))return;try{S={...S,...await post('walk/delete')};render();toast('Deleted')}catch(x){toast(x.message)}};
+  $$('#walkList [data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this file?'))return;try{S={...S,...await post('files/delete',{fileId:b.dataset.del})};render()}catch(x){toast(x.message)}});
+}
+$('#walkSave').onclick=async()=>{const e=$('#walkErr');e.textContent='';try{S={...S,...await post('walk',{text:$('#walkText').value,consent:$('#walkOk').checked})};$('#walkText').value='';render();toast('Walkthrough sent')}catch(x){e.textContent=x.message}};
 wireDrop($('#scoreDrop'),$('#scoreInput'),'scorecard',$('#scoreList'),$('#scoreErr'));
 
 // ---------- scorecard ----------

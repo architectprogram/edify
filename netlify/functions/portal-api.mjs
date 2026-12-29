@@ -7,15 +7,17 @@ import { signToken, verifyToken, sessionCookie, clearCookie, isAdminEmail, hashP
 import {
   getClient, saveClient, clientIdForEmail, createClient, allClients, jobsFor, normEmail, newId,
   tasksFor, logStats, scorecardStats, gradeAll, trainingDays, programDay, TARGETS, JOBS_GOAL, SCORECARD_ROWS,
-  payback, proposedBaseline, LOSS_TYPES, PAYBACK,
+  payback, proposedBaseline, LOSS_TYPES, PAYBACK, startClock,
 } from "./lib/clients.mjs";
 import { brevo, sender, brevoReason, brevoCheck } from "./lib/brevo.mjs";
 import { backend } from "./lib/store.mjs";
-import { inviteEmail, resetEmail, SITE } from "./lib/onboarding.mjs";
+import { resetEmail, packetEmail, SITE } from "./lib/onboarding.mjs";
+import { today as edifyDay, buildView, patchBuild, focusFor, tellClock, filesAlert, walkAlert, mail, inbox } from "./lib/build.mjs";
 import { signedPdf, pdfName } from "./lib/agreement.mjs";
 import { chairOnly } from "./lib/chair.mjs";
 import { openSession, whoIs, closeSession, closeAll } from "./lib/sessions.mjs";
-import { setTeam } from "./lib/seats.mjs";
+import { setTeam, programAccess } from "./lib/seats.mjs";
+import { getMacros } from "./lib/desk/jobs.mjs";
 import { sendFinalInvoice } from "./lib/stripe-balance.mjs";
 
 export const config = { path: "/api/portal/*" };
@@ -27,7 +29,9 @@ const LOGIN_TTL = 7 * 86400;            // old emailed sign-in links (still hono
 const SETUP_TTL = 7 * 86400;            // welcome / invite set-password links
 const RESET_TTL = 2 * 3600;             // forgot-password links
 const MAX_TRIES = 8, LOCK_MIN = 15;     // wrong passwords before a short lock
-const EXT = { job: /\.(esx|zip)$/i, scorecard: /\.(pdf|xlsx|xls|csv|docx?|png|jpe?g)$/i };
+const START_TTL = 30 * 86400;           // the links in the start email
+const WALK_MAX = 200000;                // characters in a pasted walkthrough, about three hours of talking
+const EXT = { job: /\.(esx|zip)$/i, walk: /\.(m4a|mp3|wav|aac|mp4|txt|md|srt|vtt|docx|pdf)$/i, scorecard: /\.(pdf|xlsx|xls|csv|docx?|png|jpe?g)$/i };
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const err = (msg, status = 400) => json({ error: msg }, status);
@@ -61,6 +65,17 @@ export async function setupLink(email, role, base = siteUrl(), ttlSeconds = SETU
   return `${base}/portal/password/?t=${encodeURIComponent(t)}`;
 }
 
+// The right way into the portal for this person: choose a password the first time, plain sign-in after that.
+export async function portalLinkFor(email, base = siteUrl()) {
+  const isNew = !(await getPw(email));
+  return { isNew, link: isNew ? await setupLink(email, "client", base) : `${base}/portal/` };
+}
+// Their own links to the agreement and the deposit. They work for 30 days and only for this client.
+export function startLinks(c, base = siteUrl()) {
+  const t = encodeURIComponent(signToken({ email: c.email, role: "client", purpose: "start", ttlSeconds: START_TTL }));
+  return { sign: `${base}/start/?for=${t}`, pay: `${base}/api/sign?pay=1&for=${t}` };
+}
+
 async function signedIn(email, role, req) {
   return json({ ok: true, go: role === "admin" ? "/portal/admin/" : "/portal/" }, 200, { "set-cookie": sessionCookie(await openSession(email, role, req), secureCookie()) });
 }
@@ -77,22 +92,30 @@ async function sendMail(to, msg, tag) {
   return r.ok;
 }
 
-export async function sendInvite(client, base) {
-  const link = await setupLink(client.email, "client", base);
-  const msg = { ...inviteEmail({ name: client.name, link }), link };
-  return sendMail(client.email, msg, "portal-invite");
+// Agreement, deposit and portal in one email.
+export async function sendPacket(client, base) {
+  const { sign, pay } = startLinks(client, base), { link, isNew } = await portalLinkFor(client.email, base);
+  return sendMail(client.email, { ...packetEmail({ name: client.name, signUrl: sign, payUrl: pay, portalLink: link, newPassword: isNew, signed: client.agreement.status === "signed", paid: client.deposit.paid }), link: `${sign}\n${pay}\n${link}` }, "portal-packet");
+}
+
+// Saves a client, and if that was the last thing the 7-day clock was waiting on, starts it and tells both sides.
+async function saveAndStart(c) {
+  const started = startClock(c); await saveClient(c);
+  if (started) await tellClock(c, tasksFor(c).clock);
+  return started;
 }
 
 // What a client may see: no internal notes, no grades, baseline only once revealed.
 async function clientView(c) {
   const jobs = await jobsFor(c.id);
   const out = structuredClone(c);
-  delete out.strategy;
+  delete out.strategy; delete out.build; delete out.clock;
   return {
     client: out, jobs, stats: logStats(jobs), tasks: tasksFor(c, jobs.length),
     trainingDays: trainingDays(c), programDay: programDay(c),
     baseline: c.revealed ? scorecardStats(c.scorecard.rows) : null,
     payback: c.revealed ? payback(c, jobs) : null,
+    links: startLinks(c), chairOpen: chairOpen(c),
     config: config_(),
   };
 }
@@ -104,6 +127,7 @@ async function adminView(c) {
     client: c, jobs, tasks: tasksFor(c, jobs.length), trainingDays: trainingDays(c), programDay: programDay(c),
     current, currentGrades: gradeAll(current), baseline, baselineGrades: gradeAll(baseline), config: config_(),
     payback: payback(c, jobs), proposedBaseline: proposedBaseline(c),
+    build: buildView(c, await getMacros(c.id)), focus: focusFor(baseline, TARGETS), walk: await store().get(`walks/${c.id}`, { type: "json" }),
   };
 }
 
@@ -123,7 +147,16 @@ function cleanJob(j = {}) {
     price: numOrBlank(j.price), margin: numOrBlank(j.margin), supplements: numOrBlank(j.supplements), rooms: numOrBlank(j.rooms), notes: str(j.notes, 1000) };
 }
 
+const chairOpen = (c) => { const d = edifyDay(), k = c.desk; return !!k?.on && (!k.from || k.from <= d) && (!k.until || k.until >= d); };
+
 async function readJson(req) { try { return await req.json(); } catch { return {}; } }
+
+// Tells EDIFY once, when the estimates are all in, instead of once per file.
+const jobsIn = (c) => tasksFor(c).onboarding.find((t) => t.id === "jobs").done;
+async function landed(c, was) {
+  const started = await saveAndStart(c);
+  if (!started && !was && jobsIn(c)) await mail(inbox(), filesAlert(c), "files-edify"); // the clock email already says so
+}
 
 export default async (req) => {
   const url = new URL(req.url);
@@ -244,7 +277,7 @@ export default async (req) => {
         return { id: c.id, name: c.name, company: c.company, email: c.email, createdAt: c.createdAt, archived: c.archived,
           onboardingLeft: t.onboardingLeft, nextTask: chairOnly(c) ? `Second Chair only (${c.chair?.status || "set up by EDIFY"})` : t.onboarding.find((x) => !x.done)?.title || null,
           jobFiles: c.files.filter((f) => f.kind === "job").length, scorecard: c.scorecard.status, day1: c.day1.at, programDay: programDay(c),
-          logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, payback: payback(c, jobs).score };
+          logged: jobs.length, current: s, baseline: b, currentGrade: gradeAll(s).overall, baselineGrade: gradeAll(b).overall, agreement: c.agreement.status, deposit: c.deposit.paid, clock: t.clock, payback: payback(c, jobs).score };
       }));
       return json({ clients: rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))), admin: who.email });
     }
@@ -257,7 +290,7 @@ export default async (req) => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normEmail(b.email))) return err("Enter a valid email.");
       const { client, created } = await createClient({ email: b.email, name: str(b.name), company: str(b.company), phone: str(b.phone) });
       if (b.depositPaid && !client.deposit.paid) { client.deposit = { paid: true, at: new Date().toISOString(), amount: 125000, session: "manual" }; await saveClient(client); }
-      const invited = b.invite ? await sendInvite(client, origin) : false;
+      const invited = b.invite ? await sendPacket(client, origin) : false;
       return json({ id: client.id, created, invited, mailError: b.invite && !invited ? lastMailError : "" });
     }
     if (r === "setup-link" && method === "POST") {
@@ -265,9 +298,15 @@ export default async (req) => {
       const c = await getClient((await readJson(req)).id);
       return c ? json({ link: await setupLink(c.email, "client", origin) }) : err("Not found", 404);
     }
-    if (r === "invite" && method === "POST") {
+    if (r === "packet" && method === "POST") {
       const c = await getClient((await readJson(req)).id);
-      return c ? json({ invited: await sendInvite(c, origin), mailError: lastMailError }) : err("Not found", 404);
+      return c ? json({ sent: await sendPacket(c, origin), mailError: lastMailError }) : err("Not found", 404);
+    }
+    if (r === "build" && method === "POST") {
+      const b = await readJson(req), c = await getClient(b.id); if (!c) return err("Not found", 404);
+      patchBuild(c, b); await saveClient(c);
+      if (b.clock === "start") await tellClock(c, tasksFor(c).clock);
+      return json(await adminView(c));
     }
     if (r === "final-invoice" && method === "POST") {
       // Completion: bills the balance after the Final Review. Under the target score no balance may be owed (agreement 6(g)), so ask first.
@@ -295,7 +334,7 @@ export default async (req) => {
         c.agreement = p.agreement === "signed" ? { ...c.agreement, status: "signed", at: c.agreement.at || new Date().toISOString() } : { status: "sent", at: null };
       }
       if ("depositPaid" in p) c.deposit.paid = !!p.depositPaid;
-      if ("day1" in p) c.day1 = { at: isoOrBlank(p.day1) || null, setBy: "edify" };
+      if ("day1" in p && (isoOrBlank(p.day1) || null) !== c.day1.at) { c.day1 = { at: isoOrBlank(p.day1) || null, setBy: "edify" }; programAccess(c, trainingDays(c)[0]); } // Second Chair runs Day 1 through Day 30
       if (Array.isArray(p.reviews)) c.reviews = c.reviews.map((r0, i) => ({ ...r0, at: isoOrBlank(p.reviews[i]?.at) || null, done: !!p.reviews[i]?.done }));
       if ("plan" in p) c.plan = str(p.plan, 20000);
       if ("strategy" in p) c.strategy = str(p.strategy, 20000);
@@ -312,7 +351,7 @@ export default async (req) => {
         if ("confirmed" in p.baseline) nb.confirmedAt = p.baseline.confirmed ? nb.confirmedAt || new Date().toISOString() : null;
         c.baseline = nb;
       }
-      await saveClient(c);
+      await saveAndStart(c);
       return json(await adminView(c));
     }
     if (r === "job" && method === "POST") {
@@ -367,15 +406,34 @@ export default async (req) => {
     return json(await clientView(c));
   }
 
-  if (route === "jobs-done" && method === "POST") { c.jobsDone = !!(await readJson(req)).done; await saveClient(c); return json(await clientView(c)); }
+  if (route === "jobs-done" && method === "POST") {
+    const was = jobsIn(c); c.jobsDone = !!(await readJson(req)).done;
+    await landed(c, was); return json(await clientView(c));
+  }
+
+  // ----- one job walkthrough: their words, pasted in or sent as a file -----
+  if (route === "walk" && method === "POST") {
+    const b = await readJson(req), text = String(b.text || "").replace(/\r/g, "").trim();
+    if (b.consent !== true) return err("Check the box first: everyone recorded has to agree.");
+    if (text.length < 200) return err("That looks short for a walkthrough. Paste the whole thing.");
+    if (text.length > WALK_MAX) return err("That's too long for one walkthrough. Paste one job at a time.");
+    const at = new Date().toISOString(), first = !c.walk?.at;
+    await store().setJSON(`walks/${c.id}`, { text, at, by: who.email });
+    c.walk = { at, by: who.email, chars: text.length, consentAt: at };
+    await saveAndStart(c); if (first) await mail(inbox(), walkAlert(c), "walk-edify");
+    return json(await clientView(c));
+  }
+  if (route === "walk/delete" && method === "POST") { await store().delete(`walks/${c.id}`); c.walk = null; await saveClient(c); return json(await clientView(c)); }
 
   // ----- uploads (chunked, so big .esx files fit under the function body limit) -----
   if (route === "upload/start" && method === "POST") {
     const b = await readJson(req);
-    const kind = b.kind === "scorecard" ? "scorecard" : "job";
+    const kind = ["scorecard", "walk"].includes(b.kind) ? b.kind : "job";
     const name = str(b.name, 160).replace(/[\\/]/g, "_");
     const size = Number(b.size) || 0;
-    if (!EXT[kind].test(name)) return err(kind === "job" ? "Jobs must be .esx files (or a .zip of them)." : "Upload a PDF, Excel, CSV, Word or image file.");
+    if (!EXT[kind].test(name)) return err(kind === "job" ? "Estimates must be .esx files (or a .zip of them)." : kind === "walk" ? "Send a recording (m4a, mp3, wav) or its transcript (txt, docx, pdf)." : "Upload a PDF, Excel, CSV, Word or image file.");
+    if (kind === "job" && b.clean !== true) return err("Check the box first: homeowner and claim info has to come out of every copy.");
+    if (kind === "walk" && b.consent !== true) return err("Check the box first: everyone recorded has to agree.");
     if (size <= 0 || size > MAX_FILE) return err("Files can be up to 200 MB each.");
     if (c.files.length >= MAX_FILES) return err("That's the upload limit for your account. Email us if you need more.");
     const id = newId(12);
@@ -397,12 +455,13 @@ export default async (req) => {
     if (!meta) return err("Upload not found");
     const have = new Set((await store().list({ prefix: `files/${c.id}/${fileId}/` })).blobs.map((b) => b.key));
     for (let i = 0; i < meta.chunks; i++) if (!have.has(`files/${c.id}/${fileId}/${i}`)) return err("Upload incomplete, please try again.");
-    const fresh = await getClient(c.id); // re-read so parallel finishes don't drop files
+    const fresh = await getClient(c.id), was = jobsIn(fresh), hadWalk = fresh.files.some((f) => f.kind === "walk") || !!fresh.walk?.at; // re-read so parallel finishes don't drop files
     fresh.files.push({ id: meta.id, name: meta.name, size: meta.size, kind: meta.kind, chunks: meta.chunks, uploadedAt: new Date().toISOString(), by: who.email });
     if (meta.kind === "scorecard" && fresh.scorecard.status === "not started") { fresh.scorecard.status = "submitted"; fresh.scorecard.submittedAt = new Date().toISOString(); }
     fresh.scorecard.fileIds = fresh.files.filter((f) => f.kind === "scorecard").map((f) => f.id);
     await store().delete(`uploads/${c.id}/${fileId}`);
-    await saveClient(fresh);
+    await landed(fresh, was);
+    if (meta.kind === "walk" && !hadWalk) await mail(inbox(), walkAlert(fresh), "walk-edify");
     return json(await clientView(fresh));
   }
   if (route === "files/delete" && method === "POST") {
@@ -431,7 +490,7 @@ export default async (req) => {
     if (b.figures && typeof b.figures === "object") c.figures = Object.fromEntries(FIGURES.map((k) => [k, numOrBlank(b.figures[k])]));
     c.scorecard.status = b.submit ? "submitted" : "draft";
     if (b.submit) c.scorecard.submittedAt = new Date().toISOString();
-    await saveClient(c);
+    await saveAndStart(c);
     return json(await clientView(c));
   }
 
@@ -439,7 +498,10 @@ export default async (req) => {
   if (route === "day1" && method === "POST") {
     const at = isoOrBlank((await readJson(req)).at);
     if (!at) return err("Pick the date and time you booked.");
-    c.day1 = { at, setBy: "client" };
+    const k = tasksFor(c).clock;
+    if (!admin && !c.day1.at && !k.startedAt) return err("Day 1 opens as soon as your estimates and scorecard are in.");
+    if (!admin && k.readyOn && !k.ready && (!/^\d{4}-\d{2}-\d{2}/.test(at) || at.slice(0, 10) < k.day1From)) return err(`Pick ${new Date(k.day1From + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })} or later, so your macros are ready for it.`);
+    c.day1 = { at, setBy: "client" }; programAccess(c, trainingDays(c)[0]);
     await saveClient(c);
     return json(await clientView(c));
   }

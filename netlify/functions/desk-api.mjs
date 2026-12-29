@@ -15,7 +15,7 @@ import { applyPatch, clash, stamp } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
 import { yourNumber, hourOf } from "../../site/portal/desk/money.js";
-import { chairOnly, subscribed, setSeats, CHAIR } from "./lib/chair.mjs";
+import { chairOnly, subscribed, setSeats, CHAIR, baseOf, missing } from "./lib/chair.mjs";
 import { STEPS, allJobs, slim, getJob, editJob, createJob, claimRun, dropRun, logToScorecard, queueRun, getRun, doRun, usage, MONTHLY_RUNS, getRhythm, editRhythm, getCo, editCo, shapeCo } from "./lib/desk/jobs.mjs";
 
 export const config = { path: "/api/desk/*" };
@@ -23,10 +23,11 @@ export const config = { path: "/api/desk/*" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const err = (msg, status = 400) => json({ error: msg }, status);
 const body = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
-const day = () => new Date().toISOString().slice(0, 10);
+// The calendar day somewhere. It opens as soon as the day starts on the East Coast and closes once it has ended on the West Coast, so nobody loses an evening to UTC.
+const day = (zone = "America/Los_Angeles") => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
 
-// { on, until, plan }: "program" is the free 30 days, "monthly" is paid. until is the last day it works, or null.
-export const deskOpen = (c) => !!c.desk?.on && (!c.desk.until || c.desk.until >= day());
+// { on, from, until, plan }: "program" is the 30 days, "monthly" is paid. from is the first day it works and until is the last, or null.
+export const deskOpen = (c) => !!c.desk?.on && (!c.desk.from || c.desk.from <= day("America/New_York")) && (!c.desk.until || c.desk.until >= day());
 
 // One short word that changes whenever anything on a company's board does.
 const boardOf = async (id) => createHash("sha256").update((await Promise.all([stamps(`desk/${id}/`), stamps(`deskrhythm/${id}/`)])).join("|")).digest("base64url").slice(0, 16);
@@ -68,7 +69,7 @@ export default async (req) => {
   if (route === "access" && post) {
     if (!admin) return err("Not allowed.", 403);
     const b = await body(req);
-    c.desk = { ...c.desk, on: !!b.on, held: !b.on, chair: subscribed(c), plan: b.plan === "monthly" ? "monthly" : "program", until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || "") ? b.until : null, setAt: new Date().toISOString() };
+    c.desk = { ...c.desk, from: null, on: !!b.on, held: !b.on, chair: subscribed(c), plan: b.plan === "monthly" ? "monthly" : "program", until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || "") ? b.until : null, setAt: new Date().toISOString() };
     await saveClient(c);
     return json({ desk: c.desk });
   }
@@ -82,7 +83,7 @@ export default async (req) => {
   if (route === "home" && !post) {
     const board = open && seat ? await boardOf(c.id) : ""; // read first, so a change made while the rest loads still counts as new
     const [jobs, u, r, co] = (open && seat) || admin ? await Promise.all([allJobs(c.id), usage(c.id), getRhythm(c.id), getCo(c.id)]) : [[], { runs: 0 }, null, null];
-    return json({ open, admin, board, me: who.email, seat, seats: owner ? { of: seatsOf(c), given: c.seats || 0, included: SEATS.included, each: CHAIR.seatCents / 100, base: CHAIR.cents / 100, paid: subscribed(c), most: SEATS.most, people: await peopleOf(c) } : null, owner: c.name || c.email, desk: c.desk || null, company: c.company, co: coFor(co), plan: c.chair ? { mine: owner && !admin, status: c.chair.status, paidThrough: c.chair.paidThrough, ending: c.chair.ending, endsAt: c.chair.endsAt, on: subscribed(c) } : null, only: chairOnly(c), ready: aiReady(), jobs: jobs.map(slim), rhythm: r && rhythmView(r, admin), use: { runs: u.runs, of: MONTHLY_RUNS() } });
+    return json({ open, admin, board, me: who.email, seat, seats: owner ? { of: seatsOf(c), given: c.seats || 0, included: SEATS.included, each: CHAIR.seatCents / 100, base: baseOf(c) / 100, paid: subscribed(c), most: SEATS.most, people: await peopleOf(c) } : null, owner: c.name || c.email, desk: c.desk || null, company: c.company, co: coFor(co), plan: c.chair ? { mine: owner && !admin, status: c.chair.status, paidThrough: c.chair.paidThrough, ending: c.chair.ending, endsAt: c.chair.endsAt, on: subscribed(c) } : null, only: chairOnly(c), price: baseOf(c) / 100, sale: !missing().length, ready: aiReady(), jobs: jobs.map(slim), rhythm: r && rhythmView(r, admin), use: { runs: u.runs, of: MONTHLY_RUNS() } });
   }
   // ---------- people ----------
   if (route === "people" && post) {

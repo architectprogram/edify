@@ -54,7 +54,7 @@ for f in flat(A.body()):
 close()
 short = A.short_version()._cellvalues[0][0].text
 terms = [
-    ["Program", "The 30-Day Estimating Transformation"],
+    ["Program", "The Two-Hour Estimate"],
 ]
 src = open(os.path.join(SRC, 'make_agreement.py')).read()
 m = re.search(r'terms = \[(.*?)\n    \]', src, re.S)

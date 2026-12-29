@@ -7,7 +7,7 @@ import { store } from "./lib/store.mjs";
 import { newId, normEmail, clientForEmail } from "./lib/clients.mjs";
 import { whoIs } from "./lib/sessions.mjs";
 import { SEATS } from "./lib/seats.mjs";
-import { CHAIR, missing, checkout, billing, subscribed } from "./lib/chair.mjs";
+import { CHAIR, missing, checkout, billing, subscribed, planFor } from "./lib/chair.mjs";
 import { SITE } from "./lib/onboarding.mjs";
 
 export const config = { path: "/api/chair/*" };
@@ -18,7 +18,7 @@ const str = (v, max = 160) => String(v ?? "").replace(/\s+/g, " ").trim().slice(
 export default async (req, context) => {
   const url = new URL(req.url), route = url.pathname.replace(/^\/api\/chair\/?/, "").replace(/\/$/, "");
   const origin = /(^|\.)edifyconstructionservices\.com$|\.netlify\.app$|^localhost$/.test(url.hostname) ? url.origin : SITE;
-  if (route === "status" && req.method === "GET") return json({ open: !missing().length, terms: CHAIR.terms });
+  if (route === "status" && req.method === "GET") { const who = await whoIs(req), c = who && (await clientForEmail(who.email)); return json({ open: !missing().length, terms: CHAIR.terms, base: planFor(c).cents / 100 }); }
   if (req.method !== "POST" || req.headers.get("x-edify") !== "1") return err("Bad request");
   let b = {}; try { b = (await req.json()) || {}; } catch {}
 
@@ -34,7 +34,7 @@ export default async (req, context) => {
     if (subscribed(had)) return err("That email already has Second Chair. Sign in instead.", 409);
     const s = { id: newId(16), ...f, terms: { version: CHAIR.terms, at: new Date().toISOString(), ip: context?.ip || req.headers.get("x-nf-client-connection-ip") || "" } };
     await store().setJSON(`chairsignups/${s.id}`, s);
-    try { return json({ go: await checkout(s, origin) }); } catch (e) { console.error("Second Chair checkout", e.message); return err("The payment page didn't open. You haven't been charged. Try again in a minute.", 502); }
+    try { return json({ go: await checkout(s, origin, planFor(had)) }); } catch (e) { console.error("Second Chair checkout", e.message); return err("The payment page didn't open. You haven't been charged. Try again in a minute.", 502); }
   }
   if (route === "billing") {
     const who = await whoIs(req);

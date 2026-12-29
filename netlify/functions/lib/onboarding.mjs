@@ -3,7 +3,8 @@
 import { esc } from "./brevo.mjs";
 
 export const SITE = "https://edifyconstructionservices.com";
-export const AGREEMENT_VERSION = "1.4";
+export const PROGRAM = "The Two-Hour Estimate";
+export const AGREEMENT_VERSION = "1.5";
 const bookUrl = () => process.env.BOOK_URL || "https://calendly.com/edifyconstructionservices/30min";
 
 export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans-serif;color:#1E2024;max-width:580px">
@@ -12,43 +13,53 @@ export const shell = (inner) => `<div style="font:16px/1.55 Arial,Helvetica,sans
 <p style="margin-top:28px">EDIFY<br><span style="color:#5d6169">Edify Construction Services · Better systems. Stronger relationships.</span></p></div></div>`;
 export const btn = (href, label) => `<p style="margin:22px 0"><a href="${esc(href)}" style="background:#E3262F;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">${esc(label)}</a></p>`;
 
-export function welcomeEmail({ name, email, amount, sessionId, portalLink }) {
-  const first = String(name || "").trim().split(/\s+/)[0];
-  const link = portalLink || `${SITE}/portal/`;
-  const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 250000 ? "deposit" : "payment"}` : "your deposit";
+const hello = (name) => { const first = String(name || "").trim().split(/\s+/)[0]; return `<p>${first ? `${esc(first)},` : "Hi,"}</p>`; };
+const small = (t) => `<p style="color:#5d6169;font-size:14px">${t}</p>`;
+const TASKS = `<ol>
+<li><b>Upload your 20 best estimates</b> as .esx files. In your own Xactimate, make a copy of each one, take out the homeowner and claim info, then export the copy. They set your baseline, and we build your macros from them.</li>
+<li><b>Fill in your scorecard</b>: the numbers for those same 20 jobs.</li>
+<li><b>Record one job walkthrough</b> on your phone, talking the work out loud, so Second Chair learns your words. Ask everyone there before you record.</li>
+</ol>`;
+
+// Everything a new client needs, in one email: the agreement, the 50% deposit and their portal.
+export function packetEmail({ name, signUrl, payUrl, portalLink, newPassword = true, signed = false, paid = false }) {
+  const step = (n, title, text, href, label) => `<p style="margin:26px 0 4px;font-size:18px"><b>${n}. ${title}</b></p><p style="margin:0">${text}</p>${btn(href, label)}`;
+  const steps = [];
+  if (!signed) steps.push(["Sign your agreement", "Read it and sign online. It takes about five minutes.", signUrl, "Read and sign"]);
+  if (!paid) steps.push(["Pay your 50% deposit", `$1,250 at secure Stripe checkout${signed ? "" : ", right after you sign"}. The other $1,250 is due when we finish.`, payUrl, "Pay my $1,250 deposit"]);
+  steps.push(["Set up your portal", `${newPassword ? "Choose your password and you're in." : "Sign in with your email and password."} Your first two tasks are inside: your 20 best estimates and your scorecard.`, portalLink, newPassword ? "Set up my portal" : "Open my portal"]);
   return {
-    subject: "You're in. Set up your EDIFY client portal",
-    html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
-<p>Welcome to <b>The 30-Day Estimating Transformation</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
-<p>Everything happens in your <b>client portal</b>. Tap the button below to choose your password; after that you sign in at ${SITE}/portal/ with your email and password. Inside you'll find three quick tasks:</p>
-<ol>
-<li><b>Upload your 20 best jobs</b> as .esx files. They set your baseline, and we build up to 25 custom macros from them.</li>
-<li><b>Fill in your Key Metric Scorecard</b>: the numbers for those same 20 jobs.</li>
-<li><b>Schedule your Day 1</b>: three live virtual training days in a row, one hour a day.</li>
-</ol>
-${btn(link, "Set up my portal")}
-<p style="color:#5d6169;font-size:14px">This link works once, for 7 days. If it expires, tap "First time or forgot password?" at ${SITE}/portal/</p>
-<p><b>What happens next</b></p>
-<ul>
-<li>Your signed client agreement was emailed to you when you signed. A copy is in your portal under Documents.</li>
-<li>The $1,250 balance is due on completion. Stripe emails you that invoice after your Final Review.</li>
-<li>Before Day 1: we build your macros and your personal plan.</li>
-<li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
-<li>Days 1 to 3: live virtual training by video call (Quality, Profit, Speed). Then 30 days of practice with weekly video reviews.</li>
-</ul>
+    subject: `Welcome to ${PROGRAM}: everything you need to start`,
+    html: shell(`${hello(name)}
+<p>We're glad you're in. Here's everything you need for <b>${PROGRAM}</b>, in one place.</p>
+${steps.map((x, i) => step(i + 1, ...x)).join("")}
+<p>Once your estimates and scorecard are in, we start building. We aim to have your macros and your training ready seven days later.</p>
+${newPassword ? small(`The portal link works once, for 7 days. If it expires, tap "First time or forgot password?" at ${SITE}/portal/`) : ""}
 <p>Questions? Just reply to this email.</p>`),
   };
 }
 
-export function inviteEmail({ name, link }) {
-  const first = String(name || "").trim().split(/\s+/)[0];
+export function welcomeEmail({ name, amount, portalLink, newPassword = true }) {
+  const link = portalLink || `${SITE}/portal/`;
+  const paid = amount ? `your $${(amount / 100).toLocaleString("en-US")} ${amount < 250000 ? "deposit" : "payment"}` : "your deposit";
   return {
-    subject: "Your EDIFY client portal is ready",
-    html: shell(`<p>${first ? `${esc(first)},` : "Hi,"}</p>
-<p>Your EDIFY client portal is ready. It's where you upload your jobs, fill in your scorecard, schedule your training, and log your numbers during the 30 days.</p>
-${btn(link, "Set my password")}
-<p>After that, sign in any time at ${SITE}/portal/ with your email and password.</p>
-<p style="color:#5d6169;font-size:14px">This link works once, for 7 days. If it expires, tap "First time or forgot password?" on the sign-in page.</p>`),
+    subject: "You're in. Here's what we need from you",
+    html: shell(`${hello(name)}
+<p>Welcome to <b>${PROGRAM}</b>. We received ${esc(paid)}, and we're genuinely excited to build this with you and your team.</p>
+<p>Everything happens in your <b>client portal</b>. ${newPassword ? `Tap the button below to choose your password. After that you sign in at ${SITE}/portal/ with your email and password.` : "Sign in with your email and password."} Three tasks are waiting:</p>
+${TASKS}
+${btn(link, newPassword ? "Set up my portal" : "Open my portal")}
+${newPassword ? small(`This link works once, for 7 days. If it expires, tap "First time or forgot password?" at ${SITE}/portal/`) : ""}
+<p><b>What happens next</b></p>
+<ul>
+<li>Once your estimates and scorecard are in, we start building your macros and your three training days. We aim to be ready seven days later, and your portal shows you which day we're on.</li>
+<li>Then you pick your Day 1: three live virtual training days in a row, one hour a day (Quality, Profit, Speed).</li>
+<li>Second Chair, our AI partner for estimators, is yours from Day 1 through Day 30, already tuned to your macros. It ends by itself. Keeping it is $299 a month, only if you choose to.</li>
+<li>Your free Leica DISTO D2G laser ships to you before Day 1.</li>
+<li>For 30 days you practice with weekly video reviews.</li>
+<li>Your signed agreement was emailed to you when you signed, and it's in your portal. The $1,250 balance is due on completion, after your Final Review.</li>
+</ul>
+<p>Questions? Just reply to this email.</p>`),
   };
 }
 

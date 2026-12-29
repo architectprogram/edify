@@ -11,14 +11,14 @@ const { default: desk } = await import("../netlify/functions/desk-api.mjs");
 const { default: portal } = await import("../netlify/functions/portal-api.mjs");
 const { handler } = await import("../netlify/functions/stripe-webhook.mjs");
 const OPEN = { CHAIR_OPEN: "1", CHAIR_TEST_TERMS: "1", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_t", BREVO_API_KEY: "x", SENDER_EMAIL: "hello@edify.test", ANTHROPIC_API_KEY: "x" };
-const subs = {}, mails = [], calls = []; let price = { id: "price_1", unit_amount: 29900, currency: "usd", recurring: { interval: "month", interval_count: 1 } }, mailDown = false;
+const subs = {}, mails = [], calls = []; let price = { id: "price_1", unit_amount: 49900, currency: "usd", recurring: { interval: "month", interval_count: 1 } }, mailDown = false;
 const real = globalThis.fetch;
 before(() => { globalThis.fetch = async (url, o = {}) => {
   const u = String(url), ok = (d, status = 200) => new Response(JSON.stringify(d), { status });
   if (u.includes("brevo.com")) { if (!u.includes("/smtp/email")) return ok({}); if (mailDown) return ok({ message: "down" }, 500); mails.push(JSON.parse(o.body)); return ok({}); }
   if (!u.startsWith("https://api.stripe.com/v1")) throw new Error("unexpected call " + u);
   const p = u.slice(25), b = Object.fromEntries(new URLSearchParams(o.body || "")); calls.push({ p, b });
-  if (p.startsWith("/prices")) return ok({ data: price ? [price] : [] });
+  if (p.startsWith("/prices")) return ok({ data: !price ? [] : /second_chair_program/.test(p) ? [{ ...price, id: "price_pro", unit_amount: 29900 }] : [price] });
   if (p === "/checkout/sessions") return ok({ url: "https://checkout.stripe.test/" + b.client_reference_id });
   if (p === "/billing_portal/sessions") return ok({ url: "https://billing.stripe.test/" + b.customer });
   if (p.startsWith("/subscriptions/")) { const s = subs[p.split("/")[2]]; return s ? ok(s) : ok({ error: { message: "no such sub" } }, 404); }
@@ -51,7 +51,7 @@ test("buying opens it, once, with no program tasks or balance invoice", async ()
   const c = await L.clientForEmail("dana@reyes.test"); assert.equal(c.company, "Reyes Restoration"); assert.equal(c.desk.on, true); assert.equal(c.desk.until, null); assert.equal(c.chair.terms.version, C.CHAIR.terms); assert.equal(c.chair.terms.ip, "203.0.113.9"); assert.equal(c.deposit.paid, false); assert.ok(C.chairOnly(c));
   await hook("checkout.session.completed", { mode: "subscription", subscription: "sub_1" }); await hook("invoice.paid", { parent: { subscription_details: { subscription: "sub_1" } } }); await hook("customer.subscription.updated", { id: "sub_1" });
   assert.equal(mails.filter((m) => /seat's ready/.test(m.subject)).length, 1); assert.equal(mails.filter((m) => /^NEW SECOND CHAIR/.test(m.subject)).length, 1); assert.ok(!calls.some((x) => /invoice/.test(x.p)));
-  const w = mails.find((m) => /seat's ready/.test(m.subject)).htmlContent; assert.match(w, /portal\/password\/\?t=/); assert.match(w, /\$299 a month/); assert.match(w, /cancel/i);
+  const w = mails.find((m) => /seat's ready/.test(m.subject)).htmlContent; assert.match(w, /portal\/password\/\?t=/); assert.match(w, /\$499 a month/); assert.match(w, /cancel/i);
   const h = await home("dana@reyes.test"); assert.equal(h.open, true); assert.equal(h.plan.mine, true); assert.equal(h.only, true);
   assert.equal((await post("signup", form)).status, 409);
 });
@@ -77,7 +77,7 @@ test("canceling keeps the month they paid for, then shuts off, and they can come
 });
 test("a program client who subscribes keeps their account, and gets the 30 days back if they stop", async () => {
   const { client } = await L.createClient({ email: "pro@x.test", name: "Pro", company: "Pro Co" }); client.deposit.paid = true; client.desk = { on: true, plan: "program", until: "2999-01-01" }; await L.saveClient(client);
-  await buy("sub_p", { ...form, email: "pro@x.test" }); let c = await L.getClient(client.id); assert.equal(c.desk.plan, "monthly"); assert.equal(C.chairOnly(c), false); assert.equal(c.company, "Pro Co");
+  await buy("sub_p", { ...form, email: "pro@x.test" }); let c = await L.getClient(client.id); assert.equal(c.desk.plan, "monthly"); assert.equal(C.chairOnly(c), false); assert.equal(c.company, "Pro Co"); assert.equal(calls.filter((x) => x.p === "/checkout/sessions").at(-1).b["line_items[0][price]"], "price_pro", "the program price"); assert.equal(calls.find((x) => x.p === "/checkout/sessions").b["line_items[0][price]"], "price_1");
   subs.sub_p.status = "canceled"; await hook("customer.subscription.deleted", { id: "sub_p" }); c = await L.getClient(client.id); assert.equal(c.desk.plan, "program"); assert.equal(c.desk.on, true);
 });
 test("if the welcome email fails, Stripe tries again and they still get one", async () => {

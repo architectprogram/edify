@@ -1,6 +1,6 @@
 // The one place Second Chair talks to Claude. Netlify env: ANTHROPIC_API_KEY (required), DESK_MODEL (optional).
 import Anthropic from "@anthropic-ai/sdk";
-import { ask, finish } from "./brain.mjs";
+import { ask, finish, seal } from "./brain.mjs";
 
 export const MODEL = () => process.env.DESK_MODEL || "claude-opus-5-6";
 const EFFORT = { people: "medium", scope: "high", items: "medium", handoff: "medium", read: "high", send: "medium", reply: "medium", nudge: "low", learn: "medium", teach: "high" };
@@ -26,7 +26,7 @@ async function claude(step, { system, user, schema }) {
 export async function run(step, job, shop) {
   const q = ask(step, job, shop); let last;
   for (let i = 0; i < 2; i++) {
-    try { const { value, usage } = await claude(step, q); return { result: finish(step, value, job), usage: { in: usage?.input_tokens || 0, out: usage?.output_tokens || 0 } }; }
+    try { const { value, usage } = await claude(step, q); return { result: finish(step, seal(value, job, shop), job), usage: { in: usage?.input_tokens || 0, out: usage?.output_tokens || 0 } }; }
     catch (e) { last = e; if (e instanceof Anthropic.APIError) break; }
   }
   throw last;

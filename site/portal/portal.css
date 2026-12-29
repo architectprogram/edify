@@ -103,3 +103,36 @@ table.grid td{padding:4px 6px}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 .plan{white-space:pre-wrap;line-height:1.6}
 [hidden]{display:none!important}
+
+/* the 7-day build */
+.big{font:600 clamp(44px,7vw,84px)/.95 var(--f);letter-spacing:-.05em;margin:0 0 16px}
+.big small{font-size:.42em;letter-spacing:-.03em;color:var(--mute);font-weight:500}
+.big.sm{font-size:44px;margin:6px 0 10px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 0 16px}
+.days i{height:12px;border-radius:3px;background:var(--bg)}
+.days i.past{background:var(--r);opacity:.5}
+.days i.now{background:var(--r)}
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 14px}
+.need{display:block;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--lk);border-radius:4px;padding:20px;transition:border-color .2s var(--ease)}
+.need:hover{border-color:var(--r)}
+.need strong{display:block;font:600 40px/1 var(--f);letter-spacing:-.045em;margin-bottom:8px}
+.need.in{border-color:var(--ok)}.need.in strong{color:var(--ok)}
+.clock p{margin:0 0 8px}
+.how{padding-left:22px;margin:14px 0 18px;display:grid;gap:8px}
+.task.locked{opacity:.6}
+.task.step{cursor:pointer;margin:0;font-weight:400;background:none;padding-inline:0;color:var(--ink);grid-template-columns:36px minmax(0,1fr) auto}
+.task.step input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--r)}
+.task.step span span{display:block}
+.task.step small{color:var(--mute);white-space:nowrap}
+.pill.gold{background:rgba(255,197,110,.16);color:var(--r)}
+.focus{padding:12px 0;border-bottom:1px solid var(--ln)}
+.focus:last-child{border:0}
+.focus>b,.focus>span{display:block}
+.focus>span{color:var(--mute);font-size:16px}.focus>span b{color:var(--ink)}
+.focus i{display:block;height:8px;border-radius:3px;background:var(--bg);margin-top:8px;overflow:hidden}
+.focus u{display:block;height:100%;background:var(--lk)}
+.focus.lead u{background:var(--r)}
+details summary{cursor:pointer;font-weight:600;padding:10px 0}
+#bWalk .plan{max-height:360px;overflow:auto;background:var(--bg);border-radius:4px;padding:16px;margin-top:10px}
+.check+.drop{margin-top:14px}
+@media(max-width:560px){.pnav #whoName{display:none}.files li:not(:has(button)){grid-template-columns:minmax(0,1fr)}}
