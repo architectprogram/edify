@@ -154,7 +154,7 @@ It keeps learning without being asked (`logic.js`). `notices` counts their answe
 
 - Tests: `node --test test/desk*.test.mjs`
 
-### Second Chair by the month ($299, CLOSED)
+### Second Chair by the month ($499, or $299 after the program, CLOSED)
 
 A contractor who never took the 30-day program can buy Second Chair at `/second-chair/` (unlinked, noindex). **Nobody can be charged today**: the button says "Not open yet" and `/api/chair/signup` refuses until every step below is done.
 
@@ -162,7 +162,10 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 - Access: paid = on. Failed card = on for 7 more days, then off. Canceled = on through the paid month, then off. Paying again turns it back on with the same jobs. An admin's "off" always wins. A program client who stops paying gets back whatever was left of their 30 days.
 - Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
 
-- **Seats.** $299 covers three people, each seat after is $100 a month (`SEATS` in `lib/seats.mjs`, prices in `CHAIR`). The owner adds, removes and buys seats in Your way, Your team. Program clients without a subscription keep the owner plus ten.
+- **Two prices.** $499 a month, or $299 for a company whose program deposit is paid (`planFor` in `lib/chair.mjs`). The email on the sign-up form decides it, on the server.
+- **The program's 30 days.** `programAccess(client, dayOne)` in `lib/seats.mjs` sets `desk.from` (Day 1) and `desk.until` (Day 30). Outside those days it's closed to them and open to EDIFY. It ends by itself and charges nothing.
+- **Macros.** Your way, Your macros: a name and what they say out loud, one to a line. `macrosFor` in `logic.js` finds them in a walkthrough with plain matching, and the scope step also catches ones said another way. Never put item codes or anything out of an ESX file in here.
+- **Seats.** Either price covers three people, each seat after is $100 a month (`SEATS` in `lib/seats.mjs`, prices in `CHAIR`). The owner adds, removes and buys seats in Your way, Your team. Program clients without a subscription keep the owner plus ten.
 - **Setting a company up by hand.** The form at the bottom of `/portal/admin/chair/` turns Second Chair on for a company with no program, payment or end date, emails the owner a link to pick a password, and shows the same link to copy.
 - **Giving and taking it away.** `/portal/admin/chair/` lists every company and person: on or off, seats, last seen, sign out, remove. It takes effect on the next click, and an open screen closes itself within about 30 seconds. Turning a paying company off doesn't cancel its card; do that in Stripe.
 - **Sign-ins.** `/second-chair/in/`. Each one is kept on the server (`lib/sessions.mjs`), three devices a person, and ends when it's removed, the password changes, or they sign out. **Merging this signs everyone out once.**
@@ -172,7 +175,7 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 **To open it, in this order:**
 
 1. An attorney approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
-2. Stripe: a product with a $299 monthly USD price, lookup key `second_chair_monthly`, and a second $100 monthly USD price, lookup key `second_chair_seat`. Any other amount or period is refused.
+2. Stripe: a product with a $499 monthly USD price, lookup key `second_chair_monthly`, a $299 monthly USD price, lookup key `second_chair_program`, and a $100 monthly USD price, lookup key `second_chair_seat`. Any other amount or period is refused.
 3. Stripe, Settings, Billing: turn on the customer portal with "update payment method" and "cancel at end of billing period", without plan changes. Set failed payments to cancel after the last retry.
 4. Stripe webhook: add `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`.
 5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions write (for adding seats), Customer portal write.

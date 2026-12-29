@@ -40,6 +40,8 @@ export async function logToScorecard(clientId, j, inspectedAt) {
 
 // deskrhythm/<clientId>/main = how this company works: what they told it, and what it noticed and they agreed to.
 export const getRhythm = async (c) => shape(await store().get(`deskrhythm/${c}/main`, { type: "json" }));
+// The company's macros: [{ id, name, cues }]. Names and spoken words only, never what is inside one.
+export const getMacros = async (c) => (await getRhythm(c)).macros;
 export const editRhythm = (c, fn) => edit(`deskrhythm/${c}/main`, (r) => fn(shape(r)));
 
 // deskrhythm/<clientId>/company = the name, logo and color on their handoffs, their goal, and what they keep from each trade.

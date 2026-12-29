@@ -273,3 +273,33 @@ export function gap(jobs) {
   const last = jobs.filter((j) => j.items).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5), n = {}; for (const j of last) for (const w of new Set(j.items.items.map((x) => x.want).filter(Boolean))) n[w] = (n[w] || 0) + 1;
   const [w, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || []; return k > 1 && k * 2 >= last.length ? { what: w, n: k, of: last.length } : null;
 }
+
+// ---------- their macros ----------
+// One to a line: "Flood cut, 2 foot: flood cut, cut it two feet up". No colon means the name is what they say.
+export const macroLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, "").trim()).filter(Boolean).map((l) => { const at = l.indexOf(":"), name = (at < 0 ? l : l.slice(0, at)).trim(), cues = (at < 0 ? l : l.slice(at + 1)).split(/[,;]/).map((c) => c.replace(/^["\u201c]+|["\u201d]+$/g, "").trim()).filter(Boolean); return { name, cues: cues.length ? cues : [name] }; }).filter((m) => m.name);
+export const macroLine = (m) => `${m.name}: ${m.cues.join(", ")}`;
+const NUM = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+// Said a little differently is still said: cut, cuts and cutting, "two foot" and 2', are the same words.
+const stem = (w) => { const n = NUM.indexOf(w); if (n >= 0) return String(n); if (/^(?:'|\u2019|feet|foot|ft)$/.test(w)) return "foot"; if (/^(?:"|\u201d|inch|inches)$/.test(w)) return "inch"; if (w.length < 4) return w; const s = w.replace(/(x|ch|sh|ss)es$/, "$1").replace(/([^s])s$/, "$1"), t = s.replace(/(?:ing|ed)$/, ""); return (t !== s && t.length > 2 ? t.replace(/([^ls])\1$/, "$1") : s).replace(/e$/, ""); };
+const words = (t) => [...String(t || "").matchAll(/[a-z0-9/]+(?:['\u2019][a-z]+)?|['"\u2019\u201d](?=[\s.,;)]|$)/gi)].map((m) => ({ s: stem(m[0].toLowerCase()), at: m.index, end: m.index + m[0].length }));
+const NOT = new Set(["no", "not", "never", "without", "skip", "don't", "doesn't", "won't", "didn't", "isn't", "aren't", "shouldn't", "can't", "instead", "don\u2019t", "doesn\u2019t", "won\u2019t", "didn\u2019t", "isn\u2019t"]);
+// Where a cue was said in a walkthrough, with the words around it. "No flood cut" doesn't count.
+function spoken(cue, text, W) {
+  const c = words(cue).map((x) => x.s); if (!c.length || c.join("").length < 3) return "";
+  for (let i = 0; i + c.length <= W.length; i++) {
+    if (!c.every((w, k) => W[i + k].s === w)) continue;
+    let a = i; while (a > 0 && i - a < 6 && !/[.!?\n]/.test(text.slice(W[a - 1].end, W[a].at))) a--;
+    const e = i + c.length - 1; if (W.slice(Math.max(a, i - 4), i).some((w) => NOT.has(text.slice(w.at, w.end).toLowerCase()) && !/,/.test(text.slice(w.end, W[i].at)))) continue;
+    let b = e; while (b + 1 < W.length && b - e < 7 && !/[.!?\n]/.test(text.slice(W[b].end, W[b + 1].at))) b++;
+    return text.slice(W[a].at, W[b].end);
+  }
+  return "";
+}
+// The macros a job calls for: the ones whose words were said, the ones the AI heard said another way, and the ones they put on by hand.
+export function macrosFor(j, macros = []) {
+  const M = j.macroMarks || {}, ai = j.scope?.macros || [], text = [j.transcript, j.notes].filter(Boolean).join("\n"), W = macros.length ? words(text) : [], s = j.scope ? scopeNow(j).lines : [];
+  const heardIn = s.map((l) => ({ room: l.room, t: [l.work, l.quote].filter(Boolean).join(". ") })).map((l) => ({ ...l, W: words(l.t) }));
+  return macros.map((m) => { const cue = m.cues.find((c) => spoken(c, text, W)), said = ai.filter((x) => x.id === m.id), mark = M[m.id] || ""; if (!cue && !said.length && !mark) return null;
+    const rooms = [...new Set([...said.map((x) => x.room), ...(cue ? heardIn.filter((l) => m.cues.some((c) => spoken(c, l.t, l.W))).map((l) => l.room) : [])].filter((r) => r && r !== "Whole home"))];
+    return { id: m.id, name: m.name, rooms, quote: cue ? spoken(cue, text, W) : said[0]?.quote || "", mark: mark === "add" ? "" : mark }; }).filter(Boolean);
+}

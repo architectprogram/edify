@@ -36,7 +36,8 @@ async function api(path, id, body) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't work. Nothing changed."); return d;
 }
 const paying = (c) => c.plan && ["active", "trialing", "past_due"].includes(c.plan.status) && !c.plan.ending;
-const why = (c) => (c.open ? (c.plan?.status === "past_due" ? `Card failed, on through ${nice(c.desk.until)}` : c.desk.plan === "monthly" ? (c.plan ? "Paying monthly" : "Monthly") : c.desk.until ? `30 days, through ${nice(c.desk.until)}` : "On") : c.desk?.held ? "You turned it off" : c.plan ? "Plan ended" : "Never had it");
+const soon = (c) => !c.open && c.desk?.on && c.desk.from && (!c.desk.until || Date.parse(c.desk.until) > Date.now()) && c.desk.from;
+const why = (c) => (soon(c) ? `Opens ${nice(c.desk.from)}, through ${nice(c.desk.until)}` : c.open ? (c.plan?.status === "past_due" ? `Card failed, on through ${nice(c.desk.until)}` : c.desk.plan === "monthly" ? (c.plan ? "Paying monthly" : "Monthly") : c.desk.until ? `30 days, through ${nice(c.desk.until)}` : "On") : c.desk?.held ? "You turned it off" : c.plan ? "Plan ended" : c.desk?.until ? `30 days ended ${nice(c.desk.until)}` : "Never had it");
 const seen = (p) => (!p.seat ? "Over their seat count, so they can't get in" : p.seen ? `Last in ${nice(p.seen)}, on ${p.devices.join(", ").toLowerCase()}` : p.ready ? "Signed out" : "Hasn't signed in yet");
 const card = (c) => `<details data-c="${c.id}" ${open.has(c.id) ? "open" : ""}><summary><h2>${esc(c.company)}</h2><b class="${c.open ? "" : "off"}">${c.open ? "On" : "Off"}</b><span>${esc(why(c))}</span><span>${c.people.length} of ${n(c.seats, "seat")}</span></summary><div class="in">
   ${!c.open && paying(c) ? '<p class="warn">Their card is still being charged. Cancel or refund it in Stripe too.</p>' : ""}
@@ -49,7 +50,7 @@ const load = async () => { const d = await api("companies"); const at = new Map(
 const SAY = { off: "Tap again to shut them out", remove: "Tap again to remove them" };
 $("#list").addEventListener("toggle", (e) => { const id = e.target.dataset?.c; if (id) e.target.open ? open.add(id) : open.delete(id); }, true);
 $("#list").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-do]"); if (!b) return; const id = b.closest("[data-c]").dataset.c, k = b.dataset.do, d = new Date(); d.setDate(d.getDate() + 30);
+  const b = e.target.closest("[data-do]"); if (!b) return; const id = b.closest("[data-c]").dataset.c, k = b.dataset.do, d = new Date(); d.setDate(d.getDate() + 29);
   if (SAY[k] && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = SAY[k]; return; }
   b.disabled = true;
   try { if (["off", "monthly", "program"].includes(k)) await api("access", id, { on: k !== "off", plan: k === "monthly" ? k : "program", until: k === "program" ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null }); else await api("people", id, { [k]: b.dataset.e }); await load(); toast({ off: "Off. Their next click is refused, and their jobs are safe.", remove: "Gone, and signed out everywhere.", signout: "Signed out everywhere. They can sign back in." }[k] || "It's on."); }

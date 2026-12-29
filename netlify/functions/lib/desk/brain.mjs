@@ -217,6 +217,9 @@ Never more than 6 rules. Look at how far they take a repair, how they split it i
     `Write one short check-in to the person named in writingTo, under 80 words, for the reason given in why. To the homeowner it is a text message: two to four sentences, their first name, no sign-off, and exactly the way how_this_estimator_works says this estimator sounds with homeowners. Give them something useful (an answer they may need, a next step, a promise kept). Never only "just checking in", no guilt, no pressure, nothing repeated from an earlier message. reason is one sentence telling the estimator why this message and why now.`,
   ],
 };
+// Only asked when the company has macros. A macro is a saved group of items in their own estimating software. All we know is its name and what they say when a job needs it.
+const MACRO = A(O({ id: S, room: S, quote: S }));
+const MACROS = `Also give macros: which of their_macros this job calls for. Each one is a group of items they saved themselves. they_say is what they usually say out loud when a job needs it, and it counts when they said the same thing in other words. Give one entry for each room it belongs in, with its id, the room as named in your lines ("" for the whole job), and the quote that calls for it. Leave out anything they ruled out, anything only mentioned in passing, and any macro you are not sure about. An empty list is fine.`;
 const shop_ = (j) => j.company || "";
 
 // Returns { system, user, schema } for a step. Callers send it to Claude.
@@ -224,8 +227,8 @@ export function ask(step, job, shop = {}) {
   if (!TASKS[step]) throw new Error("Unknown step " + step);
   // Names and addresses come out here, before anything is written for the AI. The stand-ins go back to real names in finish().
   const c = cover(job.owner); job = c.hide({ ...job, owner: undefined });
-  const r = shop.rhythm || {}, mine = [step === "scope" && has(shop.usual) && tag("their_usual_work", shop.usual), ["scope", "items"].includes(step) && has(shop.sent) && tag("estimates_they_sent_on_jobs_like_this", shop.sent), has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples)];
-  return { system: SYSTEM + VOICE + (c.on ? STANDINS : ""), user: [...mine, ...TASKS[step](job, shop)].filter(Boolean).join("\n\n"), schema: SCHEMAS[step] };
+  const r = shop.rhythm || {}, mine = [step === "scope" && has(shop.usual) && tag("their_usual_work", shop.usual), ["scope", "items"].includes(step) && has(shop.sent) && tag("estimates_they_sent_on_jobs_like_this", shop.sent), has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples), step === "scope" && has(r.macros) && tag("their_macros", r.macros)], macros = step === "scope" && has(r.macros);
+  return { system: SYSTEM + VOICE + (c.on ? STANDINS : ""), user: [...mine, ...TASKS[step](job, shop), macros && MACROS].filter(Boolean).join("\n\n"), schema: macros ? O({ ...SCHEMAS.scope.properties, macros: MACRO }) : SCHEMAS[step] };
 }
 
 // ---------- before the AI: keep estimating-software content out ----------
@@ -362,6 +365,7 @@ function check(step, raw, job) {
     const flag = (l) => ({ ...l, sizeUnsure: !!l.size && [...numbersIn(l.size)].some((n) => !known.has(n)), checks: l.note ? checkDraft(l.note, spoken) : [] });
     r.lines = uniq(inOrder(r.lines.map(flag)), "s"); r.missing = uniq(r.missing.slice(0, 5), "m").map((l, i, all) => ({ ...l, twice: twice(l, [...r.lines, ...all.slice(0, i)]), checks: l.note ? checkDraft(l.note.replace(BLANK, ""), spoken) : [] }));
   }
+  if (step === "scope" && "macros" in r) { if (fits(r.macros, MACRO)) r.macros = r.macros.filter((m) => m.verified).slice(0, 60); else delete r.macros; }
   if (step === "items") {
     // Quantities are math on numbers somebody said or typed. Anything else stays blank with a way to get it.
     const known = numbersIn([spoken, ...(job.sure || [])].join("\n")), lines = job.inEstimate || [], at = (id) => lines.findIndex((l) => l.id === id);

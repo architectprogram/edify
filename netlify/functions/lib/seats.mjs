@@ -4,7 +4,7 @@ import { edit, store } from "./store.mjs";
 import { getClient, normEmail } from "./clients.mjs";
 import { sessionsOf, closeAll } from "./sessions.mjs";
 
-export const SEATS = { included: 3, most: 25, program: 11 }; // $299 covers three people. During the 30-day program it's the owner and up to ten, as the portal has always allowed.
+export const SEATS = { included: 3, most: 25, program: 11 }; // Either monthly price covers three people. During the 30-day program it's the owner and up to ten, as the portal has always allowed.
 const no = (message, status = 400) => Object.assign(new Error(message), { status });
 const okEmail = (e) => /^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(e) && e.length < 200;
 const MONTHLY = ["active", "trialing", "past_due"];
@@ -33,6 +33,14 @@ export async function removePerson(id, raw) {
   const email = normEmail(raw), c = await getClient(id); if (email === c.email) throw no("The owner's seat can't be removed. Turn the company off instead."); if (!c.team.includes(email)) throw no("They aren't on this account.", 404);
   await release(email, id); // the door closes first
   return edit(`clients/${id}`, (cur) => ({ ...cur, team: cur.team.filter((e) => e !== email) }));
+}
+// The program's 30 days: opens on Day 1, last works on Day 30. No Day 1 yet means it's closed. Call it when Day 1 is set, moved or cleared, then save the client.
+// A company that pays by the month, or that EDIFY switched by hand to monthly or off, is left alone.
+export function programAccess(c, dayOne) {
+  if (MONTHLY.includes(c.chair?.status) || c.desk?.held || (c.desk?.on && c.desk.plan === "monthly")) return c;
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(dayOne || "") && !isNaN(Date.parse(dayOne)); if (!ok && !c.desk) return c;
+  c.desk = { on: ok, held: false, chair: false, plan: "program", from: ok ? dayOne : null, until: ok ? new Date(Date.parse(dayOne) + 29 * 864e5).toISOString().slice(0, 10) : null, setAt: new Date().toISOString() };
+  return c;
 }
 // The whole list at once, from the portal's account page.
 export async function setTeam(id, list) {
