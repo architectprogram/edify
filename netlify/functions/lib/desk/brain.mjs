@@ -219,7 +219,7 @@ Never more than 6 rules. Look at how far they take a repair, how they split it i
 };
 // Only asked when the company has macros. A macro is a saved group of items in their own estimating software. All we know is its name and what they say when a job needs it.
 const MACRO = A(O({ id: S, room: S, quote: S }));
-const MACROS = `Also give macros: which of their_macros this job calls for. Each one is a group of items they saved themselves. they_say is what they usually say out loud when a job needs it, and it counts when they said the same thing in other words. Give one entry for each room it belongs in, with its id, the room as named in your lines ("" for the whole job), and the quote that calls for it. Leave out anything they ruled out, anything only mentioned in passing, and any macro you are not sure about. An empty list is fine.`;
+const MACROS = `Also give macros: which of their_macros this job calls for. Each one is a group of items they saved themselves. they_say is what they usually say out loud when a job needs it, and it counts when they said the same thing in other words. Give one entry for each room it belongs in, with its id, the room as named in your lines ("" for the whole job), and the quote that calls for it. Leave out anything they ruled out, anything only mentioned in passing, and any macro you are not sure about. An empty list is fine. When a macro has already_puts_in, the macro adds that work by itself, so never list it under missing in a room that macro covers.`;
 const shop_ = (j) => j.company || "";
 
 // Returns { system, user, schema } for a step. Callers send it to Claude.

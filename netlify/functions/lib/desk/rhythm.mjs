@@ -52,6 +52,7 @@ const day = () => new Date().toISOString().slice(0, 10);
 const rid = () => Math.random().toString(36).slice(2, 9);
 const kind = (k) => (k in KINDS ? k : "scope");
 // Scopes they wrote are kept for the last seven jobs. The job walks behind them only go along while they fit: a request has a size limit, and an hour of talking is about 55,000 characters.
+const coverList = (xs) => (xs || []).map((c) => str(c, 80)).filter((c, i, a) => c && a.findIndex((y) => same(y, c)) === i).slice(0, 40);
 export const LIMIT = { rules: 60, examples: 7, walks: 80000, macros: 60 };
 export const blankRhythm = () => ({ off: {}, rules: [], proposed: [], answers: {}, picks: {}, passed: {}, examples: [], macros: [] });
 export const shape = (r) => ({ ...blankRhythm(), ...(r || {}) });
@@ -76,9 +77,11 @@ export function patchRhythm(r, p) {
     }
   }
   // Their macros, typed one to a line: the name, then what they say out loud on a job that needs it. The same name again replaces the words.
-  if (p.macros) for (const m of macroLines(String(p.macros).slice(0, 12000))) { const name = str(m.name, 80), cues = [...new Set(m.cues.map((c) => str(c, 60)).filter(Boolean))].slice(0, 20), was = name && r.macros.find((x) => same(x.name, name)); if (was) Object.assign(was, { name, cues }); else if (name && r.macros.length < LIMIT.macros) r.macros.push({ id: "m" + rid(), name, cues }); }
-  if (p.macro) { const x = r.macros.find((y) => y.id === p.macro.id), [m] = macroLines(String(p.macro.text || "").slice(0, 1500)), name = str(m?.name, 80); if (x && name) Object.assign(x, { name, cues: m.cues.map((c) => str(c, 60)).filter(Boolean).slice(0, 20) }); }
+  if (p.macros) for (const m of macroLines(String(p.macros).slice(0, 12000))) { const name = str(m.name, 80), cues = [...new Set(m.cues.map((c) => str(c, 60)).filter(Boolean))].slice(0, 20), was = name && r.macros.find((x) => same(x.name, name)), covers = coverList(m.covers); if (was) Object.assign(was, { name, cues, ...(covers.length ? { covers } : {}) }); else if (name && r.macros.length < LIMIT.macros) r.macros.push({ id: "m" + rid(), name, cues, ...(covers.length ? { covers } : {}) }); }
+  if (p.macro) { const x = r.macros.find((y) => y.id === p.macro.id), [m] = macroLines(String(p.macro.text || "").slice(0, 1500)), name = str(m?.name, 80); if (x && name) Object.assign(x, { name, cues: m.cues.map((c) => str(c, 60)).filter(Boolean).slice(0, 20), covers: coverList(m.covers) }); }
   if (p.cue) { const x = r.macros.find((y) => y.id === p.cue.id), c = str(p.cue.text, 60); if (x && c && !x.cues.some((y) => same(y, c))) x.cues = [...x.cues, c].slice(-20); }
+  // What a macro already puts in by itself. Learned from a tap in the QC check, so nobody has to list it.
+  if (p.cover) { const x = r.macros.find((y) => y.id === p.cover.id); if (x) x.covers = coverList([...(x.covers || []), p.cover.text]); if (x && p.cover.off) x.covers = x.covers.filter((c) => !same(c, str(p.cover.text, 80))); }
   if (p.dropMacro) r.macros = r.macros.filter((x) => x.id !== p.dropMacro);
   if (p.forget) r.examples = r.examples.filter((x) => x.id !== p.forget && x.job !== p.forget);
   r.rules = r.rules.slice(-LIMIT.rules);
@@ -103,7 +106,7 @@ export function landRhythm(r, result, { from, job = "", example }) {
 // What the AI is told before it reads. A job never gets its own scope back as an example, so a second run is still a fair one.
 export function rhythmFor(r, job = "") {
   const s = shape(r); s.examples = s.examples.filter((x) => !job || x.job !== job);
-  return { macros: s.macros.map(({ id, name, cues }) => ({ id, name, they_say: cues })), taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id] && !s.rules.some((x) => same(x.text, b.text))).map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), ...s.rules.map(({ kind, text }) => ({ when: KINDS[kind], rule: text, theirs: true }))], examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
+  return { macros: s.macros.map(({ id, name, cues, covers }) => ({ id, name, they_say: cues, ...(covers?.length ? { already_puts_in: covers } : {}) })), taught: s.examples.map((x) => x.job).filter(Boolean), lines: [...BASE.filter((b) => !s.off[b.id] && !s.rules.some((x) => same(x.text, b.text))).map(({ kind, text }) => ({ when: KINDS[kind], rule: text })), ...s.rules.map(({ kind, text }) => ({ when: KINDS[kind], rule: text, theirs: true }))], examples: s.examples.map(({ walk, mine }) => ({ ...(walk ? { walkthrough: walk } : {}), scope_they_wrote: mine })) };
 }
 // What the screen shows. The EDIFY method and the words behind each answer stay on the server: a client sees their own rules, never ours.
 export const rhythmView = (r, all_ = false) => {

@@ -50,12 +50,18 @@ export const hoursToSend = (j) => (j.walkedAt && j.sentAt ? Math.max(0, (new Dat
 
 // Time on site plus time writing. Never nights or waiting.
 export const workHours = (j) => { const n = j.numbers || {}; return n.siteMin > 0 && n.writeMin > 0 ? (n.siteMin + n.writeMin) / 60 : null; };
+// The two-hour clock: from walking in the door to sending it. A job left overnight stops being timed, so a long wait never counts as work.
+const CLOCK = 8 * 60;
+export function clockOf(j, now = Date.now()) { const min = j.hereAt ? Math.floor((now - Date.parse(j.hereAt)) / 6e4) : NaN; return j.sentAt || !(min >= 0 && min < CLOCK) ? null : { min, left: GOAL.hours * 60 - min }; }
+export const spell = (min) => { const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60); return [h && `${h} hr`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(" "); };
+// What the clock says about their time: on site up to when the job walk went in, unless the recording says, and the rest is writing.
+export function clocked(j, now = Date.now(), walk = 0) { const c = clockOf(j, now); if (!c) return null; const all = Math.max(2, c.min), site = +j.numbers?.siteMin || +walk || (Date.parse(j.did?.scope || "") - Date.parse(j.hereAt)) / 6e4 || all / 2, siteMin = Math.min(all - 1, Math.max(1, Math.round(site))); return { siteMin, writeMin: all - siteMin }; }
 // The scorecard: close rate x average job size / hours per estimate. Same math as the client's own log. null until there's enough to say it.
 export const GOAL = { hours: 2, close: 0.95 };
 export function scorecard(jobs) {
   const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null), sent = jobs.filter((j) => j.sentAt), won = sent.filter((j) => j.outcome === "signed").length, decided = sent.filter((j) => j.outcome).length;
   const hours = avg(sent.map(workHours).filter((h) => h !== null)), size = avg(sent.map((j) => +j.price).filter((x) => x > 0)), close = decided ? won / decided : null;
-  return { sent: sent.length, won, decided, hours, size, close, perHour: hours && size && close !== null ? (close * size) / hours : null, timed: sent.filter((j) => workHours(j) !== null).length, qc: sent.filter((j) => j.numbers?.usedQC).length };
+  return { sent: sent.length, won, decided, hours, size, close, perHour: hours && size && close !== null ? (close * size) / hours : null, timed: sent.filter((j) => workHours(j) !== null).length, qc: sent.filter((j) => j.numbers?.usedQC).length, found: sent.reduce((a, j) => a + (+j.numbers?.qcAdded || 0), 0) };
 }
 
 // The scope as the person has it now: their wording over the AI's, plus the lines they added.
@@ -110,7 +116,7 @@ export function area(l) {
 // "[how many openings]" is a fact only the estimator has. The page asks for it before the note can be copied.
 export const BLANK = /\[([^\]]{1,80})\]/;
 // ---------- the day: what needs a person, and what's already done ----------
-export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.final || j.price || j.sentAt || j.log?.length);
+export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.final || j.price || j.sentAt || j.hereAt || j.log?.length);
 export const stageOf = (j) => (j.outcome === "signed" ? "signed" : j.outcome === "lost" ? "lost" : j.sentAt ? "waiting" : "writing");
 export function weekdaysSince(iso, to = new Date()) { const d = new Date(iso), end = localDay(to); let n = 0; if (isNaN(d)) return 0; while (localDay(d) < end) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; } return n; }
 export function money(jobs, now = new Date()) {
@@ -276,8 +282,8 @@ export function gap(jobs) {
 
 // ---------- their macros ----------
 // One to a line: "Flood cut, 2 foot: flood cut, cut it two feet up". No colon means the name is what they say.
-export const macroLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, "").trim()).filter(Boolean).map((l) => { const at = l.indexOf(":"), name = (at < 0 ? l : l.slice(0, at)).trim(), cues = (at < 0 ? l : l.slice(at + 1)).split(/[,;]/).map((c) => c.replace(/^["\u201c]+|["\u201d]+$/g, "").trim()).filter(Boolean); return { name, cues: cues.length ? cues : [name] }; }).filter((m) => m.name);
-export const macroLine = (m) => `${m.name}: ${m.cues.join(", ")}`;
+export const macroLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, "").trim()).filter(Boolean).map((full) => { const [l, ...more] = full.split("|"), covers = more.join(",").replace(/^\s*(?:covers|puts in)\s*:?\s+/i, "").split(/[,;]/).map((c) => c.trim()).filter(Boolean), at = l.indexOf(":"), name = (at < 0 ? l : l.slice(0, at)).trim(), cues = (at < 0 ? l : l.slice(at + 1)).split(/[,;]/).map((c) => c.replace(/^["\u201c]+|["\u201d]+$/g, "").trim()).filter(Boolean); return { name, cues: cues.length ? cues : [name], covers }; }).filter((m) => m.name);
+export const macroLine = (m) => `${m.name}: ${m.cues.join(", ")}${m.covers?.length ? ` | ${m.covers.join(", ")}` : ""}`;
 const NUM = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
 // Said a little differently is still said: cut, cuts and cutting, "two foot" and 2', are the same words.
 const stem = (w) => { const n = NUM.indexOf(w); if (n >= 0) return String(n); if (/^(?:'|\u2019|feet|foot|ft)$/.test(w)) return "foot"; if (/^(?:"|\u201d|inch|inches)$/.test(w)) return "inch"; if (w.length < 4) return w; const s = w.replace(/(x|ch|sh|ss)es$/, "$1").replace(/([^s])s$/, "$1"), t = s.replace(/(?:ing|ed)$/, ""); return (t !== s && t.length > 2 ? t.replace(/([^ls])\1$/, "$1") : s).replace(/e$/, ""); };
