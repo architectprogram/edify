@@ -24,7 +24,7 @@ export async function allJobs(c) {
   return all.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 // The list never carries walkthrough text.
-export const slim = ({ transcript, notes, mine, slots, asking, ...j }) => ({ ...j, hasTranscript: !!transcript, hasNotes: !!notes });
+export const slim = ({ transcript, notes, mine, slots, asking, final, ...j }) => ({ ...j, ...(final ? { final: { at: final.at } } : {}), hasTranscript: !!transcript, hasNotes: !!notes });
 
 export async function createJob(c, client, by) {
   const j = blankJob(newId(12), client.company || "", by); return edit(key(c, j.id), () => ({ ...j, updatedAt: now() }));
@@ -40,6 +40,8 @@ export async function logToScorecard(clientId, j, inspectedAt) {
 
 // deskrhythm/<clientId>/main = how this company works: what they told it, and what it noticed and they agreed to.
 export const getRhythm = async (c) => shape(await store().get(`deskrhythm/${c}/main`, { type: "json" }));
+// The company's macros: [{ id, name, cues }]. Names and spoken words only, never what is inside one.
+export const getMacros = async (c) => (await getRhythm(c)).macros;
 export const editRhythm = (c, fn) => edit(`deskrhythm/${c}/main`, (r) => fn(shape(r)));
 
 // deskrhythm/<clientId>/company = the name, logo and color on their handoffs, their goal, and what they keep from each trade.

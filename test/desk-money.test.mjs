@@ -95,3 +95,41 @@ test("the owner's totals stay on the owner's sign-in; the team still gets the fl
   const est = await call("est@money.test", "home"); assert.equal(est.co.books.share, 0.316); assert.doesNotMatch(JSON.stringify(est.co), /80000|236000|1000000/); assert.equal(M.yourNumber(est.co).floorPer.toFixed(4), (1 / 0.684).toFixed(4));
   await call("est@money.test", "company", { patch: { books: { sales: 5 }, op: 21 } }); const back = await call("owner@money.test", "home"); assert.equal(back.co.books.sales, 1e6); assert.equal(back.co.op, 21);
 });
+
+test("two payers: each has its own price, cost and margin, and a credit keeps its overhead and profit", async () => {
+  const { budget } = await import("../site/portal/desk/logic.js"), { recap } = await import("../site/portal/desk/quick.js"), { applyPatch, blankJob } = await import("../netlify/functions/lib/desk/patch.mjs"), { planNow } = await import("../site/portal/desk/jobcost.js");
+  const p = recap("Insurance\nDrywall 6,000 2,000\nFlooring 1,000 1,000\nSubtotal 10,000\nChange order\nTile 2,000 2,000\nCredit flooring 2,000");
+  assert.deepEqual(p.rows, { Drywall: { labor: 6000, material: 2000 }, Flooring: { labor: 1000, material: 1000 } }); assert.deepEqual(p.home, { Tile: { labor: 2000, material: 2000, credit: 0 }, Flooring: { labor: 0, material: 0, credit: 2000 } });
+  const j = blankJob("twopayers1"); applyPatch(j, { budget: { rows: { ...p.rows, Flooring: { ...p.rows.Flooring, home: p.home.Flooring }, Tile: { home: p.home.Tile } } } });
+  const b = budget(j, {}), n = Math.round; assert.deepEqual([b.price, b.cost, b.margin].map(n), [14800, 7400, 50]);
+  assert.deepEqual([b.split.ins.price, b.split.ins.cost, b.split.own.price, b.split.own.cost].map(n), [12000, 5950, 2800, 1450]);
+  const F = b.rows.find((r) => r.trade === "Flooring"); assert.ok(F.gone && F.set); assert.deepEqual([n(F.price), F.cost], [400, 0]); // the 20% on the $2,000 stays
+  assert.equal(planNow(j, {}).cost, 7400);
+  // An older screen that doesn't know about the change order can't wipe it out.
+  applyPatch(j, { budget: { rows: { Tile: { labor: "", material: "", bid: 3000, sub: true } } } }); const s = budget(j, {}); assert.deepEqual([n(s.price), n(s.cost), n(s.split.ins.price), n(s.split.own.cost)], [14800, 7600, 12000, 1650]);
+  applyPatch(j, { budget: { rows: { Flooring: { ...p.rows.Flooring, home: null }, Tile: { home: null } } } }); assert.equal(budget(j, {}).split, null);
+});
+
+test("two payers: one sub on both, too big a credit, and totals that always add up", async () => {
+  const { budget } = await import("../site/portal/desk/logic.js"), of = (rows) => budget({ scope: { lines: [], missing: [] }, marks: {}, budget: { rows } }, {}), n = Math.round;
+  const one = of({ Tile: { labor: 3000, material: 1000, bid: 5000, sub: true, home: { labor: 3000, material: 1000 } } }); assert.deepEqual([one.split.ins.cost, one.split.own.cost, n(one.split.own.price)], [2500, 2500, 4800]);
+  const big = of({ Flooring: { labor: 500, material: 500, home: { credit: 3000 } } }); assert.equal(big.rows[0].over, true); assert.equal(big.cost, 0); assert.equal(big.price, -1800);
+  for (const r of [{ labor: 900, material: 2100, home: { labor: 700, material: 0, credit: 1300 } }, { labor: 900, material: 2100, sub: true, bid: 2400, home: { labor: 700, material: 50, credit: 1300 } }, { sub: true, bid: 900, home: { labor: 1000 } }, { sub: true, home: { labor: 1000, credit: 10 } }, { labor: 5000, sub: true, bid: 300, home: { credit: 4900 } }]) { const b = of({ Paint: r }); for (const k of ["price", "cost"]) assert.ok(Math.abs(b.split.ins[k] + b.split.own[k] - b[k]) < 0.01, JSON.stringify(r)); assert.ok(b.cost >= 0); }
+});
+
+test("a plain paste reads the way it always did, and a stray minus is said out loud", async () => {
+  const { recap } = await import("../site/portal/desk/quick.js");
+  assert.equal(recap("Drywall 3,224\nPaint 1,860").home, null); assert.deepEqual(recap("Drywall - 3,224").rows, { Drywall: { labor: 1612, material: 1612 } });
+  assert.deepEqual(recap("Drywall -200").lost, ["drywall -"]); const c = recap("Tile 4,000\nFlooring -$2,150\nPlumbing (300)", undefined, true); assert.deepEqual([c.home.Flooring.credit, c.home.Plumbing.credit, c.home.Tile.labor], [2150, 300, 2000]);
+});
+
+test("under the lowest margin it says so, and aims back at the target", async () => {
+  const M = await import("../site/portal/desk/money.js"), { patchCo } = await import("../site/portal/desk/logic.js"), of = (cost, pays, co = {}) => M.verdict(M.bottom({ price: 10000, cost, pays }, co), {});
+  assert.match(of(7500, "homeowner").head, /25% margin, under your 30% floor/); assert.match(of(7500, "homeowner").text, /Take \$1,800 out of the cost to get to 43%, or price it at \$13,158/);
+  assert.doesNotMatch(of(7500, "insurance").text, /price it/); assert.doesNotMatch(of(7000, "homeowner").head, /floor/); assert.doesNotMatch(of(7500, "homeowner", patchCo({}, { least: 20 })).head, /floor/);
+});
+
+test("getting paid: the change order comes from the homeowner, not off the insurance check", async () => {
+  const M = await import("../site/portal/desk/money.js"), o = M.owed({ price: 14800, pays: "insurance", change: 2800, deductible: 1000, held: 2000, pay: [] }); assert.deepEqual([o.change, o.deductible, o.held, o.first], [2800, 1000, 2000, 9000]);
+  const q = M.owed({ price: 14800, pays: "insurance", change: 2800, pay: [{ amount: 2800, what: "change" }] }); assert.deepEqual([q.change, q.first], [0, 12000]);
+});

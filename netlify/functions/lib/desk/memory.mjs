@@ -49,7 +49,7 @@ export function brief(j, extra = {}) {
   // Once there's a list, the list is the truth: what they left out of it is out, and what they added is in.
   const its = j.items ? itemsNow(j) : [], cut = (id) => its.some((x) => x.line === id) && its.every((x) => x.line !== id || x.mark === "no"), more = its.filter((x) => x.id[0] === "x").map((x) => ({ id: x.id, room: x.room, section: x.section, work: `${x.action} ${x.item}`, size: x.qty === "" ? "" : `${x.qty} ${x.unit}`, note: "" }));
   return {
-    owner: j.owner || null, name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.price || "", homeowner: j.people?.homeowner || "",
+    owner: j.owner ? { last: j.owner.last, first: j.owner.first, address: j.owner.address } : null, name: j.name, transcript: j.transcript || "", notes: [j.notes, ...(j.log || []).map((x) => x.text)].filter(Boolean).join("\n"), estimator: j.estimator || "", company: j.company || "", price: j.final ? "" : j.price || "", homeowner: j.people?.homeowner || "",
     inEstimate: [...pick((x) => x === "in" || x === "caught").filter((l) => !cut(l.id)), ...more], leftOut: [...pick((x) => x === "no"), ...pick((x) => x === "in" || x === "caught").filter((l) => cut(l.id))], undecided: pick((x) => !x),
     cares: (j.people?.cares || []).map((c) => c.what), promises: (j.people?.promises || []).map(({ what, due }) => ({ what, due })),
     questions: (j.read?.questions || []).map(({ id, who, topic, question, note }) => ({ id, who, topic, question, note })),

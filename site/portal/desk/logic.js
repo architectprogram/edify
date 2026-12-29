@@ -34,6 +34,7 @@ export const PLAIN = { first: "the homeowner", last: "the homeowner", address: "
 // The next thing a job needs: one thing, never a list. step is the screen it lives on.
 export function nextFor(j) {
   const n = j.numbers || {}, s = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  if (j.final && !j.items) return j.outcome === "signed" || j.sentAt ? null : { step: "file", text: "Approved, ready to start" };
   if (!j.scope) return { step: "walk", text: j.transcript ? "Read the walkthrough" : "Add the walkthrough" };
   if (!j.items) { const q = calls(j).length; return { step: "estimate", text: q ? s(q, "quick question") : "Make the list" }; }
   if (!j.sentAt) { const left = itemsNow(j).filter((x) => !x.mark).length; return { step: "estimate", text: left ? `${s(left, "item")} to enter` : "Ready to send", left }; }
@@ -109,7 +110,7 @@ export function area(l) {
 // "[how many openings]" is a fact only the estimator has. The page asks for it before the note can be copied.
 export const BLANK = /\[([^\]]{1,80})\]/;
 // ---------- the day: what needs a person, and what's already done ----------
-export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.price || j.sentAt || j.log?.length);
+export const isBlank = (j) => !(j.transcript || j.hasTranscript || j.name || j.notes || j.hasNotes || j.scope || j.final || j.price || j.sentAt || j.log?.length);
 export const stageOf = (j) => (j.outcome === "signed" ? "signed" : j.outcome === "lost" ? "lost" : j.sentAt ? "waiting" : "writing");
 export function weekdaysSince(iso, to = new Date()) { const d = new Date(iso), end = localDay(to); let n = 0; if (isNaN(d)) return 0; while (localDay(d) < end) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; } return n; }
 export function money(jobs, now = new Date()) {
@@ -137,7 +138,7 @@ export function find(jobs, q) {
   for (const j of jobs) {
     const now = scopeNow(j), rows = [["walk", "Said on the walk", String(j.transcript || "").split("\n")], ["walk", "Your notes", [...String(j.notes || "").split("\n"), ...(j.log || []).map((x) => x.text)]], ["walk", "Promised", (j.people?.promises || []).map((p) => p.what + (p.due ? `, ${p.due}` : ""))],
       ["estimate", "In the scope", [...now.lines, ...now.missing.filter((l) => ["in", "caught"].includes((j.marks || {})[l.id]))].map((l) => [l.room, l.work, l.size].filter(Boolean).join(", "))], ["estimate", "An item", itemsNow(j).filter((x) => x.mark !== "no").map((x) => `${x.room ? x.room + ", " : ""}${itemText(x)}`)], ["handoff", "In the handoff", String(j.handoff?.body || "").split("\n").map((x) => x.replace(/^- /, ""))]];
-    const got = [], seen = new Set(); if (hit(`${j.name || ""} ${j.owner?.first || ""} ${j.owner?.address || ""}`)) got.push({ step: "", where: "", text: "" });
+    const got = [], seen = new Set(); if (hit(`${j.name || ""} ${j.owner?.first || ""} ${j.owner?.address || ""} ${j.owner?.phone || ""} ${j.owner?.email || ""}`)) got.push({ step: "", where: "", text: "" });
     for (const [step, where, list] of rows) { let n = 0; for (const t of list) if (n < 2 && t.trim() && hit(t) && !seen.has(t)) { seen.add(t); n++; got.push({ step, where, text: cut(t.trim()) }); } }
     out.push(...got.slice(0, 5).map((g) => ({ id: j.id, name: j.name || "Untitled job", ...g }))); if (out.length > 30) break;
   }
@@ -147,7 +148,7 @@ export function find(jobs, q) {
 // ---------- the company: its name on the paper, and what it keeps from each trade ----------
 // Starting shares come from EDIFY's method. Insulation, cleaning and general are placeholders until a company sets its own.
 export const KEEP = { Drywall: 50, Paint: 50, "Trim & carpentry": 50, Flooring: 45, Tile: 40, Cabinets: 40, Countertops: 37, Plumbing: 37, Electrical: 37, HVAC: 37, Insulation: 40, Cleaning: 40, General: 40 };
-const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43, books: {}, run: {}, runPass: {} };
+const CO = { first: "", welcomed: false, met: false, mix: [], size: "", close: "", hours: "", name: "", phone: "", line: "", logo: "", color: "#0B4F7A", zip: "", goal: "", material: 20, op: 20, sub: 20, target: 43, least: 30, books: {}, run: {}, runPass: {} };
 export const shapeCo = (c, name = "") => ({ ...CO, name, ...(c || {}), keep: { ...KEEP, ...(c?.keep || {}) } });
 export function patchCo(c, p) {
   const o = { ...(c || {}) }, pct = (v) => { const n = Number(v); return String(v).trim() !== "" && n >= 0 && n <= 90 ? Math.round(n * 10) / 10 : null; };
@@ -159,7 +160,7 @@ export function patchCo(c, p) {
   if (/^#[0-9a-f]{6}$/i.test(p.color || "")) o.color = p.color;
   if ("zip" in p) { const z = String(p.zip ?? "").trim(); if (/^(\d{5})?$/.test(z)) o.zip = z; }
   if ("goal" in p) { const n = Number(String(p.goal).replace(/[$,\s]/g, "")); o.goal = n > 0 && n < 1e9 ? n : ""; }
-  for (const k of ["material", "op", "sub", "target"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
+  for (const k of ["material", "op", "sub", "target", "least"]) if (k in p) { const n = pct(p[k]); if (n !== null) o[k] = n; }
   if (p.books && typeof p.books === "object") o.books = patchBooks(o.books, p.books);
   // What running over has taught us, and only after a yes: plan on this much more. k is labor, material, sub or all.
   if (p.run && ["labor", "material", "sub", "all"].includes(p.run.k)) { const n = Number(p.run.pct); if (Number.isFinite(n) && Math.abs(n) <= 100) o.run = { ...o.run, [p.run.k]: Math.round(n) }; }
@@ -199,18 +200,29 @@ export function tradeOf(x) {
   if (/countertop|\bquartz|\bgranite/.test(t)) return "Countertops";
   return BY[x.section] || "General";
 }
-// Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is its own cost plus your markup.
+// Two payers: rows hold what insurance pays for, and row.home holds the change order the homeowner pays for: { labor, material, credit }.
+// A credit is work insurance is paying for that isn't getting done. It gives back the line cost only, so the overhead and profit on it stays,
+// and the cost of that work comes off too. A credit bigger than the insurance line never takes off more cost than that line had.
+// Labor: pay the trade what's left after the share you keep. Material: buy it for what's left after yours. A sub's bid is the cost, and the estimate's total for that trade is still the price.
 export function budget(j, co) {
   const c = shapeCo(co), R = j.budget?.rows || {}, op = j.budget?.op ?? c.op, items = itemsNow(j).filter((x) => x.mark !== "no"), m = j.marks || {};
   const from = items.length ? items : [...scopeNow(j).lines, ...scopeNow(j).missing.filter((l) => ["in", "caught"].includes(m[l.id]))].filter((l) => m[l.id] !== "no"), has = new Set(from.map(tradeOf));
   const rows = Object.keys(KEEP).filter((t) => has.has(t) || R[t]).map((trade) => {
-    const r = R[trade] || {}, labor = +r.labor || 0, material = +r.material || 0, bid = +r.bid || 0, keep = c.keep[trade];
-    if (r.sub) return { trade, sub: true, bid, keep, pay: bid, buy: 0, price: bid * (1 + c.sub / 100), cost: bid, set: bid > 0, auto: has.has(trade) };
-    const pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100);
-    return { trade, sub: false, labor, material, keep, pay, buy, price: (labor + material) * (1 + op / 100), cost: pay + buy, set: labor + material > 0, auto: has.has(trade) };
+    const r = R[trade] || {}, insL = +r.labor || 0, insM = +r.material || 0, H = r.home || {}, homeL = +H.labor || 0, homeM = +H.material || 0, credit = +H.credit || 0, bid = +r.bid || 0, keep = c.keep[trade], up = 1 + op / 100;
+    const ins = insL + insM, off = Math.min(credit, ins), part = ins ? insL / ins : 0, labor = insL + homeL - off * part, material = insM + homeM - off * (1 - part), work = ins + homeL + homeM - off, gone = off > 0 && work < 0.5;
+    const sold = (ins + homeL + homeM) * up - credit, over = credit > ins + 0.5, auto = has.has(trade), base = { trade, keep, auto, labor: insL, material: insM, home: { labor: homeL, material: homeM, credit }, gone, over };
+    const two = (a, b) => ({ ins: { price: a[0], cost: a[1] }, own: { price: b[0], cost: b[1] } });
+    if (gone) return { ...base, sub: !!r.sub, bid, pay: 0, buy: 0, sold, most: 0, price: sold, cost: 0, set: true, ...two([ins * up, ins ? insL * (1 - keep / 100) + insM * (1 - c.material / 100) : 0], [sold - ins * up, -(insL * (1 - keep / 100) + insM * (1 - c.material / 100))]) };
+    // The estimate already sells this trade for something. Subbing it out changes the cost, not what they're paid. Only with no total to go by is it the bid plus a markup.
+    // One bid covers both payers, so each carries its part of it by the size of its work.
+    if (r.sub) { const price = !bid ? 0 : work ? sold : bid * (1 + c.sub / 100), a = !bid ? 0 : work ? ins * up : price, k = !bid ? 0 : work ? Math.min(bid / work, up) * ins : bid; return { ...base, sub: true, bid, pay: bid, buy: 0, sold, most: sold * (1 - c.target / 100), price, cost: bid, set: bid > 0, ...two([a, k], [price - a, bid - k]) }; }
+    const costs = (l, m) => l * (1 - keep / 100) + m * (1 - c.material / 100), pay = labor * (1 - keep / 100), buy = material * (1 - c.material / 100), mine = costs(insL, insM);
+    return { ...base, sub: false, pay, buy, price: sold, cost: pay + buy, set: work > 0 || credit > 0, ...two([ins * up, mine], [sold - ins * up, pay + buy - mine]) };
   });
   const price = rows.reduce((a, r) => a + r.price, 0), cost = rows.reduce((a, r) => a + r.cost, 0), profit = price - cost;
-  return { rows, op, price, cost, profit, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
+  const side = (k) => { const p = rows.reduce((a, r) => a + r[k].price, 0), x = rows.reduce((a, r) => a + r[k].cost, 0); return { price: p, cost: x, margin: p > 0 ? ((p - x) / p) * 100 : null }; }, split = rows.some((r) => r.home.labor || r.home.material || r.home.credit) ? { ins: side("ins"), own: side("own") } : null;
+  // The target is for the whole job. One part of it can come in under, as long as the job doesn't. needs: the price that would clear it at this cost.
+  return { rows, op, price, cost, profit, split, needs: cost / (1 - c.target / 100), least: c.least, low: price > 0 && (profit / price) * 100 < c.least - 0.05, margin: price ? (profit / price) * 100 : null, target: c.target, short: price ? Math.max(0, (c.target / 100) * price - profit) : 0, set: rows.filter((r) => r.set).length };
 }
 
 // ---------- how the estimate is laid out: by room, or in the order the crews show up ----------
@@ -260,4 +272,34 @@ export function notices(jobs, r) {
 export function gap(jobs) {
   const last = jobs.filter((j) => j.items).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5), n = {}; for (const j of last) for (const w of new Set(j.items.items.map((x) => x.want).filter(Boolean))) n[w] = (n[w] || 0) + 1;
   const [w, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || []; return k > 1 && k * 2 >= last.length ? { what: w, n: k, of: last.length } : null;
+}
+
+// ---------- their macros ----------
+// One to a line: "Flood cut, 2 foot: flood cut, cut it two feet up". No colon means the name is what they say.
+export const macroLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, "").trim()).filter(Boolean).map((l) => { const at = l.indexOf(":"), name = (at < 0 ? l : l.slice(0, at)).trim(), cues = (at < 0 ? l : l.slice(at + 1)).split(/[,;]/).map((c) => c.replace(/^["\u201c]+|["\u201d]+$/g, "").trim()).filter(Boolean); return { name, cues: cues.length ? cues : [name] }; }).filter((m) => m.name);
+export const macroLine = (m) => `${m.name}: ${m.cues.join(", ")}`;
+const NUM = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+// Said a little differently is still said: cut, cuts and cutting, "two foot" and 2', are the same words.
+const stem = (w) => { const n = NUM.indexOf(w); if (n >= 0) return String(n); if (/^(?:'|\u2019|feet|foot|ft)$/.test(w)) return "foot"; if (/^(?:"|\u201d|inch|inches)$/.test(w)) return "inch"; if (w.length < 4) return w; const s = w.replace(/(x|ch|sh|ss)es$/, "$1").replace(/([^s])s$/, "$1"), t = s.replace(/(?:ing|ed)$/, ""); return (t !== s && t.length > 2 ? t.replace(/([^ls])\1$/, "$1") : s).replace(/e$/, ""); };
+const words = (t) => [...String(t || "").matchAll(/[a-z0-9/]+(?:['\u2019][a-z]+)?|['"\u2019\u201d](?=[\s.,;)]|$)/gi)].map((m) => ({ s: stem(m[0].toLowerCase()), at: m.index, end: m.index + m[0].length }));
+const NOT = new Set(["no", "not", "never", "without", "skip", "don't", "doesn't", "won't", "didn't", "isn't", "aren't", "shouldn't", "can't", "instead", "don\u2019t", "doesn\u2019t", "won\u2019t", "didn\u2019t", "isn\u2019t"]);
+// Where a cue was said in a walkthrough, with the words around it. "No flood cut" doesn't count.
+function spoken(cue, text, W) {
+  const c = words(cue).map((x) => x.s); if (!c.length || c.join("").length < 3) return "";
+  for (let i = 0; i + c.length <= W.length; i++) {
+    if (!c.every((w, k) => W[i + k].s === w)) continue;
+    let a = i; while (a > 0 && i - a < 6 && !/[.!?\n]/.test(text.slice(W[a - 1].end, W[a].at))) a--;
+    const e = i + c.length - 1; if (W.slice(Math.max(a, i - 4), i).some((w) => NOT.has(text.slice(w.at, w.end).toLowerCase()) && !/,/.test(text.slice(w.end, W[i].at)))) continue;
+    let b = e; while (b + 1 < W.length && b - e < 7 && !/[.!?\n]/.test(text.slice(W[b].end, W[b + 1].at))) b++;
+    return text.slice(W[a].at, W[b].end);
+  }
+  return "";
+}
+// The macros a job calls for: the ones whose words were said, the ones the AI heard said another way, and the ones they put on by hand.
+export function macrosFor(j, macros = []) {
+  const M = j.macroMarks || {}, ai = j.scope?.macros || [], text = [j.transcript, j.notes].filter(Boolean).join("\n"), W = macros.length ? words(text) : [], s = j.scope ? scopeNow(j).lines : [];
+  const heardIn = s.map((l) => ({ room: l.room, t: [l.work, l.quote].filter(Boolean).join(". ") })).map((l) => ({ ...l, W: words(l.t) }));
+  return macros.map((m) => { const cue = m.cues.find((c) => spoken(c, text, W)), said = ai.filter((x) => x.id === m.id), mark = M[m.id] || ""; if (!cue && !said.length && !mark) return null;
+    const rooms = [...new Set([...said.map((x) => x.room), ...(cue ? heardIn.filter((l) => m.cues.some((c) => spoken(c, l.t, l.W))).map((l) => l.room) : [])].filter((r) => r && r !== "Whole home"))];
+    return { id: m.id, name: m.name, rooms, quote: cue ? spoken(cue, text, W) : said[0]?.quote || "", mark: mark === "add" ? "" : mark }; }).filter(Boolean);
 }

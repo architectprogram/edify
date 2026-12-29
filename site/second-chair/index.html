@@ -55,11 +55,11 @@ footer{padding:36px var(--pad);border-top:1px solid var(--ln);color:var(--mut);f
 <article><div><h2>Walk the job. It does the desk work.</h2><p>Talk the house out loud, room by room. You get a scope with your sizes, a budget by trade, and a one-page handoff for your PM with your logo on it. It asks about the little stuff nobody said.</p></div><img src="shots/estimate.jpg" width="1470" height="980" alt="A practice job's estimate, worked one item at a time" loading="lazy"></article>
 <article><div><h2>It learns how you do it.</h2><p>Fix a line and it remembers. Answer the same way three jobs running and it asks to make it your rule. Nothing changes until you say yes.</p></div><img src="shots/learns.jpg" width="1470" height="980" alt="Second Chair asking whether to make a repeated answer a rule" loading="lazy"></article></section>
 
-<section class="buy" id="start"><div><h2>$299 a month</h2><p class="per">Three seats included, $100 a month for each one after. Cancel any time, online.</p><ul><li>Your whole crew on the same jobs at the same time, office, truck or driveway</li><li>Everyone gets their own sign-in. You add people and take them off</li><li>600 reads a month, and a job takes about 6 to 8</li><li>No setup call. It walks you through the first two minutes, then you walk a job</li><li>Works next to your estimating software. It doesn't replace it or connect to it</li></ul></div>
+<section class="buy" id="start"><div><h2><span id="rate">$499</span> a month</h2><p class="per">Three seats included, $100 a month for each one after. Cancel any time, online. <span id="pro">Went through our estimating program? It's $299. Sign in first, or use the same email here.</span></p><ul><li>Your whole crew on the same jobs at the same time, office, truck or driveway</li><li>Everyone gets their own sign-in. You add people and take them off</li><li>600 reads a month, and a job takes about 6 to 8</li><li>No setup call. It walks you through the first two minutes, then you walk a job</li><li>Works next to your estimating software. It doesn't replace it or connect to it</li></ul></div>
 <form id="f" novalidate><label>Your name<input name="name" autocomplete="name"></label><label>Your company<input name="company" autocomplete="organization"></label><label>Email <small>This is your sign-in. Receipts go here too.</small><input name="email" type="email" autocomplete="email"></label><label>Phone <small>If you want a hand getting started</small><input name="phone" type="tel" autocomplete="tel"></label>
 <label>Seats <small>One for each person who'll sign in, you included</small><select name="seats"></select></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<label class="tick"><input type="checkbox" name="agree"><span>I agree to the <a href="/legal/second-chair/" target="_blank" rel="noopener">Second Chair terms</a>. My card is charged <b id="total">$299</b> plus any tax today and every month after that until I cancel.</span></label>
+<label class="tick"><input type="checkbox" name="agree"><span>I agree to the <a href="/legal/second-chair/" target="_blank" rel="noopener">Second Chair terms</a>. My card is charged <b id="total">$499</b> plus any tax today and every month after that until I cancel.</span></label>
 <p id="msg" role="alert"></p><button class="go" id="go">Go to payment</button><p class="fine">You'll pay on Stripe's secure page. We never see your card number.</p></form></section>
 
 <section class="ask"><h2>Fair questions</h2>
@@ -83,10 +83,10 @@ function sum() {
 }
 $("#till").addEventListener("input", sum); sum();
 if (new URLSearchParams(location.search).get("welcome")) { $("#page").hidden = true; $("#in").hidden = false; }
-const seats = $("[name=seats]"), bill = () => usd(299 + 100 * (seats.value - 3)); seats.innerHTML = Array.from({ length: 23 }, (_, i) => `<option value="${i + 3}">${i ? i + 3 : "Up to 3"}, $${299 + 100 * i} a month</option>`).join(""); seats.addEventListener("input", () => { $("#total").textContent = bill(); });
+let base = 499; const seats = $("[name=seats]"), bill = () => usd(base + 100 * (seats.value - 3)), price = () => { const v = seats.value || "3"; seats.innerHTML = Array.from({ length: 23 }, (_, i) => `<option value="${i + 3}">${i ? i + 3 : "Up to 3"}, $${base + 100 * i} a month</option>`).join(""); seats.value = v; $("#rate").textContent = usd(base); $("#total").textContent = bill(); $("#pro").textContent = base === 499 ? $("#pro").textContent : "That's your price for going through the program."; }; price(); seats.addEventListener("input", () => { $("#total").textContent = bill(); });
 let terms = "";
 const go = $("#go"), msg = $("#msg");
-fetch("/api/chair/status").then((r) => r.json()).then((d) => { terms = d.terms; if (!d.open) throw 0; }).catch(() => { go.disabled = true; go.textContent = "Not open yet"; });
+fetch("/api/chair/status").then((r) => r.json()).then((d) => { terms = d.terms; if (d.base > 0 && d.base !== base) { base = d.base; price(); } if (!d.open) throw 0; }).catch(() => { go.disabled = true; go.textContent = "Not open yet"; });
 $("#f").addEventListener("submit", async (e) => {
   e.preventDefault(); if (go.disabled) return; const f = e.target, v = (k) => f.elements[k].value; msg.textContent = ""; go.disabled = true; go.textContent = "Opening payment";
   try {

@@ -9,7 +9,8 @@ import { aiReady } from "./desk/ai.mjs";
 import { stripe } from "./stripe-balance.mjs";
 import { SEATS } from "./seats.mjs";
 
-export const CHAIR = { lookup: "second_chair_monthly", cents: 29900, seatLookup: "second_chair_seat", seatCents: 10000, graceDays: 7, terms: "draft-2" };
+// $499 a month, or $299 for a company that went through the estimating program. Seats after the third cost the same for both.
+export const CHAIR = { lookup: "second_chair_monthly", cents: 49900, program: { lookup: "second_chair_program", cents: 29900 }, seatLookup: "second_chair_seat", seatCents: 10000, graceDays: 7, terms: "draft-3" };
 // The terms haven't been read by an attorney. While this is true nobody can be charged, whatever the settings say.
 export const TERMS_DRAFT = true;
 const MARK = "second-chair";
@@ -25,6 +26,9 @@ export function missing() {
 }
 // Someone who only has Second Chair, with none of the 30-day program around it.
 export const chairOnly = (c) => (!!c?.chair || !!c?.byHand) && !c.deposit?.paid && c.agreement?.status !== "signed";
+export const planFor = (c) => (c?.deposit?.paid ? CHAIR.program : { lookup: CHAIR.lookup, cents: CHAIR.cents });
+// What this company pays before extra seats: what their subscription says, or what they would be offered.
+export const baseOf = (c) => c?.chair?.base || planFor(c).cents;
 const LIVE = ["active", "trialing", "past_due"];
 export const subscribed = (c) => LIVE.includes(c?.chair?.status);
 
@@ -35,14 +39,15 @@ async function price(lookup, cents) {
   if (p.unit_amount !== cents || p.currency !== "usd" || p.recurring?.interval !== "month" || (p.recurring.interval_count || 1) !== 1) throw new Error(`the Stripe price ${lookup} isn't $${cents / 100} a month`);
   return p;
 }
-export async function checkout(signup, origin) {
-  const more = signup.seats - SEATS.included, base = await price(CHAIR.lookup, CHAIR.cents), seat = more > 0 ? await price(CHAIR.seatLookup, CHAIR.seatCents) : null, meta = { product: MARK, signup: signup.id };
+export async function checkout(signup, origin, plan = planFor(null)) {
+  const more = signup.seats - SEATS.included, base = await price(plan.lookup, plan.cents), seat = more > 0 ? await price(CHAIR.seatLookup, CHAIR.seatCents) : null, meta = { product: MARK, signup: signup.id };
   const s = await stripe("POST", "/checkout/sessions", { mode: "subscription", payment_method_types: ["card"], line_items: [{ price: base.id, quantity: 1 }, ...(seat ? [{ price: seat.id, quantity: more }] : [])], customer_email: signup.email, client_reference_id: `chair_${signup.id}`, metadata: meta, subscription_data: { metadata: meta }, ...(process.env.STRIPE_AUTOMATIC_TAX === "on" ? { automatic_tax: { enabled: true } } : {}), success_url: `${origin}/second-chair/?welcome=1`, cancel_url: `${origin}/second-chair/#start` }, `chair-${signup.id}`);
   return s.url;
 }
 export const billing = async (c, origin) => (await stripe("POST", "/billing_portal/sessions", { customer: c.chair.customer, return_url: `${origin}/portal/desk/#setup` })).url;
 
 const seatItem = (sub) => sub.items?.data?.find((i) => i.price?.lookup_key === CHAIR.seatLookup);
+const baseIn = (sub) => [CHAIR.program, CHAIR].find((x) => sub.items?.data?.some((i) => i.price?.lookup_key === x.lookup))?.cents;
 export const seatsIn = (sub) => SEATS.included + (seatItem(sub)?.quantity || 0);
 // Changes how many seats a company pays for. More: the card is charged now for the rest of this month, and if it's declined nothing changes. Fewer: the next bill is lower.
 export async function setSeats(c, n) {
@@ -55,7 +60,7 @@ export async function setSeats(c, n) {
 // What a subscription's status means for the screen. Pure, so it can be tested without Stripe.
 export function applySub(c, sub, now = Date.now()) {
   const was = c.chair || {}, end = sub.current_period_end || sub.items?.data?.[0]?.current_period_end, late = sub.status === "past_due";
-  c.chair = { ...was, seats: seatsIn(sub), customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id, subscription: sub.id, status: sub.status, paidThrough: iso(end), ending: !!(sub.cancel_at_period_end || sub.cancel_at), endsAt: iso(sub.cancel_at) || (sub.cancel_at_period_end ? iso(end) : null), lateSince: late ? was.lateSince || new Date(now).toISOString() : null };
+  c.chair = { ...was, base: baseIn(sub) || baseOf(c), seats: seatsIn(sub), customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id, subscription: sub.id, status: sub.status, paidThrough: iso(end), ending: !!(sub.cancel_at_period_end || sub.cancel_at), endsAt: iso(sub.cancel_at) || (sub.cancel_at_period_end ? iso(end) : null), lateSince: late ? was.lateSince || new Date(now).toISOString() : null };
   if (["incomplete"].includes(sub.status)) return c; // first payment not finished: nothing changes yet
   // What they had before they subscribed (the 30 days, say) comes back if they stop paying while it still has time on it.
   if (!subscribed({ chair: was }) && c.desk?.on && !c.desk.chair) c.chair.before = { ...c.desk };
@@ -67,14 +72,14 @@ export function applySub(c, sub, now = Date.now()) {
 
 export const mail = async (to, subject, html, tag) => { const r = await brevo("/smtp/email", { sender: sender(), replyTo: sender(), to: [{ email: to }], subject, htmlContent: html, tags: [tag] }); if (!r.ok) console.error("Second Chair mail failed", tag, brevoReason(r)); return r.ok; };
 const tellUs = (subject, html) => (process.env.NOTIFY_EMAIL ? mail(process.env.NOTIFY_EMAIL, subject, html, "chair-edify") : Promise.resolve(true));
-const monthly = (seats = SEATS.included) => CHAIR.cents / 100 + Math.max(0, seats - SEATS.included) * (CHAIR.seatCents / 100);
+const monthly = (c) => baseOf(c) / 100 + Math.max(0, (c.chair?.seats || SEATS.included) - SEATS.included) * (CHAIR.seatCents / 100);
 const nice = (v) => new Date(v).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 const hi = (c) => { const f = String(c.name || "").trim().split(/\s+/)[0]; return `<p>${f ? esc(f) + "," : "Hi,"}</p>`; };
 export const welcomeMail = (c, link) => ({ subject: "Your seat's ready. Set up Second Chair", html: shell(`${hi(c)}
 <p>You're in. Pick a password and Second Chair opens on your company. It takes about two minutes to get to know you, then you can walk your first job.</p>
 ${btn(link, "Open Second Chair")}
 <p>Start with <b>Money</b>. Three numbers from last year's books and it checks every price you put out.</p>
-<p><b>Your plan:</b> $${monthly(c.chair?.seats)} a month for ${c.chair?.seats || SEATS.included} seats, plus any tax, charged to your card every month until you cancel. ${c.chair?.paidThrough ? `The next charge is ${nice(c.chair.paidThrough)}. ` : ""}To cancel or change your card, open <b>Your way</b>, then <b>Your plan</b>. You keep it through the month you've paid for.</p>
+<p><b>Your plan:</b> $${monthly(c)} a month for ${c.chair?.seats || SEATS.included} seats, plus any tax, charged to your card every month until you cancel. ${c.chair?.paidThrough ? `The next charge is ${nice(c.chair.paidThrough)}. ` : ""}To cancel or change your card, open <b>Your way</b>, then <b>Your plan</b>. You keep it through the month you've paid for.</p>
 <p style="color:#5d6169;font-size:14px">The button works once, for 7 days. After that, tap "First time or forgot password?" at ${SITE}/portal/. Questions? Just reply.</p>`) });
 const lateMail = (c) => ({ subject: "Your card didn't go through", html: shell(`${hi(c)}
 <p>This month's payment for Second Chair didn't go through. It stays on through <b>${nice(c.desk.until)}</b> while you sort it out, and your jobs are safe either way.</p>
@@ -111,7 +116,7 @@ export async function sync(subId, { link, first = false } = {}) {
   const T = c.chair.told, note = async (k, on, who) => { if (!on) { delete T[k]; return; } if (!T[k] && (await who())) T[k] = new Date().toISOString(); };
   let ok = true;
   if (subscribed(c) && !T.welcome) { const w = welcomeMail(c, link ? await link(c.email) : `${SITE}/portal/`); if (await mail(c.email, w.subject, w.html, "chair-welcome")) T.welcome = new Date().toISOString(); else ok = false; }
-  await note("new", subscribed(c), () => tellUs(`NEW SECOND CHAIR: ${c.company || c.name || c.email}, $${monthly(c.chair.seats)} a month`, `<p>${ok ? "They have their sign-in email." : "Their sign-in email FAILED. Use Copy password link in /portal/admin/ and text it to them."}</p>${rowsTable({ Name: c.name, Company: c.company, Email: c.email, Phone: c.phone, Subscription: sub.id })}`));
+  await note("new", subscribed(c), () => tellUs(`NEW SECOND CHAIR: ${c.company || c.name || c.email}, $${monthly(c)} a month`, `<p>${ok ? "They have their sign-in email." : "Their sign-in email FAILED. Use Copy password link in /portal/admin/ and text it to them."}</p>${rowsTable({ Name: c.name, Company: c.company, Email: c.email, Phone: c.phone, Subscription: sub.id })}`));
   await note("late", c.chair.status === "past_due", async () => { const m = lateMail(c); await tellUs(`Second Chair: ${c.company || c.email}'s card failed`, `<p>It shuts off after ${esc(c.desk.until)} unless they fix it.</p>`); return mail(c.email, m.subject, m.html, "chair-late"); });
   await note("ending", c.chair.ending && subscribed(c), () => tellUs(`Second Chair: ${c.company || c.email} is canceling`, `<p>It ends ${c.chair.endsAt ? esc(nice(c.chair.endsAt)) : "this month"}. A call this week might tell you why.</p>`));
   await note("gone", !subscribed(c) && !!was.subscription, async () => { const m = goneMail(c); await tellUs(`Second Chair: ${c.company || c.email} is off`, `<p>Status in Stripe: ${esc(sub.status)}.</p>`); return mail(c.email, m.subject, m.html, "chair-gone"); });
