@@ -229,7 +229,7 @@ export async function buildReport(a) {
   box(M, y, W - 2 * M, 210, GR, 12);
   text("Your next step: a 30-minute call", M + 22, y + 40, B, 20, WH);
   let ny = para("We'll walk through your grade together, show you which of the three metrics to fix first, and tell you honestly whether the EDIFY 3-Part Estimator System fits your shop.", M + 22, y + 52, W - 2 * M - 44, 10.5, R, SOFT) + 10;
-  for (const it of ["Pre-30-Day Audit of your Time, Quality and Profit", "Up to 25 custom macros built from your last 25 jobs",
+  for (const it of ["Pre-30-Day Audit of your Time, Quality and Profit", "Up to 25 custom macros built from your 20 best jobs",
     "3-day live virtual bootcamp, 1 hour a day: Quality, then Profit, then Speed", "27 days of rebuild with end-of-week video check-ins, plus a free Leica DISTO D2G laser"]) {
     dot(M + 26, ny + 6, 3, RED); text(it, M + 36, ny + 9.5, R, 10, WH); ny += 17;
   }

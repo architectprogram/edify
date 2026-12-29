@@ -48,10 +48,10 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   const ck = sess("owner@acme.test", "client");
   assert.equal((await call("me")).status, 401);
   let me = await (await call("me", { cookie: ck })).json();
-  assert.equal(me.client.id, client.id); assert.equal(me.tasks.onboardingLeft, 5); assert.equal("strategy" in me.client, false);
+  assert.equal(me.client.id, client.id); assert.equal(me.tasks.onboardingLeft, 6); assert.equal("strategy" in me.client, false);
 
   assert.equal((await call("upload/start", { method: "POST", cookie: ck, body: { name: "x.pdf", size: 10, kind: "job" } })).status, 400);
-  const st = await (await call("upload/start", { method: "POST", cookie: ck, body: { name: "kitchen.esx", size: 4 * 1024 * 1024, kind: "job" } })).json();
+  const st = await (await call("upload/start", { method: "POST", cookie: ck, body: { name: "kitchen.esx", size: 4 * 1024 * 1024, kind: "job", clean: true } })).json();
   const big = new Uint8Array(4 * 1024 * 1024).map((_, i) => i % 251);
   for (let i = 0; i < 2; i++) assert.equal((await call(`upload/chunk?f=${st.fileId}&i=${i}`, { method: "PUT", cookie: ck, body: big.slice(i * st.chunkSize, (i + 1) * st.chunkSize) })).status, 200);
   me = await (await call("upload/finish", { method: "POST", cookie: ck, body: { fileId: st.fileId } })).json();
@@ -63,7 +63,8 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   me = await (await call("scorecard", { method: "POST", cookie: ck, body: { rows: [{ name: "J1", lossType: "Water", hours: 30, days: 5, margin: 31 }], figures: { estimatorHourlyCost: "38", monthlyGrossProfit: "x", grossMargin: "41" }, submit: true } })).json();
   assert.deepEqual(me.client.figures, { grossMargin: 41, monthlyGrossProfit: "" }); // never stores payroll
   assert.equal(me.client.scorecard.status, "submitted"); assert.equal(me.baseline, null);
-  me = await (await call("day1", { method: "POST", cookie: ck, body: { at: "2026-12-18T08:00" } })).json();
+  assert.equal((await call("day1", { method: "POST", cookie: ck, body: { at: "2026-12-18T08:00" } })).status, 400); // the clock hasn't started
+  me = await (await call(`day1?client=${client.id}`, { method: "POST", cookie: sess("boss@edify.test", "admin"), body: { at: "2026-12-18T08:00" } })).json();
   assert.deepEqual(me.trainingDays, ["2026-12-18", "2026-12-21", "2026-12-22"]);
   me = await (await call("log", { method: "POST", cookie: ck, body: { name: "Smith", inspectedAt: "2026-12-23T08:00", sentAt: "2026-12-23T09:30", status: "approved", margin: 44, price: 12000 } })).json();
   assert.equal(me.stats.jobs, 1);
@@ -76,7 +77,7 @@ test("client flow: upload in chunks, scorecard hidden grades, admin sees all", a
   assert.equal(d.baselineGrades.margin, "D"); assert.equal(d.currentGrades.margin, "A");
   me = await (await call("me", { cookie: ck })).json();
   assert.ok(me.baseline); assert.equal(me.client.plan, "Your plan"); assert.equal("strategy" in me.client, false);
-  assert.equal(me.tasks.onboardingLeft, 1); // jobs: 1 of 20 uploaded
+  assert.equal(me.tasks.onboardingLeft, 2); // jobs: 1 of 20 uploaded, and no walkthrough
   assert.equal((await (await call(`files/${f.id}/0?client=${client.id}`, { cookie: ak })).arrayBuffer()).byteLength, st.chunkSize);
 });
 
@@ -134,7 +135,7 @@ test("passwords: set from a one-time link, sign in, wrong password, lockout, adm
   assert.equal((await call("admin/setup-link", { method: "POST", cookie: sess("pw@acme.test", "client"), body: { id: client.id } })).status, 403);
 });
 
-test("Payback Score follows agreement v1.4 section 6", () => {
+test("Payback Score follows agreement v1.5 section 6", () => {
   // Baseline: median 24 h from the 20 jobs, 40% margin, $20,000 monthly gross profit.
   const c = { day1: { at: "2026-12-21T08:00" }, reviews: [], figures: { grossMargin: 40, monthlyGrossProfit: 20000 },
     scorecard: { rows: [{ hours: 20 }, { hours: 24 }, { hours: 30 }] }, baseline: { sentAt: "2026-12-18T10:00:00Z" } };

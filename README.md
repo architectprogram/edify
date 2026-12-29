@@ -37,7 +37,16 @@ Report copy and scoring live in `netlify/functions/lib/report.mjs` and must matc
 
 ## Client portal (`/portal/`, admin at `/portal/admin/`)
 
-Clients sign in with email + password. The welcome email (and admin invite) carries a one-time link to `/portal/password/` where they choose it; "First time or forgot password?" on the sign-in page emails a fresh link, and the admin view can copy a link to text a client directly. Passwords are scrypt-hashed in the store (`passwords/<email>`); 8 wrong tries lock that email for 15 minutes. Inside: onboarding tasks (agreement, deposit, upload 20 best .esx jobs, Key Metric Scorecard, schedule Day 1), the 3 training days, 4 weekly reviews, a job metric log with live stats against the targets (2 hrs, 95% close, 43% margin), and their personal plan. The admin view lists every client with progress and grades, downloads their files, compares scorecard (before) with logged jobs (now), and holds the client-facing plan plus internal notes. Scorecard grades stay internal until "Show before-and-after results" is ticked.
+Clients sign in with email + password. The welcome email (and admin invite) carries a one-time link to `/portal/password/` where they choose it; "First time or forgot password?" on the sign-in page emails a fresh link, and the admin view can copy a link to text a client directly. Passwords are scrypt-hashed in the store (`passwords/<email>`); 8 wrong tries lock that email for 15 minutes. Inside: onboarding tasks (agreement, deposit, 20 best .esx estimates, scorecard, one job walkthrough, schedule Day 1), the 7-day build clock, the 3 training days, 4 weekly reviews, a job metric log with live stats against the targets (2 hrs, 95% close, 43% margin), and their personal plan. The admin view lists every client with progress and grades, downloads their files, compares scorecard (before) with logged jobs (now), and holds the client-facing plan plus internal notes. Scorecard grades stay internal until "Show before-and-after results" is ticked.
+
+### From yes to Day 1 (The Two-Hour Estimate)
+
+1. **They say yes.** `/portal/admin/`, Add client. One email carries the agreement, the $1,250 deposit and their portal (`sendPacket`). The links are signed, last 30 days and belong to that client. Tapping the deposit before signing goes to the agreement first, and nobody is sent to pay twice. A client who finds `/start/` alone gets the same three from the signing email.
+2. **Two things start the clock:** 20 best estimates (or "That's all my estimates") and the scorecard, once the agreement is signed and the deposit paid. The list is `CLOCK_NEEDS` in `lib/build.mjs`; add `"walk"` to hold it for the walkthrough too. EDIFY gets one email when the files are in or the clock starts, and the client gets the target date.
+3. **Seven calendar days** (Chicago time, `BUILD_DAYS`). The client sees "Day 3 of 7". Day 1 can't be earlier than the target date unless EDIFY marks the build ready. The agreement calls it a goal, not a promise.
+4. **EDIFY's side**, on the client's admin page: the week's checklist (`STEPS`), the macro names kept in their Second Chair, which training day needs the most time (`focusFor`), and the walkthrough to read or copy. None of it goes to the client.
+
+`.esx` files are only stored and downloaded. Nothing sends them to an AI, and nothing should.
 
 - API: `netlify/functions/portal-api.mjs` at `/api/portal/*`; data in EDIFY's own Supabase project (`lib/supabase-store.mjs`, setup in `supabase/README.md`) once `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set, otherwise Netlify Blobs store `edify-portal` (`lib/store.mjs`, `lib/clients.mjs`).
 - A paid Stripe checkout creates the portal account and puts a set-password link in the welcome email (`stripe-webhook.mjs`).
@@ -64,7 +73,7 @@ records the signature (`signatures/<id>`: fields, consent text, IP, browser, tim
 
 When the agreement source changes, run both, then commit:
 ```
-python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.4.pdf   # PDF + field positions (needs pdfplumber)
+python3 scripts/agreement_fields.py /mnt/project-files/client-docs/EDIFY_Client_Agreement_v1.5.pdf   # PDF + field positions (needs pdfplumber)
 python3 scripts/sync_agreement.py /mnt/project-files/client-docs/source                              # site page text (needs reportlab)
 ```
 A new version number means a new PDF file name; `agreement_fields.py` picks the version from it. Old signatures keep their own version on record.

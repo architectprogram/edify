@@ -10,11 +10,12 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fields from "../docs/agreement-fields.mjs";
+import fieldsV14 from "../docs/agreement-fields-v1.4.mjs";
 import fieldsV13 from "../docs/agreement-fields-v1.3.mjs";
 import fieldsV12 from "../docs/agreement-fields-v1.2.mjs";
 
 // Every version anyone could have signed, so an older signature is rebuilt on the PDF it was made on.
-const VERSIONS = { [fieldsV12.version]: fieldsV12, [fieldsV13.version]: fieldsV13, [fields.version]: fields };
+const VERSIONS = { [fieldsV12.version]: fieldsV12, [fieldsV13.version]: fieldsV13, [fieldsV14.version]: fieldsV14, [fields.version]: fields };
 
 export const AGREEMENT = { version: fields.version, file: fields.file, sha256: fields.sha256, pages: fields.pages };
 export const EDIFY_SIGNER = () => ({ name: process.env.EDIFY_SIGNER_NAME || "Cole Gorham", title: process.env.EDIFY_SIGNER_TITLE || "President" });

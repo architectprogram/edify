@@ -1,6 +1,7 @@
 // Client records, onboarding tasks, and metric math for the client portal.
 import crypto from "node:crypto";
 import { store, listKeys, edit } from "./store.mjs";
+import { clockFor, startIfReady, today as edifyDay } from "./build.mjs";
 
 export const TARGETS = { turnaroundHours: 2, closeRate: 95, margin: 43 };
 export const JOBS_GOAL = 20;      // .esx jobs we ask for (up to 25 macros)
@@ -17,9 +18,12 @@ export function blankClient({ email, name = "", company = "", phone = "" }) {
     team: [],                                   // extra sign-in emails for the client's estimators
     deposit: { paid: false, at: null, amount: 0, session: null },
     agreement: { status: "sent", at: null },    // "sent" | "signed"
-    files: [],                                  // { id, name, size, kind: "job"|"scorecard", chunks, uploadedAt }
+    files: [],                                  // { id, name, size, kind: "job"|"scorecard"|"walk", chunks, uploadedAt }
     jobsDone: false,                            // client says "that's all my jobs"
     scorecard: { status: "not started", rows: [], fileIds: [], submittedAt: null },
+    clock: { startedAt: null, hold: false },    // the 7-day build, see lib/build.mjs
+    walk: null,                                 // { at, by, chars, consentAt }: a pasted job walkthrough, its words at walks/<id>
+    build: { done: {}, readyAt: null },         // EDIFY-only checklist for the 7 days
     figures: {},  // client-entered baseline figures (agreement 6(b)): grossMargin, monthlyGrossProfit. Estimator time is a fixed $50/hr; never ask payroll.
     baseline: {}, // EDIFY overrides + lock: { hours, margin, monthlyGP, qc, sentAt, confirmedAt }
     balancePaid: false, trainingAttended: null,
@@ -96,29 +100,36 @@ export function programDay(c, today = new Date()) {
 }
 
 // ---------- tasks ----------
+export const walkIn = (c) => !!c.walk?.at || c.files.some((f) => f.kind === "walk");
+// Starts the 7-day clock when the last thing it needs is in. Returns true the one time it starts.
+export const startClock = (c) => startIfReady(c, tasksFor(c).onboarding);
 export function tasksFor(c, jobCount = 0) {
   const jobFiles = c.files.filter((f) => f.kind === "job").length;
   const scoreFile = c.files.some((f) => f.kind === "scorecard");
+  const signed = c.agreement.status === "signed";
   const onboarding = [
-    { id: "agreement", title: "Sign your client agreement", detail: c.agreement.status === "signed" ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is under Documents.` : "Sign online at edifyconstructionservices.com/start/ before your deposit.", done: c.agreement.status === "signed" },
-    { id: "deposit", title: "Pay your 50% deposit", detail: "Paid at checkout.", done: !!c.deposit.paid },
-    { id: "jobs", title: `Upload your ${JOBS_GOAL} best jobs (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. These set your baseline, and we build up to 25 custom macros from them.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
-    { id: "scorecard", title: "Complete your Key Metric Scorecard", detail: `The numbers for the same ${SCORECARD_ROWS} jobs you upload. These set your baseline.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
-    { id: "day1", title: "Schedule your Day 1", detail: "Pick the start of your 3 live virtual training days (1 hour a day).", done: !!c.day1.at },
+    { id: "agreement", title: "Sign your client agreement", detail: signed ? `Signed online${c.agreement.at ? ` on ${String(c.agreement.at).slice(0, 10)}` : ""}. Your signed copy is under Documents.` : "Read it and sign online. It takes about five minutes.", done: signed },
+    { id: "deposit", title: "Pay your 50% deposit", detail: c.deposit.paid ? "Paid at checkout." : "$1,250 at secure Stripe checkout, right after you sign.", done: !!c.deposit.paid },
+    { id: "jobs", title: `Upload your ${JOBS_GOAL} best estimates (.esx)`, detail: `${jobFiles} of ${JOBS_GOAL} uploaded. Make a copy of each one and take the homeowner and claim info out first.`, done: jobFiles >= JOBS_GOAL || (c.jobsDone && jobFiles > 0), progress: Math.min(1, jobFiles / JOBS_GOAL) },
+    { id: "scorecard", title: "Fill in your scorecard", detail: `The numbers for those same ${SCORECARD_ROWS} jobs. They show us where you'll gain the most.`, done: c.scorecard.status === "submitted" || (scoreFile && c.scorecard.status !== "draft") },
+    { id: "walk", title: "Record one job walkthrough", detail: "Your phone is fine. Talk the work out loud the way you always do, so Second Chair learns your words.", done: walkIn(c) },
   ];
+  const clock = clockFor(c, onboarding);
+  const open = !!clock.startedAt || !!c.day1.at;
+  onboarding.push({ id: "day1", title: "Schedule your Day 1", detail: open ? "Pick the start of your 3 live virtual training days (1 hour a day)." : "Opens as soon as your estimates and scorecard are in.", done: !!c.day1.at, locked: !open });
   const tdays = trainingDays(c);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = edifyDay();
   const program = [
     ...[1, 2, 3].map((n) => ({ id: `train${n}`, title: `Virtual training Day ${n}: ${["Quality", "Profit", "Speed"][n - 1]}`, detail: tdays[n - 1] ? tdays[n - 1] : "Set when you schedule Day 1.", done: !!tdays[n - 1] && tdays[n - 1] < today })),
     { id: "log", title: "Log every new job in your metric log", detail: `${jobCount} job${jobCount === 1 ? "" : "s"} logged so far.`, done: false, ongoing: true },
     ...c.reviews.map((r) => ({ id: `review${r.n}`, title: r.n === REVIEWS ? `Week ${r.n}: Final close and review (video call)` : `Week ${r.n} review (video call)`, detail: r.at ? r.at.replace("T", " at ") : "Not scheduled yet.", done: !!r.done, scheduled: !!r.at })),
   ];
   const left = onboarding.filter((t) => !t.done).length;
-  return { onboarding, program, onboardingLeft: left };
+  return { onboarding, program, onboardingLeft: left, clock };
 }
 
 // ---------- metrics ----------
-// Terms below follow Client Services agreement v1.4, Section 6 (see /legal/agreement/#s6).
+// Terms below follow Client Services agreement v1.5, Section 6 (see /legal/agreement/#s6).
 export const PAYBACK = {
   target: 2500,            // "Make your $2,500 back in 30 days, or you don't pay."
   hourRate: 50,            // 6(c): fixed $50 per estimator hour, never the client's payroll

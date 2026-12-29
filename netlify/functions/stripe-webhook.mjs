@@ -19,9 +19,10 @@ import { brevo, brevoReason, upsertContact, sender as getSender, listIds as getL
 import { welcomeEmail } from "./lib/onboarding.mjs";
 import { sendBalanceInvoice } from "./lib/stripe-balance.mjs";
 import { connect } from "./lib/store.mjs";
-import { createClient, saveClient, getClient } from "./lib/clients.mjs";
+import { createClient, saveClient, getClient, startClock, tasksFor } from "./lib/clients.mjs";
+import { tellClock } from "./lib/build.mjs";
 import { store } from "./lib/store.mjs";
-import { setupLink } from "./portal-api.mjs";
+import { setupLink, portalLinkFor } from "./portal-api.mjs";
 import { subOf, sync } from "./lib/chair.mjs";
 
 const TOLERANCE_S = 300;
@@ -64,7 +65,7 @@ export const handler = async (event) => {
 
   // 0) client portal account (idempotent per email). A buyer who signed on /start/ comes back with
   // client_reference_id = their signature id, which ties this payment to that signed agreement.
-  let portalLink = null, portalOk = false, signed = null;
+  let portalLink = null, newPassword = true, portalOk = false, signed = null;
   try {
     connect(event);
     const ref = String(s.client_reference_id || "");
@@ -74,13 +75,15 @@ export const handler = async (event) => {
     const { client } = signedClient ? { client: signedClient } : await createClient({ email, name, company, phone: s.customer_details?.phone || "" });
     if (!client.deposit.paid) {
       client.deposit = { paid: true, at: new Date((s.created || Date.now() / 1000) * 1000).toISOString(), amount, session: s.id };
+      const started = startClock(client);
       await saveClient(client);
+      if (started) await tellClock(client, tasksFor(client).clock);
     }
-    if (process.env.PORTAL_SECRET) { portalLink = await setupLink(client.email, "client"); portalOk = true; }
+    if (process.env.PORTAL_SECRET) { ({ link: portalLink, isNew: newPassword } = await portalLinkFor(client.email)); portalOk = true; }
   } catch (e) { console.error("Portal account failed", e); }
 
   // 1) welcome email to the client
-  const w = welcomeEmail({ name, email, amount, sessionId: s.id, portalLink });
+  const w = welcomeEmail({ name, amount, portalLink, newPassword });
   const mail = await brevo("/smtp/email", { sender, replyTo: sender, to: [{ email, name: name || undefined }], subject: w.subject, htmlContent: w.html, tags: ["client-welcome"] });
   if (!mail.ok) console.error("Brevo welcome failed", mail.status, mail.text);
 
