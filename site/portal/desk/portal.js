@@ -24,6 +24,7 @@ export function portal(client) {
     billing: async () => { const r = await fetch("/api/chair/billing", { method: "POST", credentials: "same-origin", headers: { "x-edify": "1", "content-type": "application/json" }, body: "{}" }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "The billing page didn't open. Try again."); return d.go; },
     access: (b) => api("access", b),
     rhythm: async (patch) => (await api("rhythm", { patch })).rhythm,
+    qc: (id) => api("qc?id=" + encodeURIComponent(id)),
     find: async (q) => (await api("find?q=" + encodeURIComponent(q))).hits,
     company: async (patch) => (await api("company", { patch })).co,
     async download(filename, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); return true; },

@@ -4,6 +4,7 @@ import { ask, finish, strip } from "./brain.js";
 import { applyPatch, blankJob, land } from "./patch.js";
 import { find, shapeCo, patchCo } from "./logic.js";
 import { brief, shopMemory } from "./memory.js";
+import { qcFor } from "./qc.js";
 import { shape, rhythmFor, rhythmView, patchRhythm, landRhythm, teaching, example } from "./rhythm.js";
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -47,6 +48,7 @@ const io = {
   },
   rhythm: (patch) => queue(async () => { const r = patchRhythm(await S.rhythm(), patch); await S.putRhythm(r); return rhythmView(r, true); }),
   get: (i) => S.get(i),
+  qc: async (i) => { await line; return qcFor(await S.get(i), (await S.rhythm()).macros, sorted(await S.all())); },
   create: async () => { const j = blankJob(id()); await S.put(j); return j; },
   save: (i, patch) => queue(async () => { const j = await S.get(i), removed = applyPatch(j, patch); await S.put(j); return { job: j, removed }; }),
   del: (i) => S.del(i),

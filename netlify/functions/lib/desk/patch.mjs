@@ -35,7 +35,7 @@ export function applyPatch(j, p) {
   if ("walkedAt" in p) j.walkedAt = when(p.walkedAt);
   if ("consent" in p) j.consent = !!p.consent;
   if ("price" in p) { const n = Number(String(p.price).replace(/[$,\s]/g, "")); j.price = p.price === "" || !(n > 0) ? "" : n; if (!("tax" in p)) delete j.tax; }
-  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; delete j.asking; delete j.macroMarks; } }
+  if ("transcript" in p) { const t = text(p.transcript, LIMITS.transcript); if (t !== j.transcript) { j.transcript = t; delete j.people; delete j.scope; delete j.read; delete j.send; delete j.items; delete j.handoff; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.compare; delete j.blind; delete j.asking; delete j.macroMarks; delete j.qc; } }
   // The scope they wrote themselves. brief() never carries it, so the AI writes its own without seeing this one.
   if ("mine" in p) { const t = text(p.mine, LIMITS.mine); if (t !== (j.mine || "")) { j.mine = t; delete j.compare; delete j.blind; } }
   if ("notes" in p) j.notes = text(p.notes, LIMITS.notes);
@@ -55,11 +55,19 @@ export function applyPatch(j, p) {
   // One room size, worked out into a size for each item it covers. Only the sizes change.
   if (p.sizes && typeof p.sizes === "object") for (const [id, z] of Object.entries(p.sizes).slice(0, 200)) { if (!/^[ix]\d{1,3}$/.test(id) || !z || typeof z !== "object") continue; const a = (j.itemsAdded || []).find((x) => x.id === id), src = a || { ...(j.items?.items || []).find((x) => x.id === id), ...(j.itemEdits || {})[id] }; if (!src.item) continue; const v = item({ item: src.item, action: src.action, qty: z.qty, how: z.how, unit: z.unit }); if (v.qty === "") continue; if (a) Object.assign(a, v); else (j.itemEdits ||= {})[id] = v; }
   if (p.addItem) { const v = item(p.addItem), list = (j.itemsAdded ||= []); if (v.item && list.length < 60) list.push({ id: "x" + (Math.max(0, ...list.map((x) => +x.id.slice(1))) + 1), room: str(p.addItem.room, 60), section: "Misc", action: "Install", ...v }); }
+  // The check before it goes out: one answer to a question, and the items that answer put on the list. Taking the answer back takes those off too.
+  if (p.qc && /^[a-z]{2,20}$/.test(p.qc.id)) {
+    const { id, v } = p.qc, list = (j.itemsAdded || []).filter((x) => x.qc !== id); if (j.itemsAdded) j.itemsAdded = list;
+    if (["add", "in", "no", "macro", "fixed"].includes(v)) (j.qc ||= {})[id] = v; else { if (j.qc) delete j.qc[id]; if (j.numbers) delete j.numbers.usedQC; }
+    if (v === "add") for (const a of (Array.isArray(p.qc.items) ? p.qc.items : []).slice(0, 20)) { const w = item(a); j.itemsAdded = list; if (w.item && list.length < 60) list.push({ id: "x" + (Math.max(0, ...list.map((x) => +x.id.slice(1))) + 1), room: str(a.room, 60), section: "Misc", action: "Install", ...w, qc: id }); }
+  }
+  // Walking in the door starts the two-hour clock.
+  if ("here" in p) { if (!p.here) delete j.hereAt; else j.hereAt ||= now(); }
   if (p.macroMark) for (const [id, v] of Object.entries(p.macroMark).slice(0, 60)) { if (!/^m[a-z0-9]{3,12}$/.test(id)) continue; if (["in", "no", "add"].includes(v)) (j.macroMarks ||= {})[id] = v; else if (j.macroMarks) delete j.macroMarks[id]; }
   if (p.itemMark) for (const [id, v] of Object.entries(p.itemMark).slice(0, 200)) { if (!/^[ix]\d{1,3}$/.test(id)) continue; if (id[0] === "x" && v === "no") j.itemsAdded = (j.itemsAdded || []).filter((x) => x.id !== id); else if (["in", "no"].includes(v)) (j.itemMarks ||= {})[id] = v; else if (j.itemMarks) delete j.itemMarks[id]; }
   if ("handoff" in p && j.handoff) j.handoff.body = text(p.handoff, 8000);
   // The numbers behind the scorecard. Same names as the client's job log.
-  if (p.numbers) { const n = p.numbers, o = (j.numbers ||= {}); for (const k of ["siteMin", "writeMin", "rooms", "trades"]) if (k in n) o[k] = num(n[k]); if ("location" in n) o.location = str(n.location, 80); if (["Water", "Fire", "Storm", "Mold", "Other"].includes(n.lossType)) o.lossType = n.lossType; for (const k of ["usedQC", "pmBudget"]) if (k in n) o[k] = !!n[k]; }
+  if (p.numbers) { const n = p.numbers, o = (j.numbers ||= {}); for (const k of ["siteMin", "writeMin", "rooms", "trades", "qcAdded"]) if (k in n) o[k] = num(n[k]); if ("location" in n) o.location = str(n.location, 80); if (["Water", "Fire", "Storm", "Mold", "Other"].includes(n.lossType)) o.lossType = n.lossType; for (const k of ["usedQC", "pmBudget"]) if (k in n) o[k] = !!n[k]; }
   // Notes and calls after the walk. Searchable, and read by the steps that come after.
   if (p.log) { const t = text(p.log.text, 4000); if (t) j.log = [...(j.log || []), { id: "n" + (Math.max(0, ...(j.log || []).map((x) => +x.id.slice(1))) + 1), at: now(), text: t }].slice(-200); }
   if (p.dropLog) j.log = (j.log || []).filter((x) => x.id !== p.dropLog);
@@ -132,8 +140,8 @@ export function land(j, step, result, extra = {}, runId = "") {
   }
   else j[step] = result;
   if (step === "people" && !j.name) j.name = result.homeowner || "";
-  if (step === "scope") { delete j.compare; delete j.macroMarks; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.read; delete j.send; delete j.items; delete j.handoff; }
-  if (step === "items") { j.itemEdits = {}; j.itemsAdded = []; j.itemMarks = {}; }
+  if (step === "scope") { delete j.compare; delete j.macroMarks; delete j.qc; j.marks = {}; j.notesFor = {}; j.edits = {}; j.added = []; delete j.agreedAt; delete j.read; delete j.send; delete j.items; delete j.handoff; }
+  if (step === "items") { delete j.qc; j.itemEdits = {}; j.itemsAdded = []; j.itemMarks = {}; }
   if (step === "read") { delete j.send; j.fixed = {}; for (const k of Object.keys(j.notesFor || {})) if (k[0] === "q") delete j.notesFor[k]; }
   j.did = { ...j.did, [step]: now() };
   j.landed = { ...j.landed, [step]: runId };

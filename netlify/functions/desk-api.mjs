@@ -13,6 +13,7 @@ import { aiReady } from "./lib/desk/ai.mjs";
 import { strip, LIMITS } from "./lib/desk/brain.mjs";
 import { applyPatch, clash, stamp } from "./lib/desk/patch.mjs";
 import { rhythmView, patchRhythm } from "./lib/desk/rhythm.mjs";
+import { qcFor } from "./lib/desk/qc.mjs";
 import { corrections, itemFixes, find, patchCo } from "../../site/portal/desk/logic.js";
 import { yourNumber, hourOf } from "../../site/portal/desk/money.js";
 import { chairOnly, subscribed, setSeats, CHAIR, baseOf, missing } from "./lib/chair.mjs";
@@ -111,6 +112,8 @@ export default async (req) => {
     return json({ board, ...(id ? { job: j ? j.rev || 0 : null } : {}), here: here.filter((x) => x.email !== who.email && Date.now() - x.at < 75e3 && seated(c, x.email)).map((x) => ({ who: x.email, job: x.job })) });
   }
   if (route === "job" && !post) { const j = await getJob(c.id, url.searchParams.get("id")); return j ? json({ job: j }) : err("Job not found", 404); }
+  // The check before an estimate goes out. The list it asks from never leaves the server, only the questions this job needs.
+  if (route === "qc" && !post) { const [all, r] = await Promise.all([allJobs(c.id), getRhythm(c.id)]), j = await getJob(c.id, url.searchParams.get("id")); return j ? json(qcFor(j, r.macros, all)) : err("Job not found", 404); }
   if (route === "find" && !post) return json({ hits: find(await allJobs(c.id), String(url.searchParams.get("q") || "").slice(0, 120)) });
   if (route === "run" && !post) {
     const r = await getRun(c.id, url.searchParams.get("id")); if (!r) return err("Not found", 404);
