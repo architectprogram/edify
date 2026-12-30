@@ -9,7 +9,7 @@ export const when = (v) => { const s = str(v, 30); return s && !Number.isNaN(Dat
 export const blankJob = (id, company = "", by = "") => ({ id, createdAt: now(), createdBy: by, name: "", estimator: "", company, walkedAt: "", transcript: "", notes: "", price: "", consent: false, marks: {}, notesFor: {}, edits: {}, added: [], touches: [], replies: [] });
 
 // The parts of a job that are typed as a whole. If someone else saved one since this person opened it, theirs isn't quietly replaced.
-const WHOLE = { transcript: "job walk", mine: "scope you wrote", notes: "notes", handoff: "PM handoff", price: "price", cost: "job cost" };
+const WHOLE = { transcript: "job walk", mine: "scope you wrote", notes: "notes", handoff: "PM handoff", price: "price", cost: "job cost", target: "margin" };
 const plain = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 export function slotsOf(j, p) {
   const out = [], own = (o) => plain([o?.last, o?.first, o?.address, o?.phone, o?.email].join("|"));
@@ -98,12 +98,10 @@ export function applyPatch(j, p) {
   if (p.payment && ["deductible", "held", "change"].includes(p.payment.what) && j.pay?.length && amount(p.payment.amount) > 0) j.pay.at(-1).what = p.payment.what;
   for (const k of ["deductible", "held", "change"]) if (k in p) j[k] = amount(p[k]);
   if ("finishedAt" in p) j.finishedAt = dated(p.finishedAt);
-  // ---------- job costing: the plan as it stood when they signed, every cost since, how far along each trade is, and extra work ----------
+  // ---------- job costing: the margin it is budgeted at, every cost, how far along it is, and extra work ----------
   const trade = (v) => (Object.hasOwn(KEEP, v || "") ? v : ""), signed = (v) => { const t = String(v ?? "").trim(), n = amount(t.replace(/^-/, "")); return n === "" ? "" : t[0] === "-" ? -n : n; }, next = () => (j.count = (j.count || 0) + 1);
-  if ("plan" in p) {
-    if (!p.plan || typeof p.plan !== "object") delete j.plan;
-    else { const rows = {}; for (const [t, r] of Object.entries(p.plan.rows || {})) if (trade(t) && r && typeof r === "object") rows[t] = Object.fromEntries(["labor", "material", "sub"].map((k) => [k, amount(r[k]) || 0])); const typed = p.plan.from === "typed", cost = typed ? amount(p.plan.cost) || 0 : Object.values(rows).reduce((a, r) => a + r.labor + r.material + r.sub, 0); if (cost > 0) j.plan = { at: now(), from: typed ? "typed" : "budget", cost, rows: typed ? {} : rows }; }
-  }
+  // The margin this job is budgeted at. Blank goes back to the company's.
+  if ("target" in p) { const t = String(p.target ?? "").replace(/[%\s]/g, ""), n = Number(t); if (t !== "" && n >= 0 && n <= 90) j.target = Math.round(n * 10) / 10; else if (t === "") delete j.target; }
   if (p.spend && typeof p.spend === "object") {
     const s = p.spend, was = s.id && (j.costs || []).find((c) => c.id === s.id), v = { at: dated(s.at) || was?.at || now().slice(0, 10), trade: trade(s.trade), kind: ["labor", "material", "sub", "other"].includes(s.kind) ? s.kind : "material", amount: signed(s.amount), hours: s.kind === "labor" ? amount(s.hours) : "", who: str(s.who, 60), note: str(s.note, 200), open: !!s.open };
     // A charge off a bank file carries its own mark, so tapping it twice never counts it twice.

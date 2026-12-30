@@ -1,4 +1,4 @@
-// Second Chair: less typing. One line somebody would say out loud, turned into a cost, a size or a budget.
+// Second Chair: less typing. One line somebody would say out loud, turned into a cost or a size.
 // Plain word matching that runs on their own screen. Nothing in this file is ever sent to the AI, and every guess is shown so it can be fixed.
 import { KEEP, called, tradeOf } from "./logic.js";
 import { payKey } from "./jobcost.js";
@@ -52,28 +52,6 @@ export function sizeFrom(x, d) {
 }
 export const fillRoom = (items, d) => Object.fromEntries(items.map((x) => [x.id, sizeFrom(x, d)]).filter(([, v]) => v));
 
-// ---------- the budget, off a list of totals they paste ----------
-// It keeps one labor and one material number for each trade. The words they pasted aren't kept anywhere.
-const RECAP = [["Insulation", /insulat/i], ["Drywall", /drywall|sheetrock|acoustical/i], ["Paint", /paint/i], ["Tile", /\btile/i], ["Flooring", /floor|carpet|vinyl/i], ["Cabinets", /cabinet/i], ["Countertops", /counter ?top|marble|quartz|granite/i], ["Plumbing", /plumb/i], ["Electrical", /electric|light fixture/i], ["HVAC", /hvac|heat|vent|air cond/i], ["Trim & carpentry", /trim|finish carp|framing|rough carp|\bdoors?\b|window|carpentry|mill ?work/i], ["Cleaning", /clean/i], ["General", /general|demo|content|haul|debris|permit|fees|protect|equipment|labor only|temporary|misc/i]];
-// Two payers in one paste: a line that says "Change order" starts the homeowner's part, and "Insurance" goes back. A credit is a line that says so, or a minus inside the change order.
-export function recap(text, share = () => 0.5, mine = false) {
-  const rows = {}, home = {}, lost = [], halved = new Set(); let head = null, own = mine, saw = mine;
-  for (const raw of String(text || "").split(/\r?\n/)) {
-    const line = raw.trim(); if (!line) continue; const back = line.match(/(?:^|\s)(?:-\$?|\$-|\(\$?)(\d[\d,]*(?:\.\d+)?)\)?(?=\s|$)/), nums = back ? [+back[1].replace(/,/g, "")] : [...line.replace(/\d+(?:\.\d+)?\s*%/g, " ").matchAll(/(?:^|[\s$])(\d[\d,]*(?:\.\d+)?)(?=\s|$)/g)].map((m) => +m[1].replace(/,/g, "")), name = line.replace(/[\d$,.%]+/g, " ").replace(/\s+/g, " ").trim();
-    const t = RECAP.find(([, re]) => re.test(name))?.[0], tot = /\b(sub)?total\b/i.test(name), who = tot || t ? "" : /change ?order|home ?owner|out of pocket|upgrade/i.test(name) ? "own" : /insurance|carrier/i.test(name) ? "ins" : "";
-    if (who) { own = who === "own"; saw ||= own; head = null; continue; }
-    if (!nums.length) { if (/labor/i.test(line) && /material/i.test(line)) head = line.toLowerCase().indexOf("labor") < line.toLowerCase().indexOf("material") ? 0 : 1; continue; }
-    if (!name || /\b(sub)?total\b|overhead|\bprofit|o ?& ?p\b|\btax\b|deductible|depreciation|\bnet\b|\bacv\b|\brcv\b|grand/i.test(name)) continue;
-    if (!t) { lost.push(name.toLowerCase()); continue; }
-    const two = nums.length === 2 || (nums.length === 3 && Math.abs(nums[0] + nums[1] - nums[2]) < 1.5), credit = /\bcredit/i.test(name) || (back && own);
-    if (back && !credit) { lost.push(name.toLowerCase()); continue; }
-    if (credit) { saw = true; (home[t] ||= { labor: 0, material: 0, credit: 0 }).credit += two ? nums[0] + nums[1] : nums.at(-1); continue; }
-    const r = own ? (home[t] ||= { labor: 0, material: 0, credit: 0 }) : (rows[t] ||= { labor: 0, material: 0 });
-    if (two) { r.labor += nums[head === 1 ? 1 : 0]; r.material += nums[head === 1 ? 0 : 1]; } else { const s = share(t), n = nums.at(-1); r.labor += n * (s ?? 0.5); r.material += n * (1 - (s ?? 0.5)); halved.add(t); }
-  }
-  for (const r of [...Object.values(rows), ...Object.values(home)]) for (const k of Object.keys(r)) r[k] = Math.round(r[k]);
-  return { rows, home: saw ? home : null, lost: [...new Set(lost)], split: [...halved] };
-}
 // How they've split a trade before, off their own budgets. Null until there's one to go by.
 export function splitOf(jobs) { const at = {}; for (const j of jobs) for (const [t, r] of Object.entries(j.budget?.rows || {})) { const l = +r.labor || 0, m = +r.material || 0; if (!r.sub && l + m > 0) { (at[t] ||= [0, 0])[0] += l; at[t][1] += l + m; } } return (t) => (at[t] ? at[t][0] / at[t][1] : null); }
 

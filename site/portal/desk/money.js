@@ -1,10 +1,9 @@
-// Second Chair: the bottom line. What a price really leaves once the overhead is paid. Plain arithmetic on numbers a person typed.
+// Second Chair: the job's budget, which is one number, and what a price really leaves the company once the overhead is paid. Plain arithmetic on numbers a person typed.
 // Nothing in this file is ever sent to the AI, put on a PDF, or shown to another company.
-import { shapeCo, budget, localDay } from "./logic.js";
+import { shapeCo, byTrade, localDay, KEEP } from "./logic.js";
 
 // Costs that hide. Each one is either in the cost of every job, in the overhead, or in neither, and the floor is wrong until we know which.
 export const HIDES = [["owner", "Your own pay"], ["boss", "Supervisors and project managers"], ["trucks", "Trucks and gas"], ["gear", "Equipment, like drying gear"], ["taxes", "Payroll tax and workers' comp on the crew"]];
-const usdOf = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
 
 // Overhead share = a year of overhead / a year of sales. Everything else comes from that one number.
 // null until there's enough to say it. On an estimator's own sign-in only the share arrives, never the totals behind it.
@@ -35,29 +34,48 @@ export const upTo = (n) => Math.ceil(n - 1e-6);
 export const lossType = (j) => j.numbers?.lossType || j.people?.lossType || "";
 // Who pays decides what to do about a bad number. Insurance work is a guess until they say so.
 export const payerOf = (j) => j.pays || (lossType(j) === "Other" ? "homeowner" : lossType(j) ? "insurance" : "");
-export const over = (co, k) => { const n = +(co?.run || {})[k]; return Number.isFinite(n) ? n / 100 : 0; };
 
-// What a job is planned to cost, before anything they've learned about running over. A budget with trades still empty isn't a cost yet.
-export function planOf(j, co) {
-  if (+j.cost > 0) return { cost: +j.cost, from: "typed", labor: 0, material: 0, sub: 0, open: 0 };
-  const b = budget(j, co), R = j.budget?.rows || {}, zero = (r) => ["labor", "material", "bid"].some((k) => R[r.trade]?.[k] === 0), open = b.rows.filter((r) => !r.set && !zero(r)), own = b.rows.filter((r) => !r.sub), sum = (rs, f) => rs.reduce((a, r) => a + f(r), 0);
-  return { cost: b.set && !open.length ? b.cost : 0, from: b.set ? "budget" : "", labor: sum(own, (r) => r.pay), material: sum(own, (r) => r.buy), sub: sum(b.rows.filter((r) => r.sub), (r) => r.cost), open: b.set ? open.length : 0, price: b.price };
-}
 // Extra work: a change the homeowner signs for, or a supplement the insurance company approves. It doesn't count until somebody has said yes.
 export function extrasOf(j) { const o = { price: 0, cost: 0, waiting: 0, count: 0, open: 0 }; for (const x of j.extras || []) if (x.state === "yes") { o.price += +x.price || 0; o.cost += +x.cost || 0; o.count++; } else if (x.state !== "no") { o.waiting += +x.price || 0; o.open++; } return o; }
 // What they'll pay in all: the price they signed, plus the extras they signed.
 export const fullPrice = (j) => (+j.price > 0 ? Math.max(0, +j.price + extrasOf(j).price) : 0);
-// Sales tax comes in with the price and goes right back out, so it never counts as money made. Only known when the final scope said how much.
-export const workPrice = (j) => Math.max(0, fullPrice(j) - (+j.tax || 0));
 export const KINDS = { labor: "Crew", material: "Material", sub: "Sub", other: "Other" };
 export const spentOn = (costs) => (costs || []).reduce((a, c) => { const n = +c.amount || 0; a[c.kind] += n; a.all += n; a.hours += +c.hours || 0; if (c.open) a.open += n; return a; }, { labor: 0, material: 0, sub: 0, other: 0, all: 0, hours: 0, open: 0 });
-export function bottom(j, co) {
-  const n = yourNumber(co), p = planOf(j, co), b = budget(j, co), price = workPrice(j) || (b.set && !p.open ? b.price : 0), c = shapeCo(co);
-  const extra = !p.cost ? 0 : p.from === "typed" ? p.cost * over(c, "all") : p.labor * over(c, "labor") + p.material * over(c, "material") + p.sub * over(c, "sub"), done = doneOf(j), cost = done ? done.cost : p.cost + extra;
-  const o = { n, price, cost, margin: price && cost ? marginOf(price, cost) : null, least: c.least, goal: c.target, plan: p, extra: done ? 0 : extra, done, payer: payerOf(j), off: p.from === "budget" && !p.open && +j.price > 0 && Math.abs(b.price - (j.price - (+j.tax || 0))) > j.price * 0.1 ? b.price : 0 };
-  if (!n || !cost) return { ...o, left: null, state: !n ? "number" : "cost", floor: cost ? floorOf(cost, n) : null, target: cost ? targetOf(cost, n) : null };
-  const left = price ? leftOf(price, cost, n) : null;
-  return { ...o, left, floor: floorOf(cost, n), target: targetOf(cost, n), overhead: price * n.share, markup: price ? markupOf(price, cost) : null, state: left === null ? "price" : left < -0.5 ? "loss" : left < price * n.want - 0.5 ? "thin" : "good" };
+
+// ---------- the budget: one number ----------
+// The whole estimate, times what's left after the margin they want. At 43%, a job can cost 57 cents of every dollar in the estimate.
+// Every screen, page and check reads it from here, so there is never a second one. Approved extras are in the estimate total, so they're budgeted at the same percentage.
+// Sales tax stays in the total, because the material receipts it's measured against have tax on them too.
+export const goalOf = (j, co) => (Number.isFinite(j.target) ? j.target : shapeCo(co).target);
+export function budgetOf(j, co) {
+  const goal = goalOf(j, co), X = extrasOf(j), total = +j.price > 0 ? fullPrice(j) : Math.max(0, byTrade(j, co).price + X.price), budget = Math.round((total * (100 - goal)) / 100);
+  return { total, goal, pct: Math.round((100 - goal) * 10) / 10, budget, keep: Math.round(total) - budget, extras: X.price, least: shapeCo(co).least };
+}
+// What to offer each crew or sub: the trade's labor in the estimate, less the share they keep on that trade. Material is what's left to buy it with.
+// These come off the one budget, they never make a second one. left is what the budget still has after every offer, and it can be negative.
+export function offersOf(j, co) {
+  const c = shapeCo(co), { budget } = budgetOf(j, co), R = j.budget?.rows || {}, rows = [];
+  for (const trade of Object.keys(KEEP)) {
+    const r = R[trade]; if (!r) continue;
+    // A credit takes its work off, labor and material alike, by how the trade splits.
+    const h = r.home || {}, l = (+r.labor || 0) + (+h.labor || 0), m = (+r.material || 0) + (+h.material || 0), on = l + m ? Math.max(0, 1 - (+h.credit || 0) / (l + m)) : 0, labor = Math.round(l * on), material = Math.round(m * on);
+    if (labor || material) rows.push({ trade, labor, material, keep: c.keep[trade], offer: Math.round((labor * (100 - c.keep[trade])) / 100), buy: Math.round((material * (100 - c.material)) / 100) });
+  }
+  const material = rows.reduce((a, r) => a + r.material, 0), buy = rows.reduce((a, r) => a + r.buy, 0), all = rows.reduce((a, r) => a + r.offer, buy);
+  return { rows, material, keep: c.material, buy, all, left: budget - all };
+}
+
+// The live tracker: every bucket's budget, what's gone out of it, and what's left. A sub is paid out of the trade's labor.
+// Every cost lands in exactly one row, so the rows always add up to what was spent, and the budgets plus spare add up to the one budget.
+export function bucketsOf(j, co) {
+  const T = offersOf(j, co), B = budgetOf(j, co), group = (kinds, key) => {
+    const rows = new Map(T.rows.filter((r) => r[key]).map((r) => [r.trade, { trade: r.trade, budget: r[key], spent: 0 }]));
+    for (const c of j.costs || []) if (kinds.includes(c.kind)) { const t = c.trade || ""; if (!rows.has(t)) rows.set(t, { trade: t, budget: 0, spent: 0 }); rows.get(t).spent += +c.amount || 0; }
+    const at = Object.keys(KEEP), all = [...rows.values()].sort((a, b) => (a.trade ? at.indexOf(a.trade) : 99) - (b.trade ? at.indexOf(b.trade) : 99)).map((r) => ({ ...r, left: r.budget - r.spent }));
+    return { rows: all, budget: all.reduce((a, r) => a + r.budget, 0), spent: all.reduce((a, r) => a + r.spent, 0) };
+  };
+  const labor = group(["labor", "sub"], "offer"), material = group(["material"], "buy"), other = (j.costs || []).reduce((a, c) => a + (c.kind === "other" ? +c.amount || 0 : 0), 0);
+  return { labor, material, other, spare: T.rows.length ? B.budget - labor.budget - material.budget : 0, set: T.rows.length > 0, spent: labor.spent + material.spent + other };
 }
 
 // ---------- closing a job: what it really cost ----------
@@ -65,27 +83,17 @@ export function bottom(j, co) {
 export const doneOf = (j) => { let d = j.done; if (!d) return null; if (d.log) { const s = spentOn(j.costs); d = { ...d, labor: s.labor, material: s.material, sub: s.sub, other: s.other, hours: s.hours || "" }; } const parts = ["labor", "material", "sub", "other"].map((k) => +d[k] || 0), cost = parts.reduce((a, x) => a + x, 0); return cost > 0 ? { ...d, cost } : null; };
 // An hour of crew: the wage plus what rides along with it. Never an estimator's pay.
 export const hourOf = (co) => { const b = co?.books || {}; return +b.hour > 0 ? +b.hour : +b.wage > 0 ? +b.wage * (1 + (+b.burden || 0) / 100) : null; };
-const PARTS = [["labor", "Labor"], ["material", "Material"], ["sub", "Subs"]];
-export function missBy(j, k) { const d = doneOf(j), p = d?.plan; if (!p) return null; const was = k === "all" ? +p.cost : +p[k], is = k === "all" ? d.cost : +d[k] || 0; return was > 0 ? (is / was - 1) * 100 : null; }
+// How far a finished job landed from its budget, in percent.
+export function missBy(j) { const d = doneOf(j), was = +d?.plan?.cost || 0; return was > 0 ? (d.cost / was - 1) * 100 : null; }
 const lately = (jobs) => jobs.filter(doneOf).sort((a, b) => String(a.done.at).localeCompare(String(b.done.at)));
-// Three jobs running the same way isn't luck. The middle one of the three is what it asks to plan on, so one bad job can't set it.
+// Three jobs missing the same way isn't luck. It gets said once, and the budget never moves on its own. The middle one is the number, so one bad job can't set it.
 export const THREE = 3;
 export function runovers(jobs, co) {
-  const all = lately(jobs), out = [];
-  for (const [k, name] of [...PARTS, ["all", "The whole job"]]) {
-    const xs = all.map((j) => ({ j, v: missBy(j, k) })).filter((x) => x.v !== null && (k !== "all" || x.j.done.plan.from === "typed")), last = xs.slice(-THREE); if (last.length < THREE) continue;
-    const now = over(co, k) * 100, gaps = last.map((x) => x.v - now), mid = [...last].sort((a, b) => a.v - b.v)[1].v; if (!(gaps.every((g) => g >= 3) || gaps.every((g) => g <= -3)) || Math.abs(mid - now) < 5) continue;
-    const passed = co?.runPass?.[k]; if (passed && xs.length < passed + THREE) continue;
-    out.push({ k, name, pct: Math.max(-50, Math.min(100, Math.round(mid))), n: xs.length, jobs: last.map((x) => ({ id: x.j.id, name: x.j.name, v: Math.round(x.v) })) });
-  }
-  return out;
+  const xs = lately(jobs).map((j) => ({ j, v: missBy(j) })).filter((x) => x.v !== null), last = xs.slice(-THREE), passed = co?.runPass?.all; if (last.length < THREE || (passed && xs.length < passed + THREE)) return [];
+  const mid = [...last].sort((a, b) => a.v - b.v)[1].v; if (!(last.every((x) => x.v >= 3) || last.every((x) => x.v <= -3)) || Math.abs(mid) < 5) return [];
+  return [{ k: "all", pct: Math.round(mid), n: xs.length, jobs: last.map((x) => ({ id: x.j.id, name: x.j.name, v: Math.round(x.v) })) }];
 }
-// What finished jobs like this one really cost, out of every dollar charged.
-export function likeIt(jobs, j = null) {
-  const done = lately(jobs).filter((x) => x.id !== j?.id && +x.price > 0), t = j && lossType(j), same = t ? done.filter((x) => lossType(x) === t) : [], use = (same.length >= 2 ? same : done).slice(-5); if (use.length < 2) return null;
-  const price = use.reduce((a, x) => a + workPrice(x), 0), cost = use.reduce((a, x) => a + doneOf(x).cost, 0); return { n: use.length, type: same.length >= 2 ? t : "", share: cost / price };
-}
-export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = workPrice(j); return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
+export function finished(jobs, co) { const n = yourNumber(co); return lately(jobs).reverse().map((j) => { const d = doneOf(j), price = fullPrice(j); return { j, price, cost: d.cost, left: n && price ? leftOf(price, d.cost, n) : null }; }); }
 
 // ---------- money out: what's owed, by whom, for how long ----------
 export const WHO = { homeowner: "The homeowner", insurance: "The insurance company", mortgage: "The mortgage company" };
@@ -105,20 +113,4 @@ export function moneyOut(jobs, now = new Date()) {
   const rows = jobs.filter((j) => j.outcome === "signed" && +j.price > 0).map((j) => ({ j, ...owed(j, now) })).filter((x) => x.due > 0.5 && (x.billed || x.late)).sort((a, b) => (b.days ?? 1e4) - (a.days ?? 1e4) || b.due - a.due);
   const paid = jobs.filter((j) => j.billedAt && +j.price > 0 && j.pay?.length && owed(j, now).due <= 0.5).map((j) => { const last = [...j.pay].map((p) => p.at).sort().at(-1); return Math.max(0, dayNo(last) - dayNo(j.billedAt)); });
   return { rows, total: rows.reduce((a, x) => a + x.due, 0), oldest: Math.max(0, ...rows.map((x) => x.days || 0)), unbilled: rows.filter((x) => x.late), days: paid.length ? Math.round(paid.reduce((a, x) => a + x, 0) / paid.length) : null, paid: paid.length };
-}
-
-// ---------- the words ----------
-// The one line under a price. It never says to raise an insurance price: the scope sets that, so the fix is missed work or a cheaper way to do it.
-export function verdict(B, j) {
-  const usd = usdOf, up = (n) => (n ? usd(upTo(n)) : "");
-  // Under the lowest margin they take. The way out always aims at the margin they want, not at the floor.
-  const signedOn = j.outcome === "signed", under = !B.done && B.state !== "loss" && B.margin !== null && B.margin < B.least - 0.05, need = B.cost / (1 - B.goal / 100), cut = B.cost - B.price * (1 - B.goal / 100);
-  if (under) return { tone: "loss", head: `${Math.round(B.margin * 10) / 10}% margin, under your ${B.least}% floor`, text: `Take ${usd(cut)} out of the cost to get to ${B.goal}%${B.payer === "insurance" ? ", or look for work that got missed" : signedOn ? "" : `, or price it at ${up(need)}`}.` };
-  if (B.state === "number") return B.price ? { tone: "ask", head: "Is that a safe price?", text: "Give me three numbers from last year and I'll tell you on every job." } : null;
-  if (B.state === "cost") return B.price || B.plan.open ? { tone: "ask", head: "What will this one cost you?", text: B.plan.open ? `${B.plan.open} ${B.plan.open === 1 ? "trade has" : "trades have"} no number in the budget yet.` : "I'll tell you what's left after your overhead." } : null;
-  if (B.state === "price") return { tone: "ask", head: `Don't go under ${up(B.floor) || "your costs"}`, text: "That's what it takes to pay for the job and its share of your overhead." };
-  if (B.done) return B.left < -0.5 ? { tone: "loss", head: `This one lost ${usd(-B.left)}`, text: "That's after the job costs and its share of your overhead." } : { tone: "good", head: `You kept ${usd(B.left)}`, text: "That's after the job costs and its share of your overhead." };
-  const ins = B.payer === "insurance", signed = j.outcome === "signed";
-  if (B.state === "loss") return { tone: "loss", head: signed ? `This one is set to lose ${usd(-B.left)}` : "Don't sign that yet", text: `${signed ? "" : `You'd lose ${usd(-B.left)} at this price. `}${B.floor ? `It takes ${up(B.floor)} to break even. ` : ""}${ins ? "Look for work that got missed, or a cheaper way to do it." : signed ? "Get the cost down before you start." : ""}`.trim() };
-  return { tone: B.state, head: `You keep ${usd(B.left)}`, text: `After overhead. ${B.state === "thin" ? `Short of the ${Math.round(B.n.want * 1000) / 10}% you want.` : `Your floor on this one is ${up(B.floor)}.`}` };
 }

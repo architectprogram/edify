@@ -26,7 +26,7 @@ before(() => { globalThis.fetch = async (url, o = {}) => {
 }; });
 after(() => { globalThis.fetch = real; });
 const post = (path, body) => chair(new Request("http://localhost/api/chair/" + path, { method: "POST", headers: { "x-edify": "1" }, body: JSON.stringify(body) }), { ip: "203.0.113.9" });
-const form = { name: "Dana Reyes", company: "Reyes Restoration", email: "Dana@Reyes.test", phone: "555-0100", agree: true, terms: C.CHAIR.terms };
+const form = { name: "Dana Reyes", company: "Reyes Restoration", email: "Dana@Reyes.test", phone: "555-0100", agree: true, terms: C.CHAIR.terms, base: 499 };
 const hook = (type, object) => { const body = JSON.stringify({ type, data: { object } }), t = Math.floor(Date.now() / 1000); return handler({ httpMethod: "POST", body, headers: { "stripe-signature": `t=${t},v1=${crypto.createHmac("sha256", "whsec_t").update(`${t}.${body}`).digest("hex")}` } }); };
 const cookie = (email) => ({ cookie: `${COOKIE}=${signToken({ email, role: "client", purpose: "session", ttlSeconds: 600 })}`, "x-edify": "1" });
 const home = (email) => desk(new Request("http://localhost/api/desk/home", { headers: cookie(email) })).then((r) => r.json());
@@ -77,8 +77,19 @@ test("canceling keeps the month they paid for, then shuts off, and they can come
 });
 test("a program client who subscribes keeps their account, and gets the 30 days back if they stop", async () => {
   const { client } = await L.createClient({ email: "pro@x.test", name: "Pro", company: "Pro Co" }); client.deposit.paid = true; client.desk = { on: true, plan: "program", until: "2999-01-01" }; await L.saveClient(client);
-  await buy("sub_p", { ...form, email: "pro@x.test" }); let c = await L.getClient(client.id); assert.equal(c.desk.plan, "monthly"); assert.equal(C.chairOnly(c), false); assert.equal(c.company, "Pro Co"); assert.equal(calls.filter((x) => x.p === "/checkout/sessions").at(-1).b["line_items[0][price]"], "price_pro", "the program price"); assert.equal(calls.find((x) => x.p === "/checkout/sessions").b["line_items[0][price]"], "price_1");
+  await buy("sub_p", { ...form, email: "pro@x.test", base: 299, starts: C.firstCharge(client) }); let c = await L.getClient(client.id); assert.equal(c.desk.plan, "monthly"); assert.equal(C.chairOnly(c), false); assert.equal(c.company, "Pro Co"); assert.equal(calls.filter((x) => x.p === "/checkout/sessions").at(-1).b["line_items[0][price]"], "price_pro", "the program price"); assert.equal(calls.find((x) => x.p === "/checkout/sessions").b["line_items[0][price]"], "price_1");
   subs.sub_p.status = "canceled"; await hook("customer.subscription.deleted", { id: "sub_p" }); c = await L.getClient(client.id); assert.equal(c.desk.plan, "program"); assert.equal(c.desk.on, true);
+});
+test("the 30 days are never billed: signing up early starts the charge the morning after Day 30", async () => {
+  const at = Date.parse("2027-01-10T18:00:00Z"), on = (until, plan = "program") => C.firstCharge({ desk: { on: true, plan, until } }, at);
+  assert.equal(on("2027-01-20"), Date.parse("2027-01-21T12:00:00Z") / 1000); assert.equal(on("2027-01-11"), null, "too close for Stripe, so it charges today"); assert.equal(on("2027-01-01"), null); assert.equal(on("2027-01-20", "monthly"), null); assert.equal(C.firstCharge(null, at), null);
+  const { client } = await L.createClient({ email: "soon@x.test", name: "Soon", company: "Soon Co" }); client.deposit.paid = true; client.desk = { on: true, plan: "program", until: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10) }; await L.saveClient(client);
+  const starts = C.firstCharge(client), s = await (await chair(new Request("http://localhost/api/chair/status", { headers: cookie("soon@x.test") }))).json(); assert.equal(s.base, 299); assert.equal(s.starts, starts);
+  assert.equal((await post("signup", { ...form, email: "soon@x.test", base: 299, starts })).status, 200); assert.equal(calls.at(-1).b["subscription_data[trial_end]"], String(starts));
+  await post("signup", { ...form, email: "new@x.test" }); assert.equal(calls.at(-1).b["subscription_data[trial_end]"], undefined);
+});
+test("nobody pays a price or a date the page didn't show them", async () => {
+  const n = calls.length, r = await post("signup", { ...form, email: "soon@x.test" }), d = await r.json(); assert.equal(r.status, 409); assert.equal(d.base, 299); assert.ok(d.starts); assert.equal((await post("signup", { ...form, email: "stranger@x.test", base: 299 })).status, 409); assert.equal(calls.length, n, "Stripe is never asked");
 });
 test("if the welcome email fails, Stripe tries again and they still get one", async () => {
   mailDown = true; assert.equal((await buy("sub_m", { ...form, email: "mail@x.test" })).statusCode, 500); mailDown = false;

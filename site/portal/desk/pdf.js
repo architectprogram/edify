@@ -15,7 +15,7 @@ export function wrap(s, size, bold, max) {
 }
 const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
 
-// d: { company, contact, color, ink, title, meta, blocks: [[heading, ...rows]], budget: { head, rows, total } | null, sign: [who signs] | null, logo: { data (JPEG bytes as a binary string), w, h } | null }
+// d: { company, contact, color, ink, title, meta, blocks: [[heading, ...rows]], sign: [who signs] | null, logo: { data (JPEG bytes as a binary string), w, h } | null }
 export function handoffPdf(d) {
   const L = 48, R = 564, IN = 178, BOTTOM = 56, pages = []; let c = "", y = 0;
   const DARK = "#10161B", GRAY = "#56646E", LINE = "#CBD3D8";
@@ -38,13 +38,6 @@ export function handoffPdf(d) {
     const top = y, on = pages.length;
     all.forEach((ls, i) => { room(ls.length * 14); if (num) text(String(i + 1), IN, y, 10.5, { bold: true, color: d.ink }); else c += `${rgb(d.ink)} rg ${IN} ${(y + 2.2).toFixed(2)} 3 3 re f\n`; for (const l of ls) { text(l, IN + 16, y, 10.5); y -= 14; } y -= 3; });
     if (on === pages.length) y = Math.min(y, top - hs.length * 14); y -= 5;
-  }
-  if (d.budget) {
-    const X = [L, 330, 447, R], b = d.budget; room(66 + Math.min(b.rows.length, 4) * 19); rule(y); y -= 18; text("What each trade can cost", L, y, 11, { bold: true, color: d.ink }); y -= 22;
-    const row = (r, o) => r.forEach((s, i) => s && text(s, X[i], y, o?.size || 10.5, { right: i > 0, ...o }));
-    row(b.head, { color: GRAY, size: 9.5 }); y -= 7;
-    for (const r of b.rows) { room(22); rule(y); y -= 14; row(r); y -= 6; }
-    room(24); rule(y, DARK, 1); y -= 15; row(b.total, { bold: true });
   }
   // Lines to sign on, kept together on one page.
   if (d.sign) { room(40 + d.sign.length * 58); y -= 14; for (const who of d.sign) { y -= 34; rule(y, DARK, 0.8); c += `1 1 1 RG 3 w 400 ${y.toFixed(2)} m 424 ${y.toFixed(2)} l S\n`; y -= 14; text(who, L, y, 9.5, { color: GRAY }); text("Date", 424, y, 9.5, { color: GRAY }); y -= 10; } }

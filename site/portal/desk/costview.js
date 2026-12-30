@@ -1,7 +1,7 @@
 // Second Chair: the screens for a signed job's money (Job costs, Getting paid) and the week's money check. The math is jobcost.js and money.js. Clicks are handled in desk.js.
-import { KEEP, localDay, shapeCo } from "./logic.js";
-import { WHO, KINDS, bottom, planOf, owed, hourOf, doneOf, upTo, verdict, floorOf, payerOf, yourNumber, marginOf } from "./money.js";
-import { ALONG, JOBWIDE, live, drift, reason, week, isLive, payKey } from "./jobcost.js";
+import { KEEP, localDay } from "./logic.js";
+import { WHO, KINDS, owed, hourOf, doneOf, payerOf, marginOf, budgetOf, offersOf, bucketsOf } from "./money.js";
+import { ALONG, JOBWIDE, live, reason, week, isLive, payKey } from "./jobcost.js";
 import { guessStore, notJob } from "./quick.js";
 
 export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars }) {
@@ -9,92 +9,94 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
   const cash = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const seg = (what, now, all, act) => `<div class="seg" role="group" aria-label="${what}">${all.map(([k, t]) => `<button type="button" data-do="${act}" data-v="${k}" aria-pressed="${now === k}">${t}</button>`).join("")}</div>`;
 
-  // ---------- one line about where a live job is headed ----------
-  function said(L, j) {
-    if (L.done) return verdict(bottom(j, L.co), j);
-    const why = reason(L), gap = L.hoped !== null && L.left !== null ? L.hoped - L.left : 0;
-    if (!L.base) return { tone: "ask", head: L.spent.all ? `${usd(L.spent.all)} spent so far` : "What did you plan on spending?", text: "Give me the budget and I'll hold every cost up against it." };
-    if (L.left === null) return { tone: "ask", head: `Headed for ${usd(L.headed)} in cost`, text: `${why || `You planned on ${usd(L.planned)}.`} ${L.price ? "Put your overhead in and I'll tell you what's left." : "Put the price on it and I'll tell you what's left."}` };
-    const lose = L.left < -0.5, head = lose ? `Headed to lose ${usd(-L.left)}` : `Headed to keep ${usd(L.left)}`;
-    const text = !L.spent.all ? "That's the plan, after overhead. Put costs in as they land and I'll keep it honest." : why ? `${why}${gap > 0.5 ? ` You planned on ${L.hoped < 0 ? `losing ${usd(-L.hoped)}` : `keeping ${usd(L.hoped)}`}.` : ""}` : gap < -0.5 ? `That's ${usd(-gap)} better than you planned.` : "After overhead. Every trade is inside its number.";
-    const least = shapeCo(L.co).least, low = !lose && L.margin !== null && L.margin < least - 0.05;
-    return { tone: lose ? "loss" : low || L.bad.length ? "thin" : "good", head, text: low ? `${text} That's a ${pct(L.margin)} margin, under your ${least}% floor.` : text };
+  // ---------- the budget: one number, and what's been spent of it ----------
+  const deg = (n) => `${Math.round(n * 10) / 10}%`;
+  const from = (B) => `${deg(B.pct)} of the ${usd(B.total)} estimate`;
+  function said(L) {
+    if (!L.budget) return { tone: "ask", head: L.used ? `${usd(L.used)} spent so far` : "What's the estimate total?", text: "Put it in and you've got your budget." };
+    const low = L.margin < L.least - 0.05, m = `That leaves a ${deg(L.margin)} margin${low ? `, under your ${L.least}% floor` : ` against your ${deg(L.goal)}`}.`;
+    if (L.done || L.finished) return { tone: L.over > 0.5 ? "loss" : "good", head: L.over > 0.5 ? `Went ${usd(L.over)} over budget` : L.left > 0.5 ? `Came in ${usd(L.left)} under budget` : "Came in right on budget", text: `${usd(L.used)} spent of ${usd(L.budget)}. ${m}` };
+    if (L.over > 0.5) return { tone: "loss", head: `${usd(L.over)} over budget`, text: `${usd(L.used)} spent of ${usd(L.budget)}. ${m}` };
+    return { tone: L.behind ? "thin" : "good", head: L.used ? `${usd(L.left)} left to spend` : `${usd(L.budget)} to spend`, text: L.used ? `${usd(L.used)} spent of your ${usd(L.budget)} budget. ${reason(L)}`.trim() : `${from(L)}.` };
   }
-  const less = (n) => (Math.abs(n) < 0.5 ? "$0" : n < 0 ? "+" + usd(-n) : "-" + usd(n));
-  const look = (j, co) => Object.assign(live(j, co), { co, later: new Set((j.extras || []).map((x) => x.src).filter(Boolean)) });
-  const card = (j, co) => { const v = said(look(j, co), j); return v ? `<button class="keepline ${v.tone}" data-do="tab" data-v="costs"><b>${esc(v.head)}</b><span>${esc(v.text)}</span></button>` : ""; };
-  const answer = (L, j) => { const v = said(L, j); return `<div class="verdict ${v.tone}"><h2>${esc(v.head)}</h2><p class="lead">${esc(v.text)}</p></div>`; };
-  // How the number was worked out. Folded away, because most days they only need the answer.
-  const math = (L) => `<dl class="stats sum">${L.price ? line(L.X.count ? `Price, with ${plural(L.X.count, "extra")} they signed` : "Price, before tax", usd(L.price)) : ""}${L.done ? line("What it really cost", "-" + usd(L.headed)) : line("Spent so far", less(L.spent.all)) + line("Still to spend", less(L.togo))}${L.left !== null ? line(`Its share of overhead, ${pct(L.n.share * 100)}`, "-" + usd(L.share)) + line(L.done ? "What's left" : "What you're headed for", usd(L.left), "total") : ""}</dl>
-      ${L.margin !== null && L.signedAt !== null ? `<p class="lead">A ${pct(L.margin)} margin before overhead. You planned on ${pct(L.signedAt)}.</p>` : ""}${!L.done && L.extra > 0.5 ? `<p class="mute">I put ${usd(L.extra)} on it because your jobs usually run over.</p>` : ""}`;
+  const look = (j, co) => Object.assign(live(j, co), { later: new Set((j.extras || []).map((x) => x.src).filter(Boolean)) });
+  // What's spent, against the budget. The notch is the budget.
+  const bar = (L) => { const top = Math.max(L.budget, L.used, 1), w = (n) => Math.max(0, Math.min(100, (n / top) * 100)).toFixed(1) + "%"; return `<div class="whole ${L.over > 0.5 ? "over" : ""}"><i class="bar" aria-hidden="true" style="--s:${w(Math.min(L.used, L.budget))};--x:${w(L.used)};--h:${w(L.headed)};--p:${w(L.budget)}"></i><p><span>${usd(L.used)} spent</span><span>${usd(L.budget)} budget</span></p></div>`; };
+  const card = (j, co) => { const v = said(live(j, co)); return `<button class="keepline main ${v.tone}" data-do="tab" data-v="costs"><b>${esc(v.head)}</b><span>${esc(v.text)}</span></button>`; };
+  const answer = (L) => { const v = said(L); return `<div class="verdict ${v.tone}"><h2>${esc(v.head)}</h2><p class="lead">${esc(v.text)}</p></div>`; };
+  // The two things that make the budget. In front until there's a budget, then folded away.
+  const setup = (j, co) => { const B = budgetOf(j, co); return `<div class="form"><div class="row">${dollars("b-total", "Estimate total", j.price || (B.total ? Math.round(B.total) : ""), "$")}<label>Margin you want on this job<span class="pc"><input id="b-goal" inputmode="decimal" value="${B.goal}" autocomplete="off"></span></label></div>${j.tax ? '<p class="mute">Sales tax is in the total, because it\'s on your material receipts too.</p>' : ""}<div class="acts"><a class="text" href="#setup" data-open="shares">Change your trade percentages</a>${B.budget ? '<button type="button" class="text" data-do="pdf" data-v="budget">Budget as a PDF</button>' : ""}</div></div>`; };
+  // Budgeted, spent, left: a row for every trade, labor first, then material.
+  function tracker(j, co, L) {
+    const K = bucketsOf(j, co), n = (x) => cash(Math.round(x)).replace("-$0", "$0"), left = (b, s) => { const x = Math.round(b) - Math.round(s); return !L.budget ? "" : x < 0 ? `<b class="warm">${n(-x)} over</b>` : `<b>${n(x)}</b>`; };
+    const row = (t, b, s, cls = "", on = b) => `<tr class="${cls}"><th scope="row">${t}</th><td>${on || L.budget ? n(b) : ""}</td><td>${n(s)}</td><td>${left(b, s)}</td></tr>`;
+    const part = (title, g) => (g.rows.length ? `<tbody><tr class="cap"><th colspan="4" scope="rowgroup">${title}</th></tr>${g.rows.map((r) => row(esc(r.trade || "No trade picked"), r.budget, r.spent)).join("")}${row(`All ${title.toLowerCase()}`, g.budget, g.spent, "sub")}</tbody>` : "");
+    if (!K.set && !K.spent) return L.budget ? '<p class="mute">Drop in the approved scope and every trade gets its own budget here.</p>' : "";
+    return `<section class="sect buckets"><table><thead><tr><th scope="col"><span class="sr">Trade</span></th><th scope="col">Budgeted</th><th scope="col">Spent</th><th scope="col">Left</th></tr></thead>${part("Labor", K.labor)}${part("Material", K.material)}<tbody>${K.other || K.spare > 0.5 ? row(K.set ? "Sales tax and surprises" : "Everything else", Math.max(0, K.spare), K.other, "sub") : ""}${row("The whole job", L.budget, L.used, "total")}</tbody></table>
+      ${K.spare < -0.5 && L.budget ? `<p class="nosay">The trade budgets add up to ${usd(-K.spare)} more than this job can cost at ${deg(L.goal)}. Offer a little less somewhere.</p>` : ""}${K.set && j.final && !j.final.parts ? '<p class="mute">Your scope doesn\'t say how much is labor, so I guessed. Drop in the report with labor and material on the Final scope tab and these are exact.</p>' : ""}</section>`;
+  }
   // The one box. They say it the way they'd say it out loud.
   const tellBox = (at, hint) => `<form class="tell" data-tell><input id="t-say" value="${esc(at.saying || "")}" placeholder="${esc(hint)}" aria-label="What did you spend, and on what?" autocomplete="off" enterkeyhint="done" maxlength="200">${at.mic ? `<button type="button" class="ear" data-do="ear" aria-label="Say it out loud"><svg viewBox="0 0 20 24" width="18" height="22" aria-hidden="true"><path d="M10 1a4 4 0 0 0-4 4v6a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4zM2.5 10v1a7.5 7.5 0 0 0 15 0v-1M10 18.5V23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ""}<button class="go">Add</button></form>${at.whose?.length ? `<div class="opts whose"><p class="lead">Which job?</p>${at.whose.slice(0, 8).map((j, i) => `<button data-key="${i + 1}" data-do="whose" data-id="${j.id}">${esc(j.name || "No name yet")}</button>`).join("")}</div>` : ""}${at.wage ? `<form class="tell wage" data-wage><label for="t-wage">What does an hour of crew cost you, with taxes and comp on top? I only ask once.</label><input id="t-wage" inputmode="decimal" placeholder="$" autocomplete="off"><button class="go">Save it</button></form>` : ""}`;
-  // What it just did with that line, and the one guess worth checking.
-  const receipt = (c, j, L, named) => (!c ? "" : `<div class="did" role="status"><p><b>${cash(c.amount)}</b> ${esc([c.hours ? plural(c.hours, "hour") : "", c.who].filter(Boolean).join(", ") || KINDS[c.kind])}${named ? `, on ${esc(j.name)}` : ""}</p>${L.whole && L.base ? "" : `<select data-fixtrade="${c.id}" data-job="${j.id}" aria-label="Which trade">${c.trade ? "" : '<option value="">Which trade?</option>'}${trades(L, c.trade)}</select>`}<button class="text" data-do="undo" data-id="${c.id}" data-job="${j.id}">Undo</button></div>`);
+  // What it just did with that line.
+  const receipt = (c, j, L, named) => (!c ? "" : `<div class="did" role="status"><p><b>${cash(c.amount)}</b> ${esc([c.hours ? plural(c.hours, "hour") : "", c.who].filter(Boolean).join(", ") || KINDS[c.kind])}${c.trade ? ` for ${esc(c.trade.toLowerCase().replace("hvac", "HVAC"))}` : ""}${named ? `, on ${esc(j.name)}` : ""}</p><button class="text" data-do="undo" data-id="${c.id}" data-job="${j.id}">Undo</button></div>`);
 
-  // ---------- job costs ----------
-  const trades = (L, now) => { const mine = L.rows.map((r) => r.trade).filter((t) => t !== JOBWIDE), rest = Object.keys(KEEP).filter((t) => !mine.includes(t)), o = (t) => `<option ${t === now ? "selected" : ""}>${esc(t)}</option>`; return mine.length ? `<optgroup label="On this job">${mine.map(o).join("")}</optgroup><optgroup label="Everything else">${rest.map(o).join("")}</optgroup>` : rest.map(o).join(""); };
-  function spendForm(L, co, was, c = {}) {
-    const hour = hourOf(co), kind = c.kind || "material", neg = c.amount < 0;
-    return `<form class="form spend" data-spend data-id="${c.id || ""}" data-kind="${kind}">${seg("What kind of cost", kind, Object.entries(KINDS), "kind")}
-      <div class="row three"><label class="hrs" ${kind === "labor" && hour ? "" : "hidden"}>Crew hours<input id="s-hours" inputmode="decimal" value="${esc(val(c.hours))}" autocomplete="off"></label><label class="amt-in" ${kind === "labor" && hour && !(c.id && !c.hours) ? "hidden" : ""}>How much<input id="s-amount" inputmode="text" value="${c.id ? esc((neg ? "-" : "") + val(Math.abs(c.amount))) : ""}" placeholder="$" autocomplete="off"></label>
-      ${L.whole && L.base ? "" : `<label>Trade<select id="s-trade">${trades(L, c.trade || was.trade || "")}</select></label>`}<label>${kind === "labor" ? "Who" : "Paid to"}<input id="s-who" value="${esc(c.who || "")}" maxlength="60" autocomplete="off"></label></div>
-      <div class="row spend-end"><label>On<input type="date" id="s-at" value="${esc(c.at || was.at || localDay())}" max="${localDay()}"></label><label class="tick"><input type="checkbox" id="s-open" ${c.open ? "checked" : ""}><span>Not paid yet</span></label><button class="go">${c.id ? "Save it" : "Add it"}</button></div>
-      ${hour ? `<p class="mute hrs" ${kind === "labor" ? "" : "hidden"}>An hour of crew costs you $${hour.toFixed(2)}, so hours are all I need.</p>` : ""}${c.id ? `<div class="acts"><button type="button" class="text" data-do="stopedit">Never mind</button><button type="button" class="text" data-do="dropspend" data-id="${c.id}">Take it off</button></div>` : ""}</form>`;
+  // ---------- the job's money ----------
+  const tradeAsk = (k) => (k === "material" ? "Material for" : k === "labor" ? "Labor for" : "For");
+  // Labor or material, which trade, how much. Everything else about it can wait.
+  function spendForm(j, co, was, c = {}) {
+    const kind = c.kind || was.kind || "labor", now = c.id ? c.trade || "" : "", mine = offersOf(j, co).rows.map((r) => r.trade), all = [...mine, ...Object.keys(KEEP).filter((t) => !mine.includes(t))], kinds = [["labor", "Labor"], ["material", "Material"], ...(["sub", "other"].includes(c.kind) ? [[c.kind, KINDS[c.kind]]] : [])], opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
+    return `<form class="form spend" data-spend data-id="${c.id || ""}"><div class="row three"><label>What was it<select id="s-kind">${kinds.map(([k, t]) => opt(k, t, k === kind)).join("")}</select></label>
+      <label><span id="s-for">${tradeAsk(kind)}</span><select id="s-trade">${opt("", c.id ? "No trade" : "Pick a trade", !now)}${all.map((t) => opt(t, t, t === now)).join("")}</select></label>
+      <label>How much<input id="s-amount" inputmode="decimal" value="${c.id ? esc((c.amount < 0 ? "-" : "") + val(Math.abs(c.amount))) : ""}" placeholder="$" autocomplete="off"></label></div>
+      ${fold(c.id ? "s-fix" : "s-more", "Who, when and paid or not", `<div class="form"><div class="row"><label>Paid to<input id="s-who" value="${esc(c.who || "")}" maxlength="60" autocomplete="off"></label><label>On<input type="date" id="s-at" value="${esc(c.at || localDay())}" max="${localDay()}"></label></div><label class="tick"><input type="checkbox" id="s-open" ${c.open ? "checked" : ""}><span>Not paid yet</span></label></div>`)}
+      <div class="acts"><button class="go">${c.id ? "Save it" : "Add expense"}</button>${c.id ? `<button type="button" class="text" data-do="stopedit">Never mind</button><button type="button" class="text" data-do="dropspend" data-id="${c.id}">Take it off</button>` : ""}</div></form>`;
   }
-  // Each trade as a bar: what's spent, against what it was planned at. The notch is the plan.
-  const bar = (r) => { const top = Math.max(r.planned, r.headed, r.spent.all, 1), w = (n) => Math.max(0, Math.min(100, (n / top) * 100)).toFixed(1) + "%"; return `<i class="bar" aria-hidden="true" style="--s:${w(Math.min(r.spent.all, r.planned || r.spent.all))};--x:${w(r.spent.all)};--h:${w(r.headed)};--p:${w(r.planned)}"></i>`; };
-  const tradeRow = (r, L) => { const over = L.bad.includes(r), name = r.trade === JOBWIDE ? "The whole job" : r.trade;
-    return `<li class="${over ? "over" : ""}"><p><b>${esc(name)}</b><span>${r.planned ? `${usd(r.spent.all)} of ${usd(r.planned)}` : `${usd(r.spent.all)}, not in the plan`}</span></p>${bar(r)}<p>${L.done ? `<small>${over ? `${usd(r.over)} over` : r.spent.all < r.planned - 0.5 ? `${usd(r.planned - r.spent.all)} under` : ""}</small>` : `<select data-along="${esc(r.trade)}" aria-label="How far along is ${esc(name.toLowerCase())}">${ALONG.map(([k, t]) => `<option value="${k}" ${k === r.pct ? "selected" : ""}>${!k && r.spent.all ? "How far along?" : t}</option>`).join("")}</select><small>${over ? (r.pct === 100 ? `Went ${usd(r.over)} over` : `Headed ${usd(r.over)} over`) : r.pct === 100 && r.headed < r.planned - 0.5 ? `Came in ${usd(r.planned - r.headed)} under` : ""}</small>`}</p></li>`; };
-  const costRow = (c, L) => `<li class="split"><button class="plain" data-do="editspend" data-id="${c.id}"><span>${esc(c.who || (c.kind === "labor" ? "Crew" : KINDS[c.kind]))}<small>${esc([short(c.at), L.whole ? "" : c.trade || "General", c.hours ? plural(c.hours, "hour") : KINDS[c.kind].toLowerCase()].filter(Boolean).join(", "))}</small></span></button><span class="amount"><b>${cash(c.amount)}</b>${c.open ? `<button class="text" data-do="paidup" data-id="${c.id}">Mark it paid</button>` : ""}${L.done || c.amount < 0 || L.later.has(c.id) ? "" : `<button class="text" data-do="billit" data-id="${c.id}">Bill it later</button>`}</span></li>`;
+  const costRow = (c, L) => `<li class="split"><button class="plain" data-do="editspend" data-id="${c.id}"><span>${esc(c.who || (c.kind === "labor" ? "Crew" : KINDS[c.kind]))}<small>${esc([c.trade, c.hours ? plural(c.hours, "hour") : c.kind === "labor" ? "labor" : KINDS[c.kind].toLowerCase(), short(c.at)].filter(Boolean).join(", "))}</small></span></button><span class="amount"><b>${cash(c.amount)}</b>${c.open ? `<button class="text" data-do="paidup" data-id="${c.id}">Mark it paid</button>` : ""}${L.done || c.amount < 0 || L.later.has(c.id) ? "" : `<button class="text" data-do="billit" data-id="${c.id}">Bill it later</button>`}</span></li>`;
 
   // Extra work: price it, get the yes, then it counts. The page the homeowner signs is one tap.
   const YES = { homeowner: ["They signed", "Signed", "Not sent yet", "Sent, waiting on a signature"], insurance: ["They approved it", "Approved", "Not sent yet", "Sent, waiting on approval"] };
   const extraForm = (j, L, x = {}) => { const from = x.from || (payerOf(j) === "insurance" ? "insurance" : "homeowner"); return `<form class="form" data-extra data-id="${x.id || ""}"><label>What's changing<input id="x-what" maxlength="400" placeholder="Move the laundry outlet to the far wall" value="${esc(x.what || "")}" autocomplete="off"></label>
       <div class="row">${dollars("x-cost", "What it costs you", Math.abs(x.cost || 0) || "")}${dollars("x-price", "What they pay", Math.abs(x.price || 0) || "")}</div><p id="x-out" class="lead" aria-live="polite"></p>
-      ${fold("x-more", "More", `<div class="form"><div class="row">${L.whole && L.base ? "" : `<label>Trade<select id="x-trade"><option value="">Work it out for me</option>${trades(L, x.trade || "")}</select></label>`}<label>Who says yes<select id="x-from"><option value="homeowner" ${from === "homeowner" ? "selected" : ""}>The homeowner</option><option value="insurance" ${from === "insurance" ? "selected" : ""}>The insurance company</option></select></label></div>
+      ${fold("x-more", "More", `<div class="form"><div class="row"><label>Who says yes<select id="x-from"><option value="homeowner" ${from === "homeowner" ? "selected" : ""}>The homeowner</option><option value="insurance" ${from === "insurance" ? "selected" : ""}>The insurance company</option></select></label></div>
       <label class="tick"><input type="checkbox" id="x-less" ${x.price < 0 || x.cost < 0 ? "checked" : ""}><span>This takes work off the job</span></label></div>`)}
       <div class="acts"><button class="go">${x.id ? "Save it" : "Add it"}</button><button type="button" class="text" data-do="stopedit">Never mind</button>${x.id ? `<button type="button" class="text" data-do="dropextra" data-id="${x.id}">Take it off</button>` : ""}</div></form>`; };
-  // What a change leaves. The lowest safe price only shows on work the homeowner pays for, because an insurance price isn't theirs to raise.
-  // One supplement or change can come in light. What matters is where it puts the whole job.
+  // Extra work is budgeted at the job's own percentage. One that comes in light is fine, as long as the whole job still holds.
   function tryExtra(cost, price, from, co, L) {
-    if (!(cost > 0)) return ""; const n = yourNumber(co), c = shapeCo(co), f = n && floorOf(cost, n), left = n && price > 0 ? price - cost - price * n.share : null, all = L?.base && L.price && price > 0 ? marginOf(L.price + price, L.headed + cost) : null;
-    return [left !== null && (left < -0.5 ? `You'd lose ${usd(-left)} on it after overhead.` : `You'd keep ${usd(left)} after overhead.`), from !== "insurance" && f && (left === null || left < -0.5) && `Don't go under ${usd(upTo(f))}.`, all !== null && `The whole job would be at ${pct(all)}${all < c.least - 0.05 ? `, under your ${c.least}% floor` : all < c.target - 0.05 ? `, against your ${c.target}%` : ""}.`].filter(Boolean).join(" ");
+    const add = price > 0 ? Math.round((price * (100 - L.goal)) / 100) : 0; if (!add) return "";
+    const short = cost > 0 ? cost - add : 0, all = L.budget && cost > 0 ? marginOf(L.total + price, L.headed + cost) : null;
+    return [`Adds ${usd(add)} to the budget.`, short > 0.5 && `It costs ${usd(short)} more than that, so the rest of the job has to cover it.`, all !== null && all < L.least - 0.05 && `The whole job would be at ${deg(all)}, under your ${L.least}% floor.`].filter(Boolean).join(" ");
   }
   const extraRow = (x, j, L, editing) => (editing === x.id ? `<li>${extraForm(j, L, x)}</li>` : `<li class="${x.state === "no" ? "out" : ""}"><div class="split"><span>${esc(x.what)}<small>${x.state === "yes" ? YES[x.from][1] + (x.saidAt ? " " + nice(x.saidAt) : "") : x.state === "no" ? "They said no" : YES[x.from][x.state === "sent" ? 3 : 2]}${x.state !== "no" && !x.cost && x.price > 0 ? ". No cost on it yet" : ""}</small></span><span class="amount"><b>${cash(x.price || 0)}</b></span></div>${L.done ? "" : `<div class="acts">${x.state && x.state !== "sent" ? `<button class="text" data-do="extrais" data-id="${x.id}" data-v="">Change that</button>` : `${x.state ? "" : `<button class="text" data-do="extrais" data-id="${x.id}" data-v="sent">I sent it</button>`}<button class="text" data-do="extrais" data-id="${x.id}" data-v="yes">${YES[x.from][0]}</button><button class="text" data-do="extrais" data-id="${x.id}" data-v="no">They said no</button><button class="text" data-do="edit" data-id="${x.id}">Fix it</button>`}${x.from === "homeowner" && x.state !== "no" ? `<button class="text" data-do="changeorder" data-id="${x.id}">Change order PDF</button>` : ""}</div>`}</li>`);
   const extras = (j, L, at) => `${j.extras?.length ? `<ul class="list extras">${j.extras.map((x) => extraRow(x, j, L, at.editing)).join("")}</ul>` : ""}${L.done ? "" : at.adding === "extra" ? extraForm(j, L) : `<div class="acts"><button data-do="add" data-v="extra">${j.extras?.length ? "Add another" : "Price some extra work"}</button></div>`}`;
   // The one thing it needs to know right now. Never two at once.
   function askNow(j, co, L, hush = new Set()) {
-    if (L.done) return ""; const D = drift(j, co), q = (h, opts, more = "") => `<section class="ask"><h3>${h}</h3>${more ? `<p class="lead">${more}</p>` : ""}<div class="opts">${opts}</div></section>`, b = (i, t, act, attrs, cls = "") => `<button data-key="${i}" class="${cls}" data-do="${act}" ${attrs}>${t}</button>`;
-    if (D && !hush.has("drift")) return q(j.plan.from === "typed" ? "Your budget's filled in now. Track it trade by trade?" : "The budget changed after they signed. Measure against the new one?", b(1, "Use the new one", "replan", "", "go") + b(2, "Keep the old one", "hush", 'data-v="drift"'), `It was ${usd(j.plan.cost)}. Now it's ${usd(D.cost)}.`);
+    if (L.done) return ""; const q = (h, opts, more = "") => `<section class="ask"><h3>${h}</h3>${more ? `<p class="lead">${more}</p>` : ""}<div class="opts">${opts}</div></section>`, b = (i, t, act, attrs, cls = "") => `<button data-key="${i}" class="${cls}" data-do="${act}" ${attrs}>${t}</button>`;
     const x = (j.extras || []).find((e) => e.state === "sent" && !hush.has(e.id)); if (x) return q(x.from === "insurance" ? "Did they approve the extra work?" : "Did they sign for the extra work?", b(1, "Yes", "extrais", `data-id="${x.id}" data-v="yes"`, "go") + b(2, "They said no", "extrais", `data-id="${x.id}" data-v="no"`) + `<button class="text" data-do="hush" data-v="${x.id}">Not yet</button>${x.from === "homeowner" ? `<button class="text" data-do="changeorder" data-id="${x.id}">Change order PDF</button>` : ""}`, `${esc(x.what)}, ${cash(x.price || 0)}. It isn't counted until they say yes.`);
-    // Crews move in a set order, so money on a later trade usually means the one before it is wrapped up. It still asks.
-    const order = L.rows.map((r) => r.trade), moving = L.rows.filter((r) => r.spent.all > 0 && r.pct < 100), late = Math.max(...L.rows.filter((r) => r.spent.all > 0).map((r) => order.indexOf(r.trade)), -1), name = (r) => (r.trade === JOBWIDE ? "the job" : esc(r.trade.toLowerCase()));
-    const fresh = moving.find((r) => !r.pct && !hush.has(r.trade)); if (fresh) return q(`How far along is ${name(fresh)}?`, [[25, "Just started"], [50, "Half"], [75, "Almost"], [100, "Done"]].map(([k, t], i) => b(i + 1, t, "along", `data-t="${esc(fresh.trade)}" data-v="${k}"`)).join(""));
-    const near = moving.find((r) => r.pct && !hush.has(r.trade) && (order.indexOf(r.trade) < late || r.spent.all >= r.planned * 0.95)); if (near) return q(`Is ${name(near)} done now?`, b(1, "It's done", "along", `data-t="${esc(near.trade)}" data-v="100"`, "go") + b(2, "Not yet", "hush", `data-v="${esc(near.trade)}"`));
+    if (L.used > 0 && !L.along && !hush.has(JOBWIDE)) return q("How far along is the job?", [[25, "Just started"], [50, "Half"], [75, "Almost"], [100, "Done"]].map(([k, t], i) => b(i + 1, t, "along", `data-t="${JOBWIDE}" data-v="${k}"`)).join(""));
+    if (L.along > 0 && L.along < 100 && L.budget && L.used >= L.budget * 0.95 && !hush.has("near")) return q("Is the job done now?", b(1, "It's done", "along", `data-t="${JOBWIDE}" data-v="100"`, "go") + b(2, "Not yet", "hush", 'data-v="near"'));
     if (L.finished && !hush.has("close")) return q("Everything's done. Close this job out?", b(1, "Close it out", "closeout", "", "go") + b(2, "Bills are still coming", "hush", 'data-v="close"'));
     return "";
   }
   // Closing a job by hand, for one whose costs were never written down as they came in.
   function closeForm(j, co) {
-    const d = j.done || {}, isDone = !!doneOf(j), P = planOf(j, co), hour = hourOf(co);
-    return `<form class="form" data-done><p class="lead">Ten minutes off your receipts. Three jobs off the same way and I'll tell you.</p>
+    const d = j.done || {}, isDone = !!doneOf(j), hour = hourOf(co);
+    return `<form class="form" data-done><p class="lead">Ten minutes off your receipts.</p>
         ${hour ? `<label>Crew hours<small>At ${"$" + hour.toFixed(2)} an hour, I'll work out the labor.</small><input id="d-hours" inputmode="decimal" value="${esc(val(d.hours))}"></label>` : ""}
-        <div class="row">${[["labor", "Labor"], ["material", "Material"], ["sub", "Subs"], ["other", "Everything else"]].map(([k, t]) => dollars("d-" + k, t, d[k], "$", !isDone && P[k] ? `Planned ${usd(P[k])}` : d.plan?.[k] ? `Planned ${usd(d.plan[k])}` : "")).join("")}</div>
+        <div class="row">${[["labor", "Labor"], ["material", "Material"], ["sub", "Subs"], ["other", "Everything else"]].map(([k, t]) => dollars("d-" + k, t, d[k])).join("")}</div>
         <div class="acts"><button class="go">${isDone ? "Save it" : "Close it out"}</button>${isDone ? '<button type="button" class="text" data-do="reopen">Open it back up</button>' : ""}</div></form>`;
   }
-  const sums = (j, co) => answer(look(j, co), j);
   function costs(j, co, at) {
-    const L = look(j, co), list = [...(j.costs || [])].sort((a, b) => b.at.localeCompare(a.at) || +b.id.slice(1) - +a.id.slice(1)), c = list.find((x) => x.id === at.editing), P = L.base ? null : planOf(j, co), logged = list.length > 0, X = L.X, O = L.whole ? [] : L.bad.slice(0, 3), all = { trade: JOBWIDE, planned: L.planned, headed: L.headed, spent: L.spent };
-    const over = (r) => `<li class="over"><p><b>${esc(r.trade)}</b><span>${r.pct === 100 ? "Went" : "Headed"} ${usd(r.over)} over</span></p></li>`;
-    return `<div id="sums" aria-live="polite">${sums(j, co)}</div>
-      ${L.base ? `<div class="whole ${L.left !== null && L.left < -0.5 ? "over" : ""}">${bar(all)}<p><span>${usd(L.spent.all)} spent</span><span>${usd(L.planned)} planned</span></p></div>` : L.done ? "" : `<div class="form cost-in"><label>What you planned on it costing, all in<input id="j-plan" inputmode="decimal" placeholder="$" autocomplete="off"></label><button type="button" class="text" data-do="tab" data-v="budget">${P.open ? `Finish the budget. ${plural(P.open, "trade has", "trades have")} no number` : "Do it by trade in the budget"}</button></div>`}
-      ${L.done && !j.done.log ? "" : c ? `<section class="ask"><h3>Fix this cost</h3>${spendForm(L, co, at.was, c)}</section>` : `<div>${tellBox(at, `Lowe's 412 ${(L.rows.find((r) => r.trade !== JOBWIDE)?.trade || "drywall").toLowerCase()}`)}${receipt(list.find((x) => x.id === at.last), j, L)}</div>`}
-      ${c || at.whose || at.wage ? "" : askNow(j, co, L, at.hush)}
-      ${O.length ? `<ul class="trades overs">${O.map(over).join("")}</ul>` : ""}
-      <div class="folds">${L.rows.length ? fold("trades", L.whole && L.base ? "How far along it is" : "Every trade", `<ul class="trades">${L.rows.map((r) => tradeRow(r, L)).join("")}</ul>`, L.whole ? "" : `${L.rows.filter((r) => r.pct === 100).length} of ${L.rows.length} done`) : ""}
-      ${logged ? fold("spent", "Every cost", `<ul class="list owed">${list.map((x) => costRow(x, L)).join("")}</ul>`, L.spent.open ? `${usd(L.spent.open)} not paid yet` : String(list.length)) : ""}
-      ${L.base || L.done ? fold("math", "How I got that", math(L), L.margin !== null ? `${pct(L.margin)} margin` : "") : ""}
+    const L = look(j, co), list = [...(j.costs || [])].sort((a, b) => b.at.localeCompare(a.at) || +b.id.slice(1) - +a.id.slice(1)), c = list.find((x) => x.id === at.editing), logged = list.length > 0;
+    const shut = L.done && !j.done.log, busy = c || at.whose || at.wage;
+    return `<div id="sums" aria-live="polite">${answer(L)}</div>
+      ${L.budget ? bar(L) : L.done ? "" : setup(j, co)}
+      ${shut ? "" : c ? `<section class="ask"><h3>Fix this expense</h3>${spendForm(j, co, at.was, c)}</section>` : `<section class="ask add"><h3>Add an expense</h3>${spendForm(j, co, at.was)}${receipt(list.find((x) => x.id === at.last), j, L)}</section>`}
+      ${tracker(j, co, L)}
+      ${busy ? "" : askNow(j, co, L, at.hush)}
+      <div class="folds">${logged ? fold("spent", "Every expense", `<ul class="list owed">${list.map((x) => costRow(x, L)).join("")}</ul>`, L.spent.open ? `${usd(L.spent.open)} not paid yet` : String(list.length)) : ""}
+      ${L.budget ? fold("setup", "Estimate total and margin", setup(j, co), `${usd(L.total)} at ${deg(L.goal)}`) : ""}
+      ${shut || c ? "" : fold("say", "Say it or type it in one line", tellBox(at, "Lowe's 412 drywall"))}
+      ${L.done || !L.along ? "" : fold("along", "How far along it is", `<div class="form"><label>The whole job<select data-along="${JOBWIDE}">${ALONG.map(([k, t]) => `<option value="${k}" ${k === L.along ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>`, ALONG.find(([k]) => k === L.along)?.[1] || "")}
       ${logged || j.done?.log ? "" : fold("close", L.done ? "What it really cost" : "Already done? Close it out", closeForm(j, co))}</div>
       ${logged || j.done?.log ? `<div class="acts end">${L.done ? '<button class="text" data-do="reopen">Open it back up</button>' : `<button class="text" data-do="closeout">Close this job out</button>`}</div>` : ""}`;
   }
@@ -125,12 +127,12 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
 
   // ---------- the week ----------
   function weekPage(H, jobs, bad, at, rest) {
-    const co = H.co, W = week(jobs, co), n = yourNumber(co), b = co.books || {}, mine = !b.closed && b.share === undefined, last = W.last, gap = W.left !== null ? W.left - W.hoped : 0, count = W.rows.length, pile = b.pile?.length || 0;
-    const top = !count ? `<div class="number"><h1>No live jobs right now</h1><p class="lead">When somebody signs, I'll watch the money on it here.</p></div>` : W.left === null ? `<div class="number"><h1>${plural(count, "live job")}</h1><p class="lead">${n ? "None of them has a budget to measure against yet." : "Put your overhead in and I'll tell you what each one leaves."}</p></div>`
-      : `<div class="number"><p class="when">${W.known === count ? (count === 1 ? "Your live job is" : `Your ${count} live jobs are`) : `${W.known} of your ${count} live jobs are`} headed to ${W.left < 0 ? "lose" : "keep"}</p><h1 class="huge ${W.left < 0 ? "loss" : ""}">${usd(Math.abs(W.left))}</h1><p class="lead">After overhead. ${gap < -0.5 ? `${usd(-gap)} less than you planned.` : gap > 0.5 ? `${usd(gap)} more than you planned.` : "Right on plan."}</p></div>`;
-    // Each live job once, worst first, with the one thing it needs. A job that needs nothing stays quiet.
-    const needs = new Map(); for (const t of W.todo) if (!needs.has(t.id)) needs.set(t.id, t); const lose = (t) => (t.rank === 1 ? t.text : `${t.head}.`);
-    const row = ({ j, L, moved }) => { const t = needs.get(j.id), more = W.todo.filter((x) => x.id === j.id).length - 1; return `<li><a href="#job-${j.id}" data-tab="${t?.tab || "costs"}"><b>${esc(j.name || "No name yet")}</b><em class="${L.left < -0.5 && L.left !== null ? "warm" : ""}">${L.left === null ? "No budget yet" : `${L.left < -0.5 ? "Loses" : "Keeps"} ${usd(Math.abs(L.left))}`}</em>${t || moved ? `<span>${t ? `<i>${esc(lose(t))}</i>${more > 0 ? ` And ${more} more.` : ""}` : `${moved < 0 ? "Down" : "Up"} ${usd(Math.abs(moved))} since ${short(last.at)}.`}</span>` : ""}</a></li>`; };
+    const co = H.co, W = week(jobs, co), b = co.books || {}, mine = !b.closed && b.share === undefined, count = W.rows.length, pile = b.pile?.length || 0;
+    const top = !count ? `<div class="number"><h1>No live jobs right now</h1><p class="lead">When somebody signs, I'll watch the money on it here.</p></div>` : W.left === null ? `<div class="number"><h1>${plural(count, "live job")}</h1><p class="lead">Put an estimate total on one and I'll give you its budget.</p></div>`
+      : `<div class="number"><p class="when">${W.known === count ? (count === 1 ? "Your live job has" : `Your ${count} live jobs have`) : `${W.known} of your ${count} live jobs have`}</p><h1 class="huge ${W.left < -0.5 ? "loss" : ""}">${usd(Math.abs(W.left))}</h1><p class="lead">${W.left < -0.5 ? "over budget" : "left to spend"}, out of ${usd(W.budget)}.</p></div>`;
+    // Each live job once, tightest first, with the one thing it needs. A job that needs nothing stays quiet.
+    const needs = new Map(); for (const t of W.todo) if (!needs.has(t.id)) needs.set(t.id, t);
+    const row = ({ j, L }) => { const t = needs.get(j.id), more = W.todo.filter((x) => x.id === j.id).length - 1; return `<li><a href="#job-${j.id}" data-tab="${t?.tab || "costs"}"><b>${esc(j.name || "No name yet")}</b><em class="${L.over > 0.5 ? "warm" : ""}">${!L.budget ? "No total yet" : L.over > 0.5 ? `${usd(L.over)} over` : `${usd(L.left)} left`}</em>${t ? `<span><i>${esc(/over budget$/.test(t.head) ? t.text : t.head + ".")}</i>${more > 0 ? ` And ${more} more.` : ""}</span>` : ""}</a></li>`; };
     const old = W.todo.filter((t) => !W.rows.some((x) => x.j.id === t.id)), money = [...(co.weeks || [])].reverse().find((x) => x.bank !== "" && x.bank !== undefined), when = money && (money.counted || money.at), after = money ? money.bank - (money.bills || 0) - W.bills : null;
     return `${top}${bad}${count ? `<div>${tellBox(at, `${W.rows[0].j.owner?.last || "Smith"} Lowe's 412 drywall`)}${at.last && at.lastJob ? receipt((at.lastJob.costs || []).find((x) => x.id === at.last), at.lastJob, look(at.lastJob, co), true) : ""}</div>` : ""}
       ${count ? `<ul class="board money">${W.rows.map(row).join("")}</ul>` : ""}
@@ -150,5 +152,5 @@ export function costview({ esc, usd, plural, nice, fold, val, pct, line, dollars
       ${junk.length > 1 ? `<button class="text" data-do="skipjunk">Skip all ${junk.length} that look like gas, food and office</button>` : ""}
       ${fold("split", "Split it, or change the trade", `<div class="form"><div class="row three"><label>Trade<select id="k-trade">${["", ...Object.keys(KEEP)].map((t) => `<option value="${t}" ${t === (m.trade || "") ? "selected" : ""}>${t || "General"}</option>`).join("")}</select></label><label>Kind<select id="k-kind">${["material", "sub", "other"].map((k) => `<option value="${k}" ${k === (m.kind || "material") ? "selected" : ""}>${KINDS[k]}</option>`).join("")}</select></label><label>How much of it<input id="k-amount" inputmode="decimal" value="${esc(val(x.amount))}" autocomplete="off"></label></div><div class="acts"><button class="text" data-do="neverstore">Never ask about ${esc(x.who)}</button>${drop}</div></div>`)}</div></section>`;
   }
-  return { costs, paid, later, card, sums, week: weekPage, tryExtra };
+  return { costs, tradeAsk, paid, later, card, week: weekPage, tryExtra };
 }
