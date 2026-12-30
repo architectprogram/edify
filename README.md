@@ -170,7 +170,8 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 - Access: paid = on. Failed card = on for 7 more days, then off. Canceled = on through the paid month, then off. Paying again turns it back on with the same jobs. An admin's "off" always wins. A program client who stops paying gets back whatever was left of their 30 days.
 - Stripe is the truth: each event makes us look the subscription up again, so late or repeated events do no harm.
 
-- **Two prices.** $499 a month, or $299 for a company whose program deposit is paid (`planFor` in `lib/chair.mjs`). The email on the sign-up form decides it, on the server.
+- **Two prices.** $499 a month, or $299 for a company whose program deposit is paid (`planFor` in `lib/chair.mjs`). The email on the sign-up form decides it, on the server. If the page was showing the other price, sign-up stops, the page corrects itself, and they tick the box again.
+- **Signing up before Day 30.** The first charge waits until the morning after Day 30 (`firstCharge` in `lib/chair.mjs`, a Stripe trial end). With less than about two days left it charges that day, since Stripe won't take a shorter wait.
 - **The program's 30 days.** `programAccess(client, dayOne)` in `lib/seats.mjs` sets `desk.from` (Day 1) and `desk.until` (Day 30). Outside those days it's closed to them and open to EDIFY. It ends by itself and charges nothing.
 - **Macros.** Your way, Your macros: a name and what they say out loud, one to a line. `macrosFor` in `logic.js` finds them in a walkthrough with plain matching, and the scope step also catches ones said another way. Never put item codes or anything out of an ESX file in here.
 - **QC check and the two-hour clock.** `lib/desk/qc.mjs` holds the work that commonly sits outside a macro. `qcFor` asks only about what this job's own lines call for, by room, and skips what's on the list, what was ruled out, and what a running macro puts in (`covers`, typed after a `|` or taught with one tap). At most 12 one at a time; anything past that is named at the end. The list stays on the server. "I'm here" sets `hereAt`; `clockOf` counts down from two hours and ignores anything over 8 hours. `numbers.qcAdded` is what the check added, which the guarantee counts.
@@ -183,12 +184,12 @@ A contractor who never took the 30-day program can buy Second Chair at `/second-
 
 **To open it, in this order:**
 
-1. An attorney approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
+1. EDIFY's owner reads and approves `site/legal/second-chair/`. Take the draft wording off, set `TERMS_DRAFT = false` and a new `CHAIR.terms` version in `lib/chair.mjs`.
 2. Stripe: a product with a $499 monthly USD price, lookup key `second_chair_monthly`, a $299 monthly USD price, lookup key `second_chair_program`, and a $100 monthly USD price, lookup key `second_chair_seat`. Any other amount or period is refused.
 3. Stripe, Settings, Billing: turn on the customer portal with "update payment method" and "cancel at end of billing period", without plan changes. Set failed payments to cancel after the last retry.
 4. Stripe webhook: add `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`.
 5. The restricted `STRIPE_SECRET_KEY` also needs Checkout Sessions write, Subscriptions write (for adding seats), Customer portal write.
-6. Run one purchase, an added seat, a dropped seat, a failed card and a cancel in Stripe's test mode.
+6. Run one purchase at each price, one sign-up before Day 30, an added seat, a dropped seat, a failed card and a cancel in Stripe's test mode.
 7. Netlify: `ANTHROPIC_API_KEY`, then `CHAIR_OPEN=1`. Set it back to anything else to stop new sign-ups; people already paying aren't affected.
 
 Tests: `node --test test/chair.test.mjs test/seats.test.mjs`

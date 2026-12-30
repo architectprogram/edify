@@ -10,8 +10,8 @@ import { stripe } from "./stripe-balance.mjs";
 import { SEATS } from "./seats.mjs";
 
 // $499 a month, or $299 for a company that went through the estimating program. Seats after the third cost the same for both.
-export const CHAIR = { lookup: "second_chair_monthly", cents: 49900, program: { lookup: "second_chair_program", cents: 29900 }, seatLookup: "second_chair_seat", seatCents: 10000, graceDays: 7, terms: "draft-3" };
-// The terms haven't been read by an attorney. While this is true nobody can be charged, whatever the settings say.
+export const CHAIR = { lookup: "second_chair_monthly", cents: 49900, program: { lookup: "second_chair_program", cents: 29900 }, seatLookup: "second_chair_seat", seatCents: 10000, graceDays: 7, terms: "draft-4" };
+// EDIFY's owner hasn't approved the terms yet. While this is true nobody can be charged, whatever the settings say.
 export const TERMS_DRAFT = true;
 const MARK = "second-chair";
 const day = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
@@ -27,6 +27,9 @@ export function missing() {
 // Someone who only has Second Chair, with none of the 30-day program around it.
 export const chairOnly = (c) => (!!c?.chair || !!c?.byHand) && !c.deposit?.paid && c.agreement?.status !== "signed";
 export const planFor = (c) => (c?.deposit?.paid ? CHAIR.program : { lookup: CHAIR.lookup, cents: CHAIR.cents });
+// Second Chair is part of the program's 30 days, so signing up early never bills those days: the first charge is the morning after Day 30.
+// Seconds since 1970, or null to charge today. Stripe won't take a start less than 48 hours out.
+export function firstCharge(c, now = Date.now()) { const u = c?.desk?.on && c.desk.plan === "program" && Date.parse(c.desk.until), at = u && u + 36 * 36e5; return at && at - now > 49 * 36e5 ? at / 1000 : null; }
 // What this company pays before extra seats: what their subscription says, or what they would be offered.
 export const baseOf = (c) => c?.chair?.base || planFor(c).cents;
 const LIVE = ["active", "trialing", "past_due"];
@@ -39,9 +42,9 @@ async function price(lookup, cents) {
   if (p.unit_amount !== cents || p.currency !== "usd" || p.recurring?.interval !== "month" || (p.recurring.interval_count || 1) !== 1) throw new Error(`the Stripe price ${lookup} isn't $${cents / 100} a month`);
   return p;
 }
-export async function checkout(signup, origin, plan = planFor(null)) {
+export async function checkout(signup, origin, plan = planFor(null), start = null) {
   const more = signup.seats - SEATS.included, base = await price(plan.lookup, plan.cents), seat = more > 0 ? await price(CHAIR.seatLookup, CHAIR.seatCents) : null, meta = { product: MARK, signup: signup.id };
-  const s = await stripe("POST", "/checkout/sessions", { mode: "subscription", payment_method_types: ["card"], line_items: [{ price: base.id, quantity: 1 }, ...(seat ? [{ price: seat.id, quantity: more }] : [])], customer_email: signup.email, client_reference_id: `chair_${signup.id}`, metadata: meta, subscription_data: { metadata: meta }, ...(process.env.STRIPE_AUTOMATIC_TAX === "on" ? { automatic_tax: { enabled: true } } : {}), success_url: `${origin}/second-chair/?welcome=1`, cancel_url: `${origin}/second-chair/#start` }, `chair-${signup.id}`);
+  const s = await stripe("POST", "/checkout/sessions", { mode: "subscription", payment_method_types: ["card"], line_items: [{ price: base.id, quantity: 1 }, ...(seat ? [{ price: seat.id, quantity: more }] : [])], customer_email: signup.email, client_reference_id: `chair_${signup.id}`, metadata: meta, subscription_data: { metadata: meta, ...(start ? { trial_end: start } : {}) }, ...(process.env.STRIPE_AUTOMATIC_TAX === "on" ? { automatic_tax: { enabled: true } } : {}), success_url: `${origin}/second-chair/?welcome=1`, cancel_url: `${origin}/second-chair/#start` }, `chair-${signup.id}`);
   return s.url;
 }
 export const billing = async (c, origin) => (await stripe("POST", "/billing_portal/sessions", { customer: c.chair.customer, return_url: `${origin}/portal/desk/#setup` })).url;
