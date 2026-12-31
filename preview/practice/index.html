@@ -7,14 +7,17 @@
 main{max-width:920px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px 80px}h1{font-size:clamp(36px,6vw,58px);line-height:1.05;letter-spacing:-.04em;font-weight:600;margin:0 0 14px;text-wrap:balance}
 p{margin:0 0 14px;max-width:62ch}.m{color:var(--mut)}button{font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;min-height:48px;padding:8px 22px;border-radius:4px;border:1px solid var(--b);background:var(--b);color:#1c1029;cursor:pointer}
 button.q{background:none;color:var(--tx);border-color:var(--ln);font-weight:500;font-size:16px;padding:0 16px;min-height:44px}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--b);outline-offset:3px}
-.go{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:22px 0 10px}#note,.err{color:var(--rose)}[hidden]{display:none!important}@media(max-width:600px){.go button{width:100%}}
+#note,.err{color:var(--rose)}
 .job{border-top:1px solid var(--ln);padding:22px 0}.top{display:flex;justify-content:space-between;gap:12px 20px;align-items:center;flex-wrap:wrap}h2{font-size:23px;line-height:1.2;letter-spacing:-.02em;font-weight:600;margin:0}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 6px}.nums b{display:block;font-size:clamp(28px,5vw,40px);line-height:1.1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nums span{color:var(--mut);font-size:15px;line-height:1.35;display:block}.nums .d b{color:var(--b)}
 details{margin-top:10px}summary{cursor:pointer;padding:10px 0;color:var(--mut)}li{margin:3px 0}ul{margin:4px 0 14px;padding-left:20px}h3{font-size:17px;font-weight:600;margin:12px 0 2px}
+#newjob{border-top:1px solid var(--ln);padding:22px 0}#newjob h2{margin-bottom:12px}.two{font-size:clamp(28px,4.5vw,40px);margin-top:56px}label{display:block;margin:0 0 18px;font-weight:500;max-width:62ch}
+textarea{display:block;width:100%;margin-top:8px;padding:12px 14px;font-size:17px;line-height:1.45;font-family:inherit;color:var(--tx);background:rgba(251,243,240,.06);border:1px solid rgba(251,243,240,.45);border-radius:4px;resize:vertical}textarea:focus-visible{outline:2px solid var(--b);outline-offset:2px}#newjob>textarea{margin:0 0 16px;max-width:720px}.big{font-size:clamp(48px,9vw,76px);line-height:1;font-weight:600;letter-spacing:-.04em;color:var(--b)}@media(max-width:600px){#newjob>button{width:100%}}
 </style></head><body><main>
-<h1>Can Second Chair write these jobs itself?</h1>
-<p>Each saved job story goes through Second Chair twice: the way it is today, and with the lessons from your training. Then its lines are scored against the estimate on record.</p>
-<p class="m">This is practice. These jobs taught the lessons, so a high score shows the lessons stuck, not that Second Chair is ready. Only new jobs can show that.</p>
-<div class="go"><button id="next" disabled>Run the first job</button><button id="all" class="q" disabled>Run all five</button></div><p id="note" role="alert"></p><p class="m" id="state" role="status"></p>
-<p class="m">It uses your Claude plan. One job at a time works best on a phone. Keep the screen on and stay on this page while it runs. Each step is saved, so you can stop and carry on later.</p>
+<h1>Run a new job through Second Chair</h1>
+<p>It hears the story, asks its questions, writes the scope and locks it. Only then does it get scored against your estimate.</p>
+<p id="note" class="err" role="alert"></p>
+<section id="newjob"></section>
+<h1 class="two">The five practice jobs</h1>
+<p class="m">These jobs taught the lessons, so a high score here is only practice. Checking one takes three steps on your Claude plan.</p>
 <div id="jobs"></div></main><script>addEventListener("error",function(){var n=document.getElementById("note");if(!n.textContent)n.textContent="This page hit a problem and can't run. Reload it. If it happens again, tell me."},true)</script><script type="module" src="practice.js"></script></body></html>

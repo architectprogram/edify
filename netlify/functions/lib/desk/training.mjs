@@ -38,6 +38,9 @@ export const RULES = [
   { id: "r31", sure: S, text: "Carpet runs into a closet: tear-out, carpet, and the closet doors off and on. Carpeted stairs are priced on their own." },
   { id: "r32", sure: S, text: "Water or sanding dust reached the ducts: duct cleaning and a furnace cleaning. Ask first, and get a photo." },
   { id: "r33", sure: S, text: "One backsplash tile replaced: the tile, a line for small backsplash work, and new grout across the area so it matches." },
+  { id: "r34", sure: S, text: "Contents: every room that gets floor or ceiling work gets its own line to move contents out and back, kitchens and upstairs rooms included, unless they said it was empty." },
+  { id: "r35", sure: S, text: "A closet, hall, landing, staircase or pantry is its own room. When the repair runs into it, it gets the same lines as the room it opens to." },
+  { id: "r36", sure: S, text: "New trim of any kind gets its finish as its own line: stained when the wood around it is stained, painted when it isn't." },
 ];
 // The macro list, version 1. The estimator hasn't reviewed it, so every one is suggested. qc is what changes from job to job.
 export const MACROS = [
@@ -128,21 +131,36 @@ ${list(MACROS.map((m) => `${m.name} loads: ${m.covers.join("; ")}. check: ${m.qc
 export const SCOPE_MORE = `The training decides how far to take each repair. It never adds a room, a material or a repair this walkthrough doesn't have, and how_this_estimator_works wins where they disagree. An item the job doesn't need counts against you as much as one you missed.
 - One line for each thing that is priced on its own, in each room. Don't fold primer into paint, casing into a door, a stain into its trim or a pad into its carpet. If several rooms get the same repair, each room gets the same lines.
 - A line that comes from the training still carries the quote for the repair that calls for it.
+- "Every room", "the whole floor" and "all of it" mean each room by name, closets and halls included. Write the lines out for each one.
+- A bid someone else is giving is one line and covers its own work, so don't write that work beside it. If they said to write the items instead, write the items.
 - What was said counts even when it's small: a light, a register, a shelf, protection, storage. Write it, or don't, but never let it go quietly.
 Also give asks: what to ask the estimator before this scope is final, most expensive first, never more than 6. Start from these, use only the ones this walkthrough leaves open, fit the words to this house, and ask about bids one trade at a time:
 ${list(QUESTIONS.map((q) => `${q.when}: ${q.ask}`))}
-If two things they said disagree (reset in one place, new in another), ask about it first. question is one plain sentence. why is what it would change. quote is what was said that opens it.`;
-export const READBACK = `You wrote scope_so_far from this walkthrough. Read the story back against it, one sentence at a time, the way a careful estimator does before sending.
-- add: work that was said or that a rule in the training calls for, and that no line has. One entry per item, per room, worded like the other lines. from is "said" when they said it and "rule" when the training calls for it. quote is what was said, or what was said that calls for the rule. Check hardest where things get described and never written: lights, protection, containment, storage, registers, shelving, the second room with the same repair, the finish on new trim, the tape joint.
+Never ask what estimator_notes already answers. If two things they said disagree (reset in one place, new in another), ask about it first. question is one plain sentence. why is what it would change. quote is what was said that opens it.`;
+// Asked before anything is written, so the answers land in the scope instead of beside it.
+export const FIRST = `The estimator just told you this job. Before you write any scope, get what you need from them. They're on a phone, so every question has to earn its place.
+- rooms: every room, hall, closet, pantry, landing and staircase they named or plainly described, in the order they came up, each with the quote that puts it on the job. Name them the way they did. They'll be asked what's missing, so never guess at one.
+- asks: what to ask before writing, the answer that would add or change the most work first, never more than 10. Look room by room: ceiling, walls, floor, trim, doors, fixtures, contents. Then the whole job: bids, storage, protection, haul off. Start from the list below, use only what this story leaves open, and fit the words to this house. Name the rooms you mean. One question can cover several rooms when the answer is likely the same, but never join two different things. question is one plain sentence they can answer in a few words. why is what it would change. quote is what they said that opens it.
+Never ask for sizes, never ask what they already said, and never ask whether insurance covers something. If two things they said disagree, ask about that first. A short list is a good answer.
+${list(QUESTIONS.map((q) => `${q.when}: ${q.ask}`))}`;
+export const READBACK = `You wrote scope_so_far from this walkthrough. Read the story back against it, one sentence at a time, the way a careful estimator does before sending. Then walk the job once more, one room at a time.
+- rooms: every room, hall, closet, pantry, landing and staircase on this job, each with the quote that puts it there. Start from rooms_on_this_job when it's given. groups is the names of the groups of work from the training this room calls for, or empty when nothing happens there. Do this before the rest: for each room, hold its groups against its lines, and put what's missing in add.
+- add: work that was said or that a rule in the training calls for, and that no line has. One entry per item, per room, worded like the other lines. from is "said" when they said it and "rule" when the training calls for it. quote is what was said, or what was said that calls for the rule. Check hardest where things get described and never written: lights, protection, containment, storage, registers, shelving, the second room with the same repair, the finish on new trim, the tape joint, the contents, the closet or hall the repair runs into. An item the training only suggests goes in when the walkthrough clearly has the situation, and in asks when it might.
 - drop: lines to take out, by id, with why. Only the same work written twice, something they said stayed in place or isn't needed, or work a rule says not to write.
 - asks: anything the story still leaves open that would change a line, at most 4. Never repeat one from already_asked.
 Don't reword lines that are right. Empty lists are good answers. A bid someone else is giving covers its own work, so never write that work beside it.`;
 
 // Turns the draft on for one call. Nothing in the product calls this yet.
+const low = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export const train = (shop = {}) => ({ ...shop, training: true });
+// What they answered, the way every later step reads it. A blank says so, so nobody guesses at it.
+export const answered = (asks, answers) => asks.map((q, i) => `Question: ${q.question}\nAnswer: ${String(answers[i] || "").trim() || "They haven't answered this yet."}`).join("\n\n");
 // Puts a read-back into its scope. What comes out is set aside with its reason, never lost.
 export function settle(scope, back, order = (x) => x) {
   const out = new Map(back.drop.map((d) => [d.id, d.why])), n = scope.lines.length;
   const added = back.add.map((l, i) => ({ size: "", unusual: false, note: "", sizeUnsure: false, checks: [], ...l, id: `s${n + i + 1}` }));
-  return { ...scope, lines: order([...scope.lines.filter((l) => !out.has(l.id)), ...added]), dropped: scope.lines.filter((l) => out.has(l.id)).map((l) => ({ ...l, why: out.get(l.id) })), asks: [...(scope.asks || []), ...back.asks] };
+  // A room somebody named that still has no line, and nothing said to happen there, gets asked about. It never goes quietly.
+  const same = (a, b) => { const x = low(a), y = low(b); return x && y && (x.includes(y) || y.includes(x)); }, all = [...scope.lines, ...added];
+  const bare = (back.rooms || []).filter((r) => !all.some((l) => same(l.room, r.room))).slice(0, 4).map((r) => ({ question: `What happens in the ${r.room}? It has no work written yet.`, why: "It came up in the story and nothing is written for it.", quote: r.quote }));
+  return { ...scope, rooms: (back.rooms || []).map((r) => r.room), lines: order([...scope.lines.filter((l) => !out.has(l.id)), ...added]), dropped: scope.lines.filter((l) => out.has(l.id)).map((l) => ({ ...l, why: out.get(l.id) })), asks: [...(scope.asks || []), ...back.asks, ...bare] };
 }

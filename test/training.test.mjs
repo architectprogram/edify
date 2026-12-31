@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { RULES, MACROS, QUESTIONS, CHECKS, TRAINING, train, settle } from "../netlify/functions/lib/desk/training.mjs";
+import { answered, FIRST, RULES, MACROS, QUESTIONS, CHECKS, TRAINING, train, settle } from "../netlify/functions/lib/desk/training.mjs";
 import { ask, finish, inOrder } from "../netlify/functions/lib/desk/brain.mjs";
 import { qcFor, CHECKS as LIVE } from "../netlify/functions/lib/desk/qc.mjs";
 import { shipCheck } from "../netlify/functions/lib/desk/starter.mjs";
@@ -26,7 +26,7 @@ test("the read-back only adds what the walk calls for, and sets aside what it ta
   const lines = [{ id: "s1", room: "Kitchen", section: "Ceiling", work: "Scrape the popcorn", quote: "" }, { id: "s2", room: "Kitchen", section: "Ceiling", work: "Paint the popcorn", quote: "" }];
   const q = ask("readback", { ...job, lines, asked: [] }, train()); assert.ok(q.user.includes("scope_so_far") && q.user.includes("estimator_training"));
   const line = (work, quote) => ({ room: "Kitchen", section: "Electrical", work, from: "said", quote });
-  const back = finish("readback", { add: [line("Chandelier off and on", "The chandelier comes down"), line("New sink", "the sink is cracked")], drop: [{ id: "s2", why: "Popcorn isn't painted." }, { id: "s9", why: "x" }], asks: [] }, { ...job, lines });
+  const back = finish("readback", { rooms: [{ room: "Kitchen", quote: "In the kitchen", groups: [] }], add: [line("Chandelier off and on", "The chandelier comes down"), line("New sink", "the sink is cracked")], drop: [{ id: "s2", why: "Popcorn isn't painted." }, { id: "s9", why: "x" }], asks: [] }, { ...job, lines });
   assert.deepEqual(back.add.map((l) => l.work), ["Chandelier off and on"]); assert.deepEqual(back.drop.map((d) => d.id), ["s2"]);
   const s = settle({ lines, missing: [], unknown: [] }, back, inOrder);
   assert.deepEqual(s.lines.map((l) => l.work), ["Scrape the popcorn", "Chandelier off and on"]); assert.equal(s.dropped[0].why, "Popcorn isn't painted.");
@@ -43,4 +43,16 @@ test("the practice score is counted by code, and a made-up match counts as misse
   const c = { key: [1, 2, 3, 4].map((n) => ({ n, room: "Kitchen", work: "w" })) }, w = { lines: [{ id: "s1" }, { id: "s2" }], raised: [{ id: "r1" }] };
   const t = tally(c, w, { key: [{ n: "1", match: "full", by: ["s1"], raised: "" }, { n: "2", match: "full", by: ["s99"], raised: "" }, { n: "3", match: "none", by: [], raised: "r1" }], extra: [] });
   assert.deepEqual([t.total, t.full, t.part, t.none, t.raised, t.unneeded], [4, 1, 0, 3, 1, 1]);
+});
+test("it asks before it writes, and a room nobody wrote work for is asked about", () => {
+  const story = { transcript: "The kitchen ceiling is wet. The water ran into the hall closet too.", notes: "" }, q = ask("questions", story, train());
+  assert.ok(q.user.includes(FIRST) && q.user.includes("estimator_training") && !q.user.includes("undefined"));
+  const f = finish("questions", { rooms: [{ room: "Kitchen", quote: "The kitchen ceiling is wet" }, { room: "Attic", quote: "the attic is wet" }], asks: Array.from({ length: 14 }, (_, i) => ({ question: `Q${i}?`, why: "", quote: "" })) }, story);
+  assert.deepEqual(f.rooms.map((r) => r.room), ["Kitchen"]); assert.equal(f.asks.length, 10);
+  assert.match(answered(f.asks.slice(0, 2), ["Yes"]), /Answer: Yes[\s\S]*haven't answered/);
+  const lines = [{ id: "s1", room: "Kitchen", section: "Ceiling", work: "Scrape", quote: "" }], back = finish("readback", { rooms: [{ room: "Kitchen", quote: "The kitchen ceiling is wet", groups: [] }, { room: "Hall closet", quote: "ran into the hall closet too", groups: [] }], add: [], drop: [], asks: [] }, { ...story, lines, rooms: ["Kitchen", "Stairs"] });
+  const s = settle({ lines, missing: [], unknown: [] }, back, inOrder); assert.deepEqual(s.asks.map((a) => a.question), ["What happens in the Hall closet? It has no work written yet.", "What happens in the Stairs? It has no work written yet."]);
+});
+test("the AI steps in the draft aren't ones a client can call", async () => {
+  for (const f of await readdir(new URL("../netlify/functions/", import.meta.url), { recursive: true })) if (f.endsWith(".mjs") && !/desk\/(?:training|brain|ai)\.mjs$/.test(f)) assert.doesNotMatch(await readFile(new URL("../netlify/functions/" + f, import.meta.url), "utf8"), /STEPS\s*=[^;]*"(?:readback|questions)"/, f);
 });
