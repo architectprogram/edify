@@ -9,6 +9,7 @@
 //  - A person reads and sends every message. Nothing here sends anything.
 
 import { TRADES, forgotten, twice } from "./trades.mjs";
+import { TRAINING, SCOPE_MORE, READBACK } from "./training.mjs";
 import { BLANK, cover, PLAIN } from "../../../../site/portal/desk/logic.js";
 
 export const SECTIONS = ["Ceiling", "Walls", "Floor", "Millwork & trim", "Cabinetry & countertops", "Plumbing", "Electrical", "HVAC", "Tile", "Whole job", "Misc"];
@@ -94,6 +95,8 @@ export const SCHEMAS = {
     missing: A(O({ id: S, room: S, section: E(SECTIONS), work: S, why: S, quote: S, note: S, photo: S })),
     unknown: A(O({ what: S, how: S })),
   }),
+  // Draft, only ever asked for with shop.training on (training.mjs).
+  readback: O({ add: A(O({ room: S, section: E(SECTIONS), work: S, from: E(["said", "rule"]), quote: S })), drop: A(O({ id: S, why: S })), asks: A(O({ question: S, why: S, quote: S })) }),
   items: O({ items: A(O({ line: S, action: E(ACTIONS), item: S, measure: E(Object.keys(MEASURES)), a: S, b: S, h: S, get: S })) }),
   handoff: O({ job: S, matters: A(S), order: A(S), watch: A(S), confirm: A(S) }),
   read: O({
@@ -141,6 +144,9 @@ Build the scope from this walkthrough, the way this estimator would write it. If
 - lines: every repair that was said, one per line, in the order the rooms were walked, then section order (ceiling, walls, floor and so on). Where they called for a repair, the steps that repair cannot be done without belong in its line or beside it, at their level of detail. id is "s1", "s2". work is what to do, in the estimator's own words. size is only a measurement or count that was said, else "". unusual is true when a reviewer who never saw the house would wonder why it is there. note is one or two plain sentences to put under an unusual item: what was seen, and why this repair. note is "" when not unusual, unless how_this_estimator_works wants a reason under every repair. Then every line gets one.
 - missing: work this job very likely needs that nobody said, ids "m1", "m2". Tie each to something that WAS said (that is the quote) and explain in one sentence. Judge like a careful builder: leave out anything already in lines and anything that does not follow from this house. Give the few that matter most, the ones that cost the most or stall the job if forgotten, biggest first. Three good ones beat five, and never more than 5. If their_usual_work is given and this kind of loss is one they rarely do, look harder, use up to 5 and explain each one a little more, because that is where they forget things. If it is an everyday loss for them, give no more than 3, and skip what anyone who does this every week would remember. Small things done in one visit by one trade go in one entry. Before you add one, check it is not already part of a line, or part of what a builder means by that repair (light paint prep, grout with new tile, casing with a new door, hauling with a tear-out). If it is, leave it out. Overhead, profit and minimum charges are pricing, so leave them out. note is what to put under the item if it is added, two plain sentences: what was found here, then why the work is needed. Where the note needs a fact nobody gave, put the missing fact in square brackets in a few words ("[how many openings]"), one at most, and never guess it. photo is the one picture that would prove it, in a few words, without saying it was taken.
 - unknown: measurements, materials or facts someone still has to get before this can be sent, and the quickest way to get each one.`,
+  ],
+  readback: (j) => [
+    tag("walkthrough", j.transcript), has(j.notes) && tag("estimator_notes", j.notes), tag("scope_so_far", j.lines || []), has(j.asked) && tag("already_asked", j.asked), READBACK,
   ],
   items: (j) => [
     tag("walkthrough", j.transcript), has(j.notes) && tag("estimator_notes", j.notes), tag("approved_scope", j.inEstimate),
@@ -220,6 +226,7 @@ Never more than 6 rules. Look at how far they take a repair, how they split it i
 // Only asked when the company has macros. A macro is a saved group of items in their own estimating software. All we know is its name and what they say when a job needs it.
 const MACRO = A(O({ id: S, room: S, quote: S }));
 const MACROS = `Also give macros: which of their_macros this job calls for. Each one is a group of items they saved themselves. they_say is what they usually say out loud when a job needs it, and it counts when they said the same thing in other words. Give one entry for each room it belongs in, with its id, the room as named in your lines ("" for the whole job), and the quote that calls for it. Leave out anything they ruled out, anything only mentioned in passing, and any macro you are not sure about. An empty list is fine. When a macro has already_puts_in, the macro adds that work by itself, so never list it under missing in a room that macro covers.`;
+const ASKS = SCHEMAS.readback.properties.asks;
 const shop_ = (j) => j.company || "";
 
 // Returns { system, user, schema } for a step. Callers send it to Claude.
@@ -227,8 +234,8 @@ export function ask(step, job, shop = {}) {
   if (!TASKS[step]) throw new Error("Unknown step " + step);
   // Names and addresses come out here, before anything is written for the AI. The stand-ins go back to real names in finish().
   const c = cover(job.owner); job = c.hide({ ...job, owner: undefined });
-  const r = shop.rhythm || {}, mine = [step === "scope" && has(shop.usual) && tag("their_usual_work", shop.usual), ["scope", "items"].includes(step) && has(shop.sent) && tag("estimates_they_sent_on_jobs_like_this", shop.sent), has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples), step === "scope" && has(r.macros) && tag("their_macros", r.macros)], macros = step === "scope" && has(r.macros);
-  return { system: SYSTEM + VOICE + (c.on ? STANDINS : ""), user: [...mine, ...TASKS[step](job, shop), macros && MACROS].filter(Boolean).join("\n\n"), schema: macros ? O({ ...SCHEMAS.scope.properties, macros: MACRO }) : SCHEMAS[step] };
+  const r = shop.rhythm || {}, mine = [step === "scope" && has(shop.usual) && tag("their_usual_work", shop.usual), ["scope", "items"].includes(step) && has(shop.sent) && tag("estimates_they_sent_on_jobs_like_this", shop.sent), has(r.lines) && tag("how_this_estimator_works", r.lines), step === "scope" && has(r.examples) && tag("scopes_they_wrote_before", r.examples), step === "scope" && has(r.macros) && tag("their_macros", r.macros)], macros = step === "scope" && has(r.macros), draft = shop.training === true && ["scope", "readback"].includes(step), more = { ...(macros ? { macros: MACRO } : {}), ...(draft && step === "scope" ? { asks: ASKS } : {}) };
+  return { system: SYSTEM + VOICE + (c.on ? STANDINS : ""), user: [draft && TRAINING, ...mine, ...TASKS[step](job, shop), macros && MACROS, draft && step === "scope" && SCOPE_MORE].filter(Boolean).join("\n\n"), schema: Object.keys(more).length ? O({ ...SCHEMAS.scope.properties, ...more }) : SCHEMAS[step] };
 }
 
 // ---------- before the AI: keep estimating-software content out ----------
@@ -366,6 +373,12 @@ function check(step, raw, job) {
     r.lines = uniq(inOrder(r.lines.map(flag)), "s"); r.missing = uniq(r.missing.slice(0, 5), "m").map((l, i, all) => ({ ...l, twice: twice(l, [...r.lines, ...all.slice(0, i)]), checks: l.note ? checkDraft(l.note.replace(BLANK, ""), spoken) : [] }));
   }
   if (step === "scope" && "macros" in r) { if (fits(r.macros, MACRO)) r.macros = r.macros.filter((m) => m.verified).slice(0, 60); else delete r.macros; }
+  if (step === "scope" && "asks" in r) { if (fits(r.asks, ASKS)) r.asks = r.asks.filter((q) => q.question.trim()).slice(0, 6); else delete r.asks; }
+  if (step === "readback") {
+    // Nothing gets added on the AI's word alone: the words that call for it have to be in the walkthrough.
+    const ids = new Set((job.lines || []).map((l) => l.id));
+    r.add = r.add.filter((l) => l.verified && l.work.trim()).slice(0, 60); r.drop = r.drop.filter((d) => ids.has(d.id)); r.asks = r.asks.filter((q) => q.question.trim()).slice(0, 4);
+  }
   if (step === "items") {
     // Quantities are math on numbers somebody said or typed. Anything else stays blank with a way to get it.
     const known = numbersIn([spoken, ...(job.sure || [])].join("\n")), lines = job.inEstimate || [], at = (id) => lines.findIndex((l) => l.id === id);

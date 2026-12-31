@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Second Chair practice test</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1c1029;--tx:#fbf3f0;--mut:#cdb9d1;--b:#ffc56e;--rose:#ff9d8c;--ln:rgba(251,243,240,.17)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--tx);font:400 17px/1.5 "Familjen Grotesk",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px 80px}h1{font-size:clamp(36px,6vw,58px);line-height:1.05;letter-spacing:-.04em;font-weight:600;margin:0 0 14px;text-wrap:balance}
+p{margin:0 0 14px;max-width:62ch}.m{color:var(--mut)}button{font-family:inherit;font-size:17px;font-weight:600;line-height:1;min-height:48px;padding:0 22px;border-radius:4px;border:1px solid var(--b);background:var(--b);color:#1c1029;cursor:pointer}
+button.q{background:none;color:var(--tx);border-color:var(--ln);font-weight:500;font-size:16px;padding:0 16px;min-height:44px}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--b);outline-offset:3px}
+.go{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:22px 0 10px}#note{color:var(--rose);min-height:1.5em}
+.job{border-top:1px solid var(--ln);padding:22px 0}.top{display:flex;justify-content:space-between;gap:12px 20px;align-items:center;flex-wrap:wrap}h2{font-size:23px;line-height:1.2;letter-spacing:-.02em;font-weight:600;margin:0}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 6px}.nums b{display:block;font-size:clamp(28px,5vw,40px);line-height:1.1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nums span{color:var(--mut);font-size:15px;line-height:1.35;display:block}.nums .d b{color:var(--b)}
+details{margin-top:10px}summary{cursor:pointer;padding:10px 0;color:var(--mut)}li{margin:3px 0}ul{margin:4px 0 14px;padding-left:20px}h3{font-size:17px;font-weight:600;margin:12px 0 2px}
+</style></head><body><main>
+<h1>Can Second Chair write these jobs itself?</h1>
+<p>Each saved job story goes through Second Chair twice: the way it is today, and with the lessons from your training. Then its lines are scored against the estimate on record.</p>
+<p class="m">This is practice. These jobs taught the lessons, so a high score shows the lessons stuck, not that Second Chair is ready. Only new jobs can show that.</p>
+<div class="go"><button id="all">Run all five jobs</button><span class="m" id="state" role="status"></span></div>
+<p class="m">It uses your Claude plan. Keep this page open while it runs. Finished jobs are saved, so you can stop and come back.</p>
+<p id="note" role="alert"></p><div id="jobs"></div></main><script type="module" src="practice.js"></script></body></html>

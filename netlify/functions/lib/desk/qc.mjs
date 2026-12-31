@@ -53,7 +53,8 @@ export const CHECKS = [
 const TRADE = [DRY, FLOOR, /\bpaint/, CAB, TILE, PLUMB, ELEC, TRIM, /\broof|shingle/, /insulat/, /\bhvac\b|furnace|duct/];
 
 // macros: the company's own. answers on their other jobs move what they always skip to the back.
-export function qcFor(j, macros = [], jobs = []) {
+// extra: more checks for this call only. Nothing in the product passes any yet (training.mjs, draft).
+export function qcFor(j, macros = [], jobs = [], extra = []) {
   const low = (t) => String(t || "").toLowerCase(), M = j.itemMarks || {}, rid = (r) => r || W, done = j.qc || {};
   const items = j.items ? itemsNow(j).map((x) => ({ room: rid(x.room), t: low(`${x.action} ${x.item}`), off: M[x.id] === "no" })) : j.scope ? scopeNow(j).lines.map((x) => ({ room: rid(x.room), t: low(x.work), off: (j.marks || {})[x.id] === "no" })) : [];
   // Anything they already ruled out counts as answered, so it's never asked twice.
@@ -62,7 +63,7 @@ export function qcFor(j, macros = [], jobs = []) {
   const puts = (m) => (m.covers || []).map(low), over = (m, room) => !m.rooms.length || room === W || m.rooms.includes(room), named = [...new Set(live.map((x) => x.room))];
   const no = (id) => { const a = jobs.filter((x) => x.id !== j.id && x.qc?.[id]).slice(0, 4).map((x) => x.qc[id]); return a.length > 3 && a.every((v) => v === "no"); };
   const open = [];
-  for (const c of live.length ? CHECKS : []) {
+  for (const c of live.length ? [...CHECKS, ...extra] : []) {
     if (done[c.id] || (c.trades && trades < c.trades) || (c.said && !c.said.test(said))) continue;
     const hit = live.filter((x) => c.when(x.t, low(x.room)) && !(c.skip?.test(x.room)) && (!c.only || c.only.test(x.room))); if (!hit.length) continue;
     const has = (room) => c.have && (seen.some((x) => (!c.room || room === W || x.room === room || x.room === W) && c.have(x.t)) || runs.some((m) => (!c.room || over(m, room)) && [low(m.name), ...puts(m)].some((t) => c.have(t))));
